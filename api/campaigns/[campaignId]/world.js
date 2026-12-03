@@ -1,0 +1,67 @@
+import { db } from "hatchable";
+
+export const access = "public";
+export const methods = ["PATCH"];
+
+export default async function (req, res) {
+  const campaignId = req.params?.campaignId;
+  if (!campaignId) {
+    return res.status(400).json({ error: "campaignId is required" });
+  }
+
+  const { rows: existingRows } = await db.query(
+    "SELECT * FROM world_state WHERE campaign_id = $1",
+    [campaignId]
+  );
+  if (!existingRows.length) {
+    return res.status(404).json({ error: "World state not found for campaign" });
+  }
+
+  const cur = existingRows[0];
+  const body = req.body || {};
+
+  const { rows: updatedRows } = await db.query(
+    `UPDATE world_state
+     SET current_location_id = $1,
+         current_location_name = $2,
+         in_game_day = $3,
+         in_game_time = $4,
+         weather = $5,
+         no_coin_weight = TRUE,
+         currency_mode = 'cp_sp_gp_only',
+         track_encumbrance = $6,
+         abstract_ammo_and_minor_components = $7,
+         minor_component_threshold_gp = 10.00,
+         track_everyday_junk = $8,
+         combat_mode = $9,
+         progression_mode = $10,
+         dice_roll_mode = $11,
+         world_clocks_json = $12::jsonb,
+         faction_state_json = $13::jsonb,
+         house_rules_json = $14::jsonb,
+         updated_at = NOW()
+     WHERE campaign_id = $15
+     RETURNING *`,
+    [
+      body.current_location_id !== undefined ? body.current_location_id : cur.current_location_id,
+      body.current_location_name !== undefined ? body.current_location_name : cur.current_location_name,
+      body.in_game_day !== undefined ? Number(body.in_game_day) || cur.in_game_day : cur.in_game_day,
+      body.in_game_time !== undefined ? String(body.in_game_time) : cur.in_game_time,
+      body.weather !== undefined ? String(body.weather) : cur.weather,
+      body.track_encumbrance !== undefined ? Boolean(body.track_encumbrance) : cur.track_encumbrance,
+      body.abstract_ammo_and_minor_components !== undefined
+        ? Boolean(body.abstract_ammo_and_minor_components)
+        : cur.abstract_ammo_and_minor_components,
+      body.track_everyday_junk !== undefined ? Boolean(body.track_everyday_junk) : cur.track_everyday_junk,
+      body.combat_mode === "turn_by_turn" ? "turn_by_turn" : (body.combat_mode === "narrative" ? "narrative" : cur.combat_mode),
+      body.progression_mode === "xp" ? "xp" : (body.progression_mode === "milestone" ? "milestone" : cur.progression_mode),
+      body.dice_roll_mode === "dm_rolls" ? "dm_rolls" : (body.dice_roll_mode === "player_rolls" ? "player_rolls" : cur.dice_roll_mode),
+      JSON.stringify(body.world_clocks_json ?? cur.world_clocks_json ?? []),
+      JSON.stringify(body.faction_state_json ?? cur.faction_state_json ?? []),
+      JSON.stringify(body.house_rules_json ?? cur.house_rules_json ?? {}),
+      campaignId
+    ]
+  );
+
+  return res.json({ world_state: updatedRows[0] });
+}

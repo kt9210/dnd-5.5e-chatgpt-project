@@ -1,0 +1,3 @@
+INSERT INTO preset_stat_methods (method_key, display_name, method_family, point_pool, min_base_score, max_base_score, set_count, min_total_floor, fixed_array_json, step_costs_json, summary)
+SELECT 'rolled_avantris', 'Rolled Avantris Stats (5 Sets, 72+ Floor)', 'rolled', NULL, 3, 18, 5, 72, '[]'::jsonb, '{}'::jsonb, 'Generate 5 sets of 4d6 drop lowest (72-point minimum total per set), pick one whole set, and assign numbers without altering them.'
+WHERE NOT EXISTS (SELECT 1 FROM preset_stat_methods WHERE method_key = 'rolled_avantris');

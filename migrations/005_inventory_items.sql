@@ -1,0 +1,17 @@
+CREATE TABLE IF NOT EXISTS inventory_items (
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  campaign_id TEXT NOT NULL REFERENCES campaigns(campaign_id) ON DELETE CASCADE,
+  item_name TEXT NOT NULL,
+  item_category TEXT NOT NULL DEFAULT 'gear',
+  quantity INTEGER NOT NULL DEFAULT 1,
+  is_equipped BOOLEAN NOT NULL DEFAULT FALSE,
+  is_attuned BOOLEAN NOT NULL DEFAULT FALSE,
+  value_cp INTEGER NOT NULL DEFAULT 0,
+  value_sp INTEGER NOT NULL DEFAULT 0,
+  value_gp NUMERIC(10, 2) NOT NULL DEFAULT 0,
+  is_minor_component_under_10gp BOOLEAN NOT NULL DEFAULT FALSE,
+  is_everyday_junk BOOLEAN NOT NULL DEFAULT FALSE,
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

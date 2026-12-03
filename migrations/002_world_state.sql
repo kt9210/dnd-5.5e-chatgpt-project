@@ -1,0 +1,22 @@
+CREATE TABLE IF NOT EXISTS world_state (
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  campaign_id TEXT NOT NULL UNIQUE REFERENCES campaigns(campaign_id) ON DELETE CASCADE,
+  current_location_id TEXT,
+  current_location_name TEXT,
+  in_game_day INTEGER NOT NULL DEFAULT 1,
+  in_game_time TEXT NOT NULL DEFAULT 'Morning',
+  weather TEXT NOT NULL DEFAULT 'Clear',
+  no_coin_weight BOOLEAN NOT NULL DEFAULT TRUE,
+  currency_mode TEXT NOT NULL DEFAULT 'cp_sp_gp_only',
+  track_encumbrance BOOLEAN NOT NULL DEFAULT FALSE,
+  abstract_ammo_and_minor_components BOOLEAN NOT NULL DEFAULT TRUE,
+  minor_component_threshold_gp NUMERIC(10, 2) NOT NULL DEFAULT 10.00,
+  track_everyday_junk BOOLEAN NOT NULL DEFAULT FALSE,
+  combat_mode TEXT NOT NULL DEFAULT 'narrative',
+  progression_mode TEXT NOT NULL DEFAULT 'milestone',
+  dice_roll_mode TEXT NOT NULL DEFAULT 'player_rolls',
+  world_clocks_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  faction_state_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  house_rules_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

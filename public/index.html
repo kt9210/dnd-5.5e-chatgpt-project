@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>D&amp;D 5.5e Gemini Campaign Engine</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --surface: #181b22;
+      --surface-2: #212631;
+      --border: #2e3545;
+      --text: #f3f5f8;
+      --muted: #9aa4b8;
+      --accent: #e0a938;
+      --accent-soft: rgba(224, 169, 56, 0.14);
+      --danger: #e25555;
+      --ok: #38b778;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 24px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { font-weight: 700; font-size: 1.1rem; }
+    .brand span { color: var(--accent); }
+    button {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #121316;
+      border-color: var(--accent);
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    main { max-width: 1160px; margin: 0 auto; padding: 24px; }
+    h2 { font-size: 1.05rem; margin: 24px 0 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 14px;
+    }
+    .tile {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.15s;
+    }
+    .tile:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .icon-box {
+      width: 52px;
+      height: 52px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: var(--accent);
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .icon-box img { width: 100%; height: 100%; object-fit: cover; }
+    .tile-title { font-weight: 700; font-size: 0.98rem; }
+    .tile-sub { color: var(--muted); font-size: 0.85rem; }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .tabs button.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; min-width: 210px; flex: 1; }
+    label { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+    input, select, textarea {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: inherit;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: var(--surface-2);
+      color: var(--muted);
+    }
+    .error-box {
+      background: rgba(226, 85, 85, 0.14);
+      border: 1px solid var(--danger);
+      color: #ff9c9c;
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-size: 0.88rem;
+    }
+    .ok-box {
+      background: rgba(56, 183, 120, 0.14);
+      border: 1px solid var(--ok);
+      color: #8ce8b9;
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-size: 0.88rem;
+    }
+    .empty { color: var(--muted); font-style: italic; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">D&amp;D 5.5e <span>Campaign Engine</span></div>
+    <div class="row" style="gap:8px; align-items:center;">
+      <button onclick="showOverview()">Campaigns</button>
+      <button id="btn-setup" style="display:none" onclick="openSetup()">Character Builder</button>
+      <button id="btn-dash" style="display:none" onclick="openDashboard()">Dashboard</button>
+      <button class="primary" onclick="createQuickCampaign()">+ New Campaign</button>
+    </div>
+  </header>
+  <main id="app">Loading...</main>
+  <script src="/app.js"></script>
+</body>
+</html>

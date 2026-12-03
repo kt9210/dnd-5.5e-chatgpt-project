@@ -1,0 +1,45 @@
+import { db } from "hatchable";
+
+export const access = "public";
+export const methods = ["GET", "POST"];
+
+export default async function (req, res) {
+  const campaignId = req.params?.campaignId;
+  if (!campaignId) {
+    return res.status(400).json({ error: "campaignId is required" });
+  }
+
+  if (req.method === "GET") {
+    const { rows } = await db.query(
+      "SELECT * FROM locations WHERE campaign_id = $1 ORDER BY created_at ASC",
+      [campaignId]
+    );
+    return res.json({ locations: rows });
+  }
+
+  const body = req.body || {};
+  if (!body.name || !String(body.name).trim()) {
+    return res.status(400).json({ error: "name is required" });
+  }
+
+  const imageUrl = body.image_url ? String(body.image_url).trim() : null;
+  const imageStatus = body.image_status || (imageUrl ? "attached" : "pending");
+
+  const { rows } = await db.query(
+    `INSERT INTO locations (
+       campaign_id, name, location_type, summary, notes, image_url, image_status
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+     RETURNING *`,
+    [
+      campaignId,
+      String(body.name).trim(),
+      body.location_type || "town",
+      body.summary ? String(body.summary) : "",
+      body.notes ? String(body.notes) : "",
+      imageUrl,
+      imageStatus
+    ]
+  );
+
+  return res.status(201).json({ location: rows[0] });
+}

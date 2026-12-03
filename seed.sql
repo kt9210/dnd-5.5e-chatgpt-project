@@ -1,0 +1,3 @@
+INSERT INTO preset_worlds (world_key, world_name, world_category, summary, tone_tags_json, is_custom_homebrew)
+SELECT 'forgotten_realms', 'Forgotten Realms', 'established_5e', 'Sword Coast and Faerûn classic high fantasy of ancient ruins, factions, and frontier towns.', '["high-fantasy","factions","frontier"]'::jsonb, FALSE
+WHERE NOT EXISTS (SELECT 1 FROM preset_worlds WHERE world_key = 'forgotten_realms');
