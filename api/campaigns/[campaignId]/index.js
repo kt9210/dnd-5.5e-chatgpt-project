@@ -130,9 +130,9 @@ export default async function (req, res) {
     );
   }
 
-  const nextNotebookTitle = body.notebook_title !== undefined
-    ? (body.notebook_title ? String(body.notebook_title).trim() : null)
-    : current.notebook_title;
+  const nextChatId = body.chat_id !== undefined
+    ? (body.chat_id ? String(body.chat_id).trim() : null)
+    : (current.chat_id ?? null);
 
   const nextStatus = body.status && ["active", "paused", "completed", "archived"].includes(body.status)
     ? body.status
@@ -212,7 +212,7 @@ export default async function (req, res) {
     `UPDATE campaigns
      SET campaign_name = $1,
          is_custom_name = $2,
-         notebook_title = $3,
+         chat_id = $3,
          status = $4,
          is_locked = $5,
          scene_1_launched = $6,
@@ -232,7 +232,7 @@ export default async function (req, res) {
     [
       nextName,
       nextCustomFlag,
-      nextNotebookTitle,
+      nextChatId,
       nextStatus,
       nextLocked,
       nextScene1,
