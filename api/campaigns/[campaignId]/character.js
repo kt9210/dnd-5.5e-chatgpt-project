@@ -130,6 +130,8 @@ export default async function (req, res) {
     }
   }
 
+  const partialUpdate = Boolean(existing) && (body.partial_update === true || body.character_name === undefined);
+
   const startingLevel = body.starting_level !== undefined
     ? (Number(body.starting_level) === 3 ? 3 : 1)
     : (existing?.starting_level || 1);
@@ -400,11 +402,13 @@ export default async function (req, res) {
     );
   }
 
-  const selectedPresets = Array.isArray(existingResources.selected_presets)
-    ? existingResources.selected_presets.map((s) => String(s || "").trim()).filter(Boolean)
-    : [];
+  const selectedPresets = Array.isArray(body.class_resources_json?.selected_presets)
+    ? body.class_resources_json.selected_presets.map((s) => String(s || "").trim()).filter(Boolean)
+    : (!partialUpdate && Array.isArray(existingResources.selected_presets)
+      ? existingResources.selected_presets.map((s) => String(s || "").trim()).filter(Boolean)
+      : []);
 
-  if (selectedPresets.length) {
+  if (selectedPresets.length || (!partialUpdate && existing && Array.isArray(existing.class_resources_json?.selected_presets) && existing.class_resources_json.selected_presets.length)) {
     const { rows: presetRows } = await db.query(
       "SELECT display_name, entry_type, category, cost_gp, is_component_under_10gp, summary FROM preset_spells_and_gear WHERE display_name = ANY($1::text[])",
       [selectedPresets]
