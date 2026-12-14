@@ -18,6 +18,12 @@ export default async function (req, res) {
   }
 
   const body = req.body || {};
+  if (body.source !== "dm") {
+    return res.status(403).json({
+      error: "Only the DM can create session notes or logs; players cannot record session notes manually."
+    });
+  }
+
   if (!body.summary || !String(body.summary).trim()) {
     return res.status(400).json({ error: "summary is required" });
   }
