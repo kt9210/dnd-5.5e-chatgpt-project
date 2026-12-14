@@ -18,7 +18,8 @@ export default async function (req, res) {
   }
 
   const body = req.body || {};
-  if (!body.name || !String(body.name).trim()) {
+  const locationName = String(body.name || body.location_name || body.current_location_name || "").trim();
+  if (!locationName) {
     return res.status(400).json({ error: "name is required" });
   }
 
@@ -32,7 +33,7 @@ export default async function (req, res) {
      RETURNING *`,
     [
       campaignId,
-      String(body.name).trim(),
+      locationName,
       body.location_type || "town",
       body.summary ? String(body.summary) : "",
       body.notes ? String(body.notes) : "",
