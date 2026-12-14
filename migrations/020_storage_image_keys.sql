@@ -1,0 +1,11 @@
+ALTER TABLE characters
+  ADD COLUMN IF NOT EXISTS character_image_key TEXT;
+
+ALTER TABLE locations
+  ADD COLUMN IF NOT EXISTS image_key TEXT;
+
+ALTER TABLE npcs
+  ADD COLUMN IF NOT EXISTS image_key TEXT;
+
+ALTER TABLE shops
+  ADD COLUMN IF NOT EXISTS image_key TEXT;

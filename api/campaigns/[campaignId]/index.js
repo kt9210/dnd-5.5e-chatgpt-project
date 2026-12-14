@@ -1,7 +1,7 @@
 import { db } from "hatchable";
 
 export const access = "public";
-export const methods = ["GET", "PATCH"];
+export const methods = ["GET", "PATCH", "DELETE"];
 
 function buildDefaultCampaignName(level, characterName, subclassName, className) {
   const safeLevel = Number(level) || 1;
@@ -10,6 +10,24 @@ function buildDefaultCampaignName(level, characterName, subclassName, className)
   const safeSubclass = (subclassName || "").trim();
   const classPart = safeSubclass ? `${safeSubclass} ${safeClass}` : safeClass;
   return `Level ${safeLevel} — ${safeChar} — ${classPart}`;
+}
+
+function normalizeStringArray(val, fallback) {
+  if (!Array.isArray(val)) return fallback;
+  return Array.from(
+    new Set(
+      val
+        .map((item) => (typeof item === "string" ? item.trim() : ""))
+        .filter(Boolean)
+    )
+  );
+}
+
+function normalizeAdventureTier(val, fallback) {
+  if (val === "standard_fantasy" || val === "high_fantasy" || val === "epic_fantasy") {
+    return val;
+  }
+  return fallback || "standard_fantasy";
 }
 
 export default async function (req, res) {
@@ -70,6 +88,23 @@ export default async function (req, res) {
   if (!existingRows.length) {
     return res.status(404).json({ error: "Campaign not found" });
   }
+
+  if (req.method === "DELETE") {
+    await Promise.all([
+      db.query("DELETE FROM world_state WHERE campaign_id = $1", [campaignId]),
+      db.query("DELETE FROM characters WHERE campaign_id = $1", [campaignId]),
+      db.query("DELETE FROM npcs WHERE campaign_id = $1", [campaignId]),
+      db.query("DELETE FROM inventory_items WHERE campaign_id = $1", [campaignId]),
+      db.query("DELETE FROM locations WHERE campaign_id = $1", [campaignId]),
+      db.query("DELETE FROM shops WHERE campaign_id = $1", [campaignId]),
+      db.query("DELETE FROM quests_or_clocks WHERE campaign_id = $1", [campaignId]),
+      db.query("DELETE FROM session_logs WHERE campaign_id = $1", [campaignId]),
+      db.query("DELETE FROM save_logs WHERE campaign_id = $1", [campaignId])
+    ]);
+    await db.query("DELETE FROM campaigns WHERE campaign_id = $1", [campaignId]);
+    return res.json({ deleted: true, campaign_id: campaignId });
+  }
+
   const current = existingRows[0];
   const body = req.body || {};
 
@@ -115,6 +150,48 @@ export default async function (req, res) {
     ? (body.setting_name ? String(body.setting_name).trim() : null)
     : current.setting_name;
 
+  const nextAdventureTier = body.adventure_tier !== undefined
+    ? normalizeAdventureTier(body.adventure_tier, current.adventure_tier)
+    : normalizeAdventureTier(current.adventure_tier, "standard_fantasy");
+
+  const nextApKey = body.adventure_path_key !== undefined
+    ? (body.adventure_path_key ? String(body.adventure_path_key).trim() : null)
+    : (current.adventure_path_key ?? null);
+
+  let nextApTitle = body.adventure_path_title !== undefined
+    ? (body.adventure_path_title ? String(body.adventure_path_title).trim() : null)
+    : (current.adventure_path_title ?? null);
+
+  if (body.adventure_path_key !== undefined && nextApKey && !nextApTitle) {
+    try {
+      const apRes = await db.query(
+        "SELECT ap_title FROM preset_adventure_paths WHERE ap_key = $1 LIMIT 1",
+        [nextApKey]
+      );
+      if (apRes.rows?.[0]?.ap_title) nextApTitle = apRes.rows[0].ap_title;
+    } catch (_err) {
+      // Ignore lookup fallback error
+    }
+  }
+  if (body.adventure_path_key !== undefined && !nextApKey) {
+    nextApTitle = null;
+  }
+
+  const allowedModes = nextApKey ? ["ap_hook", "random_hook"] : ["random_hook"];
+  const requestedHookMode = body.hook_mode !== undefined ? body.hook_mode : (current.hook_mode || "random_hook");
+  const nextHookMode = allowedModes.includes(requestedHookMode)
+    ? requestedHookMode
+    : (nextApKey ? "ap_hook" : "random_hook");
+
+  const nextHookFlavors = normalizeStringArray(
+    body.hook_flavors_json,
+    current.hook_flavors_json || []
+  );
+  const nextWorldFlavors = normalizeStringArray(
+    body.world_flavors_json,
+    current.world_flavors_json || []
+  );
+
   const nextHook = body.adventure_hook !== undefined
     ? (body.adventure_hook ? String(body.adventure_hook).trim() : null)
     : current.adventure_hook;
@@ -135,8 +212,14 @@ export default async function (req, res) {
          setting_name = $8,
          adventure_hook = $9,
          upscaling_mode = $10,
+         adventure_tier = $11,
+         adventure_path_key = $12,
+         adventure_path_title = $13,
+         hook_mode = $14,
+         hook_flavors_json = $15::jsonb,
+         world_flavors_json = $16::jsonb,
          updated_at = NOW()
-     WHERE campaign_id = $11
+     WHERE campaign_id = $17
      RETURNING *`,
     [
       nextName,
@@ -149,6 +232,12 @@ export default async function (req, res) {
       nextSetting,
       nextHook,
       nextUpscaling,
+      nextAdventureTier,
+      nextApKey,
+      nextApTitle,
+      nextHookMode,
+      JSON.stringify(nextHookFlavors),
+      JSON.stringify(nextWorldFlavors),
       campaignId
     ]
   );

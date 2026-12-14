@@ -12,6 +12,23 @@ function buildDefaultCampaignName(level, characterName, subclassName, className)
   return `Level ${safeLevel} — ${safeChar} — ${classPart}`;
 }
 
+function normalizeStringArray(val) {
+  if (!Array.isArray(val)) return [];
+  return Array.from(
+    new Set(
+      val
+        .map((item) => (typeof item === "string" ? item.trim() : ""))
+        .filter(Boolean)
+    )
+  );
+}
+
+function normalizeAdventureTier(val) {
+  if (val === "high_fantasy") return "high_fantasy";
+  if (val === "epic_fantasy") return "epic_fantasy";
+  return "standard_fantasy";
+}
+
 export default async function (req, res) {
   if (req.method === "GET") {
     const { rows } = await db.query(
@@ -22,6 +39,7 @@ export default async function (req, res) {
          ch.subclass_name,
          ch.level AS character_level,
          ch.character_image_url,
+         ch.character_image_key,
          ch.image_status AS character_image_status,
          ch.is_locked AS character_is_locked,
          ws.combat_mode,
@@ -65,11 +83,66 @@ export default async function (req, res) {
     ? body.status
     : "active";
 
+  const adventureTier = normalizeAdventureTier(body.adventure_tier);
+  const apKey = body.adventure_path_key ? String(body.adventure_path_key).trim() : null;
+  let apTitle = body.adventure_path_title ? String(body.adventure_path_title).trim() : null;
+  let hookText = body.adventure_hook ? String(body.adventure_hook).trim() : null;
+
+  let matchedAp = null;
+  if (apKey) {
+    try {
+      const apRes = await db.query(
+        "SELECT * FROM preset_adventure_paths WHERE ap_key = $1 LIMIT 1",
+        [apKey]
+      );
+      matchedAp = apRes.rows?.[0] || null;
+      if (matchedAp && !apTitle) {
+        apTitle = matchedAp.ap_title;
+      }
+    } catch (_err) {
+      matchedAp = null;
+    }
+  }
+
+  const allowedModes = apKey ? ["ap_hook", "random_hook"] : ["random_hook"];
+  const hookMode = allowedModes.includes(body.hook_mode)
+    ? body.hook_mode
+    : (apKey ? "ap_hook" : "random_hook");
+
+  const hookFlavors = normalizeStringArray(body.hook_flavors_json);
+  const worldFlavors = normalizeStringArray(body.world_flavors_json);
+
+  if (!hookText && hookMode === "ap_hook" && matchedAp?.default_hook) {
+    hookText = matchedAp.default_hook;
+  }
+
+  const settingName = body.setting_name ? String(body.setting_name).trim() : null;
+  if (body.save_homebrew_world && settingName) {
+    const worldKey = settingName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "") || `homebrew_${crypto.randomUUID().slice(0, 6)}`;
+    const summaryText = body.homebrew_summary
+      ? String(body.homebrew_summary).trim()
+      : `Homebrew setting${worldFlavors.length ? ` featuring ${worldFlavors.join(", ")}` : ""}.`;
+    try {
+      await db.query(
+        `INSERT INTO preset_worlds (world_key, world_name, world_category, summary, tone_tags_json, is_custom_homebrew)
+         VALUES ($1, $2, 'custom_homebrew', $3, $4::jsonb, TRUE)
+         ON CONFLICT (world_key) DO NOTHING`,
+        [worldKey, settingName, summaryText, JSON.stringify(worldFlavors)]
+      );
+    } catch (_err) {
+      // Ignore duplicate/constraint race
+    }
+  }
+
   const { rows: createdRows } = await db.query(
     `INSERT INTO campaigns (
        campaign_id, campaign_name, is_custom_name, notebook_title, status,
-       is_locked, scene_1_launched, active_save_id, setting_name, adventure_hook, upscaling_mode
-     ) VALUES ($1, $2, $3, $4, $5, FALSE, FALSE, NULL, $6, $7, $8)
+       is_locked, scene_1_launched, active_save_id, setting_name, adventure_hook, upscaling_mode,
+       adventure_tier, adventure_path_key, adventure_path_title, hook_mode, hook_flavors_json, world_flavors_json
+     ) VALUES ($1, $2, $3, $4, $5, FALSE, FALSE, NULL, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14::jsonb)
      RETURNING *`,
     [
       campaignId,
@@ -77,9 +150,15 @@ export default async function (req, res) {
       isCustomName,
       body.notebook_title ? String(body.notebook_title).trim() : null,
       status,
-      body.setting_name ? String(body.setting_name).trim() : null,
-      body.adventure_hook ? String(body.adventure_hook).trim() : null,
-      body.upscaling_mode ? String(body.upscaling_mode).trim() : "builtin_5e_to_55e"
+      settingName,
+      hookText,
+      body.upscaling_mode ? String(body.upscaling_mode).trim() : "builtin_5e_to_55e",
+      adventureTier,
+      apKey,
+      apTitle,
+      hookMode,
+      JSON.stringify(hookFlavors),
+      JSON.stringify(worldFlavors)
     ]
   );
 
@@ -94,7 +173,7 @@ export default async function (req, res) {
       body.current_location_name ? String(body.current_location_name).trim() : null,
       body.combat_mode === "turn_by_turn" ? "turn_by_turn" : "narrative",
       body.progression_mode === "xp" ? "xp" : "milestone",
-      body.dice_roll_mode === "dm_rolls" ? "dm_rolls" : "player_rolls",
+      body.dice_roll_mode === "player_rolls" ? "player_rolls" : "dm_rolls",
       Boolean(body.track_encumbrance),
       body.abstract_ammo_and_minor_components === undefined ? true : Boolean(body.abstract_ammo_and_minor_components),
       Boolean(body.track_everyday_junk)

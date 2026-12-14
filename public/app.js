@@ -1,14 +1,116 @@
 const API = window.__HATCHABLE__?.api || "/api";
 
+const ABILITY_KEYS = ["str", "dex", "con", "int", "wis", "cha"];
+
+const FLAVOR_OPTIONS = [
+  "Mystery & Investigation",
+  "Faction Intrigue",
+  "Frontier & Exploration",
+  "Heist & Job",
+  "Dark & Noir",
+  "Mythic & Planar"
+];
+
+const HOMEBREW_THEME_OPTIONS = [
+  "Magitech & Arcana",
+  "Frontier & Exploration",
+  "Faction Intrigue",
+  "Grim & Dark",
+  "Heist & Caper",
+  "Mythic & Planar"
+];
+
+const FALLBACK_SPECIES = [
+  { species_key: "human", display_name: "Human", category: "core_55e", size_category: "Medium", speed_ft: 30, summary: "Versatile pioneers with origin feat flexibility and adaptable mastery.", traits_json: ["Versatile", "Origin Feat"] },
+  { species_key: "elf", display_name: "Elf", category: "core_55e", size_category: "Medium", speed_ft: 30, summary: "Keen-sensed travelers with darkvision, trance, and lineage magic.", traits_json: ["Darkvision", "Trance"] },
+  { species_key: "dwarf", display_name: "Dwarf", category: "core_55e", size_category: "Medium", speed_ft: 30, summary: "Resilient stone-kin with darkvision, poison toughness, and stonework sense.", traits_json: ["Darkvision", "Poison Resilience"] },
+  { species_key: "halfling", display_name: "Halfling", category: "core_55e", size_category: "Small", speed_ft: 25, summary: "Nimble and lucky adventurers who reroll natural 1s on d20 tests.", traits_json: ["Lucky", "Nimble"] },
+  { species_key: "dragonborn", display_name: "Dragonborn", category: "core_55e", size_category: "Medium", speed_ft: 30, summary: "Draconic champions with elemental breath, resistance, and darkvision.", traits_json: ["Breath Weapon", "Resistance"] },
+  { species_key: "gnome", display_name: "Gnome", category: "core_55e", size_category: "Small", speed_ft: 25, summary: "Curious minds with mental-magic resistance and arcane or tinker tricks.", traits_json: ["Gnome Cunning", "Darkvision"] },
+  { species_key: "orc", display_name: "Orc", category: "core_55e", size_category: "Medium", speed_ft: 30, summary: "Relentless strikers combining dash bursts with endurance.", traits_json: ["Adrenaline Rush", "Relentless"] },
+  { species_key: "goliath", display_name: "Goliath", category: "core_55e", size_category: "Medium", speed_ft: 35, summary: "Giant-blooded athletes with extra speed and giant ancestry boons.", traits_json: ["Giant Ancestry", "35 ft Speed"] },
+  { species_key: "tiefling", display_name: "Tiefling", category: "core_55e", size_category: "Medium", speed_ft: 30, summary: "Lower-plane-touched lineages with darkvision, resistance, and innate spells.", traits_json: ["Darkvision", "Legacy Spells"] },
+  { species_key: "aasimar", display_name: "Aasimar", category: "core_55e", size_category: "Medium", speed_ft: 30, summary: "Celestial-sparked souls with healing hands and celestial revelation.", traits_json: ["Healing Hands", "Celestial Surge"] }
+];
+
+const FALLBACK_CLASSES = [
+  { class_key: "barbarian", display_name: "Barbarian", category: "core_55e", hit_die: 12, primary_abilities_json: ["STR", "CON"], summary: "Primal frontline warrior powered by Rage, Weapon Mastery, and high HP." },
+  { class_key: "bard", display_name: "Bard", category: "core_55e", hit_die: 8, primary_abilities_json: ["CHA", "DEX"], summary: "Charismatic full caster weaving Bardic Inspiration, skills, and spells." },
+  { class_key: "cleric", display_name: "Cleric", category: "core_55e", hit_die: 8, primary_abilities_json: ["WIS", "CON"], summary: "Divine spellcaster blending healing, warding magic, and domain power." },
+  { class_key: "druid", display_name: "Druid", category: "core_55e", hit_die: 8, primary_abilities_json: ["WIS", "CON"], summary: "Primal nature caster commanding Wild Shape and elemental spells." },
+  { class_key: "fighter", display_name: "Fighter", category: "core_55e", hit_die: 10, primary_abilities_json: ["STR", "DEX"], summary: "Tactical martial specialist with Action Surge, Second Wind, and masteries." },
+  { class_key: "monk", display_name: "Monk", category: "core_55e", hit_die: 8, primary_abilities_json: ["DEX", "WIS"], summary: "Agile martial artist channeling Focus, speed, and deflected strikes." },
+  { class_key: "paladin", display_name: "Paladin", category: "core_55e", hit_die: 10, primary_abilities_json: ["STR", "CHA"], summary: "Oath-sworn champion combining heavy armor, smites, healing, and auras." },
+  { class_key: "ranger", display_name: "Ranger", category: "core_55e", hit_die: 10, primary_abilities_json: ["DEX", "WIS"], summary: "Wilderness scout and precision striker blending Hunter's Mark and magic." },
+  { class_key: "rogue", display_name: "Rogue", category: "core_55e", hit_die: 8, primary_abilities_json: ["DEX"], summary: "Stealthy striker and skill expert delivering Sneak Attack and Cunning Action." },
+  { class_key: "sorcerer", display_name: "Sorcerer", category: "core_55e", hit_die: 6, primary_abilities_json: ["CHA", "CON"], summary: "Innate arcane caster shaping spells with Metamagic and Sorcery Points." },
+  { class_key: "warlock", display_name: "Warlock", category: "core_55e", hit_die: 8, primary_abilities_json: ["CHA", "CON"], summary: "Pact-bound arcanist wielding Pact Magic and Eldritch Invocations." },
+  { class_key: "wizard", display_name: "Wizard", category: "core_55e", hit_die: 6, primary_abilities_json: ["INT", "CON"], summary: "Scholarly arcane master with broad spellbook versatility and rituals." }
+];
+
+const FALLBACK_SUBCLASSES = [
+  { subclass_key: "berserker", class_key: "barbarian", display_name: "Path of the Berserker", summary: "Frenzied melee striker maximizing raw Rage attacks." },
+  { subclass_key: "lore", class_key: "bard", display_name: "College of Lore", summary: "Master of secrets, skills, and Cutting Words." },
+  { subclass_key: "life", class_key: "cleric", display_name: "Life Domain", summary: "Focused healer amplifying restorative magic and durability." },
+  { subclass_key: "moon", class_key: "druid", display_name: "Circle of the Moon", summary: "Combat shapeshifter transforming into potent beasts." },
+  { subclass_key: "battle_master", class_key: "fighter", display_name: "Battle Master", summary: "Tactical duelist using superiority maneuvers in combat." },
+  { subclass_key: "open_hand", class_key: "monk", display_name: "Warrior of the Open Hand", summary: "Martial purist knocking foes prone, pushing, or disrupting reactions." },
+  { subclass_key: "devotion", class_key: "paladin", display_name: "Oath of Devotion", summary: "Honor-bound knight bolstering sacred strikes and resolve." },
+  { subclass_key: "gloom_stalker", class_key: "ranger", display_name: "Gloom Stalker", summary: "Ambush stalker with strong opening strikes and shadow craft." },
+  { subclass_key: "assassin", class_key: "rogue", display_name: "Assassin", summary: "First-strike infiltrator excelling in surprise and disguises." },
+  { subclass_key: "draconic", class_key: "sorcerer", display_name: "Draconic Sorcery", summary: "Dragon-blooded caster with bonus toughness and elemental affinity." },
+  { subclass_key: "fiend", class_key: "warlock", display_name: "The Fiend Patron", summary: "Infernal pact caster gaining temp HP on takedowns and fiery magic." },
+  { subclass_key: "evoker", class_key: "wizard", display_name: "School of Evocation", summary: "Sculpted blaster shaping area spells safely around allies." }
+];
+
+const FALLBACK_STAT_METHODS = [
+  { method_key: "point_buy_27", display_name: "Point Buy", adventure_tier: "standard_fantasy", summary: "Assign ability points without exposing the fixed pool count until play." },
+  { method_key: "standard_array", display_name: "Standard Array", adventure_tier: "standard_fantasy", summary: "Assign standard 5.5e ability numbers without altering their values." },
+  { method_key: "rolled_standard", display_name: "Rolled Standard (5 Sets)", adventure_tier: "standard_fantasy", summary: "Pick one whole 5-set roll and assign numbers as-is without altering values." },
+  { method_key: "point_buy_35", display_name: "Point Buy", adventure_tier: "high_fantasy", summary: "Assign ability points on a 10 baseline without revealing point counts upfront." },
+  { method_key: "high_fantasy_array", display_name: "High Fantasy Array", adventure_tier: "high_fantasy", summary: "Assign the High Fantasy array numbers across abilities without altering their values." },
+  { method_key: "rolled_high_fantasy", display_name: "Rolled High Fantasy (5 Sets)", adventure_tier: "high_fantasy", summary: "Pick one whole 5-set roll tuned for High Fantasy and assign numbers without altering values." },
+  { method_key: "point_buy_44", display_name: "Point Buy", adventure_tier: "epic_fantasy", summary: "Assign ability points on a 10 baseline for high-power epic play." },
+  { method_key: "avantris_array", display_name: "Avantris Array", adventure_tier: "epic_fantasy", summary: "Assign the high-heroic array numbers without altering their values." },
+  { method_key: "rolled_avantris", display_name: "Rolled Avantris (5 Sets)", adventure_tier: "epic_fantasy", summary: "Pick one whole 5-set roll and assign numbers as-is without altering values." }
+];
+
 let state = {
   view: "overview",
   campaignId: null,
   activeTab: "main",
   campaignsGrouped: { active: [], paused: [], archived_and_completed: [] },
-  presets: { preset_worlds: [], preset_stat_methods: [] },
+  presets: {
+    preset_worlds: [],
+    preset_stat_methods: [],
+    preset_adventure_paths: [],
+    preset_species: [],
+    preset_classes: [],
+    preset_subclasses: [],
+    preset_backgrounds_and_feats: [],
+    preset_spells_and_gear: []
+  },
   detail: null,
   validationError: "",
-  notice: ""
+  notice: "",
+  newCampaignOpen: false,
+  autoOpenedFirstCampaign: false,
+  draftNew: {
+    worldSelection: "",
+    isHomebrew: false,
+    homebrewName: "",
+    homebrewSummary: "",
+    saveHomebrewWorld: true,
+    worldFlavors: [],
+    adventurePathKey: "",
+    hookMode: "random_hook",
+    hookFlavors: [],
+    adventureTier: "standard_fantasy",
+    diceRollMode: "dm_rolls",
+    combatMode: "narrative",
+    progressionMode: "milestone"
+  },
+  setupForm: null
 };
 
 function esc(str) {
@@ -27,6 +129,206 @@ function renderIcon(url, label) {
   return `<div class="icon-box">${esc(initial)}</div>`;
 }
 
+function getSpeciesList() {
+  return (state.presets.preset_species && state.presets.preset_species.length)
+    ? state.presets.preset_species
+    : FALLBACK_SPECIES;
+}
+
+function getClassesList() {
+  return (state.presets.preset_classes && state.presets.preset_classes.length)
+    ? state.presets.preset_classes
+    : FALLBACK_CLASSES;
+}
+
+function getSubclassesList() {
+  return (state.presets.preset_subclasses && state.presets.preset_subclasses.length)
+    ? state.presets.preset_subclasses
+    : FALLBACK_SUBCLASSES;
+}
+
+function getStatMethodsList() {
+  return (state.presets.preset_stat_methods && state.presets.preset_stat_methods.length)
+    ? state.presets.preset_stat_methods
+    : FALLBACK_STAT_METHODS;
+}
+
+function getStatMethodsForTier(tier) {
+  const activeTier = tier || "standard_fantasy";
+  const all = getStatMethodsList();
+  const filtered = all.filter((m) => {
+    const mTier = m.adventure_tier || (
+      ["point_buy_35", "high_fantasy_array", "rolled_high_fantasy"].includes(m.method_key)
+        ? "high_fantasy"
+        : (["point_buy_44", "avantris_array", "rolled_avantris"].includes(m.method_key)
+          ? "epic_fantasy"
+          : "standard_fantasy")
+    );
+    return mTier === activeTier || mTier === "all";
+  });
+  return filtered.length ? filtered : all;
+}
+
+function getBackgroundsList() {
+  return (state.presets.preset_backgrounds_and_feats || []).filter((x) => x.entry_type === "background");
+}
+
+function getOriginFeatsList() {
+  return (state.presets.preset_backgrounds_and_feats || []).filter((x) => x.entry_type === "origin_feat");
+}
+
+function getSpellsAndGearList() {
+  return state.presets.preset_spells_and_gear || [];
+}
+
+function getWorldDescriptor(worldName) {
+  const worlds = state.presets.preset_worlds || [];
+  const found = worlds.find((w) => w.world_name === worldName);
+  if (!found) {
+    return {
+      summary: "Choose a world from the selector to read its setting overview and themes.",
+      tags: []
+    };
+  }
+  const tags = Array.isArray(found.tone_tags_json) ? found.tone_tags_json : [];
+  return {
+    summary: found.summary || "Established 5.5e setting ready for campaign setup.",
+    tags
+  };
+}
+
+function getFilteredAps(worldName) {
+  const aps = state.presets.preset_adventure_paths || [];
+  if (!worldName || worldName === "__homebrew__") return aps;
+  const keyGuess = worldName.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+  return aps.filter((ap) => {
+    const sameName = ap.world_name && ap.world_name.toLowerCase() === worldName.toLowerCase();
+    const sameKey = ap.world_key && ap.world_key.toLowerCase() === keyGuess;
+    const isUniversal = !ap.world_key && !ap.world_name;
+    return sameName || sameKey || isUniversal;
+  });
+}
+
+function getClassKeyByName(className) {
+  const target = (className || "").trim().toLowerCase();
+  const match = getClassesList().find(
+    (c) => c.display_name.toLowerCase() === target || c.class_key.toLowerCase() === target || target.startsWith(c.class_key.toLowerCase() + " ")
+  );
+  return match ? match.class_key : "";
+}
+
+function getFilteredSubclasses(className) {
+  const clsKey = getClassKeyByName(className);
+  const subs = getSubclassesList();
+  if (!clsKey) return subs;
+  const scoped = subs.filter((s) => s.class_key === clsKey);
+  return scoped.length ? scoped : subs;
+}
+
+function getPointBuyStepCost(score, methodKey) {
+  const s = Number(score);
+  if (methodKey === "point_buy_35") {
+    const map = { 8: -2, 9: -1, 10: 0, 11: 1, 12: 2, 13: 3, 14: 5, 15: 7, 16: 9 };
+    return map[s] ?? 0;
+  }
+  if (methodKey === "point_buy_44") {
+    const map = { 8: -2, 9: -1, 10: 0, 11: 1, 12: 2, 13: 3, 14: 5, 15: 7, 16: 9, 17: 12, 18: 15 };
+    return map[s] ?? 0;
+  }
+  const map27 = { 8: -1, 9: 0, 10: 1, 11: 2, 12: 3, 13: 4, 14: 5, 15: 7 };
+  return map27[s] ?? 0;
+}
+
+function getPointBuyBudget(methodKey) {
+  if (methodKey === "point_buy_35") return { pool: 35, min: 8, max: 16, baseDefault: 10 };
+  if (methodKey === "point_buy_44") return { pool: 44, min: 8, max: 18, baseDefault: 10 };
+  return { pool: 27, min: 8, max: 15, baseDefault: 8 };
+}
+
+function calcMod(score) {
+  const m = Math.floor((Number(score || 10) - 10) / 2);
+  return m >= 0 ? `+${m}` : `${m}`;
+}
+
+function initSetupFormFromDetail() {
+  const d = state.detail || {};
+  const c = d.campaign || {};
+  const ch = d.character || {};
+  const ws = d.world_state || {};
+
+  const worlds = state.presets.preset_worlds || [];
+  const speciesList = getSpeciesList();
+  const classesList = getClassesList();
+
+  const defaultWorld = c.setting_name || worlds[0]?.world_name || "Forgotten Realms";
+  const defaultSpecies = ch.species_or_lineage || speciesList[0]?.display_name || "Human";
+  const defaultClass = ch.class_name || classesList[0]?.display_name || "Fighter";
+  const defaultLevel = Number(ch.starting_level || ch.level) === 3 ? 3 : 1;
+  const defaultMethod = ch.stat_method || "point_buy_27";
+
+  const stats = {};
+  for (const k of ABILITY_KEYS) {
+    const raw = ch[`${k}_score`] ?? ch[`base_${k}`] ?? 10;
+    stats[k] = Number(raw) || 10;
+  }
+
+  const parsedSlots = Array.isArray(ch.class_resources_json?.selected_presets)
+    ? ch.class_resources_json.selected_presets
+    : [];
+
+  state.setupForm = {
+    campaignName: c.campaign_name || "",
+    isCustomName: Boolean(c.is_custom_name),
+    worldName: defaultWorld,
+    adventureTier: c.adventure_tier || "standard_fantasy",
+    adventurePathKey: c.adventure_path_key || "",
+    hookMode: (c.adventure_path_key && c.hook_mode === "ap_hook") ? "ap_hook" : "random_hook",
+    hookFlavors: Array.isArray(c.hook_flavors_json) ? [...c.hook_flavors_json] : [],
+    characterName: ch.character_name || "",
+    speciesName: defaultSpecies,
+    className: defaultClass,
+    subclassName: ch.subclass_name || "",
+    backgroundName: ch.class_resources_json?.background_name || "",
+    originFeatName: ch.class_resources_json?.origin_feat_name || "",
+    startingLevel: defaultLevel,
+    startingGearMode: ch.starting_gear_mode === "gold_only" ? "gold_only" : "pack_plus_gold",
+    statMethod: defaultMethod,
+    stats,
+    maxHp: Number(ch.max_hp) || (defaultLevel === 3 ? 22 : 12),
+    selectedGearAndSpells: parsedSlots,
+    characterImageUrl: ch.character_image_url || "",
+    characterImageKey: ch.character_image_key || "",
+    imageSourceMode: ch.character_image_key ? "browse" : "url",
+    ageText: ch.class_resources_json?.age_text || "",
+    genderText: ch.class_resources_json?.gender_text || "",
+    backstory: ch.backstory || "",
+    combatMode: ws.combat_mode === "turn_by_turn" ? "turn_by_turn" : "narrative",
+    progressionMode: ws.progression_mode === "xp" ? "xp" : "milestone",
+    diceRollMode: ws.dice_roll_mode === "player_rolls" ? "player_rolls" : "dm_rolls",
+    trackEncumbrance: Boolean(ws.track_encumbrance),
+    abstractAmmoAndMinorComponents: ws.abstract_ammo_and_minor_components === undefined ? true : Boolean(ws.abstract_ammo_and_minor_components),
+    trackEverydayJunk: Boolean(ws.track_everyday_junk)
+  };
+}
+
+function ensureDraftDefaults() {
+  const worlds = state.presets.preset_worlds || [];
+  if (!state.draftNew.worldSelection) {
+    state.draftNew.worldSelection = worlds[0]?.world_name || "Forgotten Realms";
+  }
+  state.draftNew.isHomebrew = state.draftNew.worldSelection === "__homebrew__";
+  const aps = getFilteredAps(state.draftNew.worldSelection);
+  if (state.draftNew.adventurePathKey && !aps.some((a) => a.ap_key === state.draftNew.adventurePathKey)) {
+    state.draftNew.adventurePathKey = "";
+  }
+  if (!state.draftNew.adventurePathKey && state.draftNew.hookMode === "ap_hook") {
+    state.draftNew.hookMode = "random_hook";
+  }
+  if (!state.draftNew.diceRollMode) {
+    state.draftNew.diceRollMode = "dm_rolls";
+  }
+}
+
 async function loadInitial() {
   const pathMatch = window.location.pathname.match(/^\/campaigns\/([^/]+)\/setup$/);
   const queryId = new URLSearchParams(window.location.search).get("campaign_id");
@@ -39,10 +341,29 @@ async function loadInitial() {
   const campJson = await campRes.json();
   const presetJson = await presetRes.json();
   state.campaignsGrouped = campJson.grouped || { active: [], paused: [], archived_and_completed: [] };
-  state.presets = presetJson || { preset_worlds: [], preset_stat_methods: [] };
+  state.presets = presetJson || {
+    preset_worlds: [],
+    preset_stat_methods: [],
+    preset_adventure_paths: [],
+    preset_species: [],
+    preset_classes: [],
+    preset_subclasses: [],
+    preset_backgrounds_and_feats: [],
+    preset_spells_and_gear: []
+  };
+  ensureDraftDefaults();
+
+  const totalCampaigns =
+    (state.campaignsGrouped.active?.length || 0) +
+    (state.campaignsGrouped.paused?.length || 0) +
+    (state.campaignsGrouped.archived_and_completed?.length || 0);
 
   if (targetId) {
     await loadCampaign(targetId, pathMatch ? "setup" : "dashboard");
+  } else if (totalCampaigns === 0 && !state.autoOpenedFirstCampaign) {
+    state.autoOpenedFirstCampaign = true;
+    state.newCampaignOpen = true;
+    showOverview();
   } else {
     showOverview();
   }
@@ -53,6 +374,7 @@ async function loadCampaign(campaignId, targetView = "dashboard") {
   state.view = targetView;
   state.validationError = "";
   state.notice = "";
+  state.newCampaignOpen = false;
   const res = await fetch(`${API}/campaigns/${encodeURIComponent(campaignId)}`);
   if (!res.ok) {
     state.detail = null;
@@ -60,6 +382,7 @@ async function loadCampaign(campaignId, targetView = "dashboard") {
     return;
   }
   state.detail = await res.json();
+  initSetupFormFromDetail();
   document.getElementById("btn-setup").style.display = "inline-block";
   document.getElementById("btn-dash").style.display = "inline-block";
   render();
@@ -69,6 +392,7 @@ function showOverview() {
   state.view = "overview";
   state.campaignId = null;
   state.detail = null;
+  state.setupForm = null;
   document.getElementById("btn-setup").style.display = "none";
   document.getElementById("btn-dash").style.display = "none";
   fetch(`${API}/campaigns`)
@@ -79,8 +403,255 @@ function showOverview() {
     });
 }
 
+function openNewCampaignModal() {
+  ensureDraftDefaults();
+  state.newCampaignOpen = true;
+  state.validationError = "";
+  if (state.view !== "overview") {
+    state.view = "overview";
+    state.campaignId = null;
+    state.detail = null;
+    state.setupForm = null;
+    document.getElementById("btn-setup").style.display = "none";
+    document.getElementById("btn-dash").style.display = "none";
+  }
+  render();
+}
+
+function closeNewCampaignModal() {
+  state.newCampaignOpen = false;
+  render();
+}
+
+function onNewWorldChange(val) {
+  state.draftNew.worldSelection = val;
+  state.draftNew.isHomebrew = val === "__homebrew__";
+  const aps = getFilteredAps(val);
+  if (state.draftNew.adventurePathKey && !aps.some((a) => a.ap_key === state.draftNew.adventurePathKey)) {
+    state.draftNew.adventurePathKey = "";
+    state.draftNew.hookMode = "random_hook";
+  }
+  render();
+}
+
+function onNewApChange(apKey) {
+  state.draftNew.adventurePathKey = apKey;
+  if (!apKey && state.draftNew.hookMode === "ap_hook") {
+    state.draftNew.hookMode = "random_hook";
+  } else if (apKey) {
+    state.draftNew.hookMode = "ap_hook";
+  }
+  render();
+}
+
+function setNewHookMode(mode) {
+  if (mode === "ap_hook" && !state.draftNew.adventurePathKey) return;
+  state.draftNew.hookMode = mode;
+  render();
+}
+
+function toggleArrayItem(arr, item) {
+  const idx = arr.indexOf(item);
+  if (idx >= 0) arr.splice(idx, 1);
+  else arr.push(item);
+  render();
+}
+
+function setNewDiceMode(mode) {
+  state.draftNew.diceRollMode = mode === "player_rolls" ? "player_rolls" : "dm_rolls";
+  render();
+}
+
+async function submitNewCampaign() {
+  ensureDraftDefaults();
+  const d = state.draftNew;
+  const hbNameInput = document.getElementById("nw-hb-name");
+  const hbSumInput = document.getElementById("nw-hb-summary");
+  if (hbNameInput) d.homebrewName = hbNameInput.value.trim();
+  if (hbSumInput) d.homebrewSummary = hbSumInput.value.trim();
+
+  const chosenSetting = d.isHomebrew
+    ? (d.homebrewName || "Homebrew World")
+    : d.worldSelection;
+
+  const aps = state.presets.preset_adventure_paths || [];
+  const chosenAp = aps.find((a) => a.ap_key === d.adventurePathKey) || null;
+
+  const computedHook = (d.hookMode === "ap_hook" && chosenAp)
+    ? (chosenAp.default_hook || `${chosenAp.ap_title} opening hook.`)
+    : `Random 5.5e hook in ${chosenSetting}${d.hookFlavors.length ? ` with ${d.hookFlavors.join(" + ")} themes` : " with varied 5.5e themes"}.`;
+
+  const res = await fetch(`${API}/campaigns`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      setting_name: chosenSetting,
+      upscaling_mode: "builtin_5e_to_55e",
+      adventure_tier: d.adventureTier || "standard_fantasy",
+      adventure_tier: f.adventureTier || "standard_fantasy",
+      adventure_path_key: chosenAp ? chosenAp.ap_key : null,
+      adventure_path_title: chosenAp ? chosenAp.ap_title : null,
+      hook_mode: chosenAp && d.hookMode === "ap_hook" ? "ap_hook" : "random_hook",
+      hook_flavors_json: d.hookFlavors,
+      world_flavors_json: d.isHomebrew ? d.worldFlavors : [],
+      adventure_hook: computedHook,
+      save_homebrew_world: Boolean(d.isHomebrew && d.saveHomebrewWorld && d.homebrewName),
+      homebrew_summary: d.homebrewSummary || null,
+      dice_roll_mode: d.diceRollMode || "dm_rolls",
+      combat_mode: d.combatMode || "narrative",
+      progression_mode: d.progressionMode || "milestone"
+    })
+  });
+  const data = await res.json();
+  if (data.campaign?.campaign_id) {
+    state.newCampaignOpen = false;
+    history.pushState({}, "", `/campaigns/${encodeURIComponent(data.campaign.campaign_id)}/setup`);
+    await loadCampaign(data.campaign.campaign_id, "setup");
+  }
+}
+
+function renderNewCampaignPanel() {
+  if (!state.newCampaignOpen) return "";
+  ensureDraftDefaults();
+  const d = state.draftNew;
+  const worlds = state.presets.preset_worlds || [];
+  const worldOptionsHtml = [
+    ...worlds.map((w) =>
+      `<option value="${esc(w.world_name)}" ${!d.isHomebrew && d.worldSelection === w.world_name ? "selected" : ""}>${esc(w.world_name)}${w.is_custom_homebrew ? " (Saved Homebrew)" : ""}</option>`
+    ),
+    `<option value="__homebrew__" ${d.isHomebrew ? "selected" : ""}>Homebrew (Create New World)</option>`
+  ].join("");
+
+  const descriptor = d.isHomebrew
+    ? {
+        summary: "Design a fresh homebrew setting and save it to your permanent worlds list so it stays ready across future campaigns.",
+        tags: ["homebrew", "custom-world"]
+      }
+    : getWorldDescriptor(d.worldSelection);
+
+  const aps = getFilteredAps(d.worldSelection);
+  const apOptionsHtml = [
+    `<option value="" ${!d.adventurePathKey ? "selected" : ""}>None (Open World / Sandbox)</option>`,
+    ...aps.map((ap) =>
+      `<option value="${esc(ap.ap_key)}" ${d.adventurePathKey === ap.ap_key ? "selected" : ""}>${esc(ap.ap_title)}${ap.is_legacy_upscaled ? " · 5.5e Upscaled" : ""}</option>`
+    )
+  ].join("");
+
+  const hasAp = Boolean(d.adventurePathKey);
+  const showHookFlavors = !hasAp || d.hookMode === "random_hook";
+
+  return `
+    <div class="card" style="border-color: var(--accent);">
+      <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <div>
+          <h3>Start New Campaign — World, Adventure Path &amp; Hook</h3>
+          <div class="tile-sub">Select a world and optional Adventure Path first, then choose your hook and DM roll preference.</div>
+        </div>
+        <button onclick="closeNewCampaignModal()">Close</button>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label>1. World / Setting</label>
+          <select id="nw-world" onchange="onNewWorldChange(this.value)">${worldOptionsHtml}</select>
+        </div>
+        <div class="field">
+          <label>2. Adventure Path (Optional)</label>
+          <select id="nw-ap" onchange="onNewApChange(this.value)">${apOptionsHtml}</select>
+        </div>
+      </div>
+
+      <div class="descriptor-box">
+        <div style="font-weight:700; margin-bottom:4px;">${esc(d.isHomebrew ? (d.homebrewName || "Homebrew Setting") : d.worldSelection)}</div>
+        <div class="tile-sub" style="color:var(--text);">${esc(descriptor.summary)}</div>
+        <div class="row" style="gap:6px; margin-top:8px;">
+          ${descriptor.tags.map((t) => `<span class="badge">${esc(t)}</span>`).join("")}
+        </div>
+      </div>
+
+      ${d.isHomebrew ? `
+        <div class="card" style="background:var(--surface-2);">
+          <h3>Homebrew World Details &amp; Theme Checkboxes</h3>
+          <div class="row">
+            <div class="field">
+              <label>Homebrew World Name</label>
+              <input id="nw-hb-name" value="${esc(d.homebrewName)}" placeholder="e.g. Shattered Spires of Aetheria" />
+            </div>
+            <div class="field">
+              <label>Short Setting Note (1–2 sentences)</label>
+              <input id="nw-hb-summary" value="${esc(d.homebrewSummary)}" placeholder="Sky-bound city-states and clockwork skyships..." />
+            </div>
+          </div>
+          <label>Select Homebrew Themes (Check all that fit)</label>
+          <div class="checkbox-grid">
+            ${HOMEBREW_THEME_OPTIONS.map((theme) => {
+              const checked = d.worldFlavors.includes(theme);
+              return `<label class="check-chip"><input type="checkbox" ${checked ? "checked" : ""} onchange="toggleArrayItem(state.draftNew.worldFlavors, '${esc(theme)}')" /> ${esc(theme)}</label>`;
+            }).join("")}
+          </div>
+        </div>
+      ` : ""}
+
+      <div class="field">
+        <label>3. Adventure Style / Power Tone</label>
+        <div class="pill-group">
+          <button type="button" class="pill-option ${d.adventureTier === "standard_fantasy" ? "selected" : ""}" onclick="state.draftNew.adventureTier='standard_fantasy'; render();">
+            <span class="pill-dot"></span>Standard Fantasy
+          </button>
+          <button type="button" class="pill-option ${d.adventureTier === "high_fantasy" ? "selected" : ""}" onclick="state.draftNew.adventureTier='high_fantasy'; render();">
+            <span class="pill-dot"></span>High Fantasy
+          </button>
+          <button type="button" class="pill-option ${d.adventureTier === "epic_fantasy" ? "selected" : ""}" onclick="state.draftNew.adventureTier='epic_fantasy'; render();">
+            <span class="pill-dot"></span>Epic Fantasy
+          </button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>4. Adventure Hook Mode (No manual custom hook typing)</label>
+        <div class="pill-group">
+          ${hasAp ? `
+            <button type="button" class="pill-option ${d.hookMode === "ap_hook" ? "selected" : ""}" onclick="setNewHookMode('ap_hook')">
+              <span class="pill-dot"></span>AP Hook
+            </button>
+          ` : ""}
+          <button type="button" class="pill-option ${(!hasAp || d.hookMode === "random_hook") ? "selected" : ""}" onclick="setNewHookMode('random_hook')">
+            <span class="pill-dot"></span>Random Hook
+          </button>
+        </div>
+        ${showHookFlavors ? `
+          <label>Random Hook Flavor Options (Check one or more)</label>
+          <div class="checkbox-grid">
+            ${FLAVOR_OPTIONS.map((flavor) => {
+              const checked = d.hookFlavors.includes(flavor);
+              return `<label class="check-chip"><input type="checkbox" ${checked ? "checked" : ""} onchange="toggleArrayItem(state.draftNew.hookFlavors, '${esc(flavor)}')" /> ${esc(flavor)}</label>`;
+            }).join("")}
+          </div>
+        ` : `<div class="tile-sub">Using the selected Adventure Path hook. Switch to Random Hook above to pick flavor checkboxes.</div>`}
+      </div>
+
+      <div class="field">
+        <label>4. DM Prompt &amp; Roll Mode (Defaults to DM Prompt)</label>
+        <div class="pill-group">
+          <button type="button" class="pill-option ${d.diceRollMode !== "player_rolls" ? "selected" : ""}" onclick="setNewDiceMode('dm_rolls')">
+            <span class="pill-dot"></span>DM Prompt &amp; Roll Assist (Default)
+          </button>
+          <button type="button" class="pill-option ${d.diceRollMode === "player_rolls" ? "selected" : ""}" onclick="setNewDiceMode('player_rolls')">
+            <span class="pill-dot"></span>Player Rolls &amp; Reports
+          </button>
+        </div>
+      </div>
+
+      <div class="row" style="justify-content:flex-end;">
+        <button class="primary" onclick="submitNewCampaign()">Create Campaign &amp; Open Builder</button>
+      </div>
+    </div>
+  `;
+}
+
 function openSetup() {
   if (!state.campaignId) return;
+  if (!state.setupForm && state.detail) initSetupFormFromDetail();
   state.view = "setup";
   state.validationError = "";
   render();
@@ -90,22 +661,6 @@ function openDashboard() {
   if (!state.campaignId) return;
   state.view = "dashboard";
   render();
-}
-
-async function createQuickCampaign() {
-  const res = await fetch(`${API}/campaigns`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      setting_name: state.presets.preset_worlds?.[0]?.world_name || "Forgotten Realms",
-      upscaling_mode: "builtin_5e_to_55e"
-    })
-  });
-  const data = await res.json();
-  if (data.campaign?.campaign_id) {
-    history.pushState({}, "", `/campaigns/${encodeURIComponent(data.campaign.campaign_id)}/setup`);
-    await loadCampaign(data.campaign.campaign_id, "setup");
-  }
 }
 
 function renderTileGroup(title, list) {
@@ -127,152 +682,484 @@ function renderTileGroup(title, list) {
 function renderOverview() {
   const g = state.campaignsGrouped;
   document.getElementById("app").innerHTML = `
+    ${renderNewCampaignPanel()}
     ${renderTileGroup("Active Campaigns", g.active)}
     ${renderTileGroup("Paused Campaigns", g.paused)}
     ${renderTileGroup("Archived & Completed", g.archived_and_completed)}
   `;
 }
 
-function calcMod(score) {
-  const m = Math.floor((Number(score || 10) - 10) / 2);
-  return m >= 0 ? `+${m}` : `${m}`;
+function applyStatMethodPreset(methodKey, isLocked) {
+  if (!state.setupForm || isLocked) return;
+  state.setupForm.statMethod = methodKey;
+  if (methodKey === "standard_array") {
+    const vals = [15, 14, 13, 12, 10, 8];
+    ABILITY_KEYS.forEach((k, idx) => { state.setupForm.stats[k] = vals[idx]; });
+  } else if (methodKey === "avantris_array") {
+    const vals = [18, 17, 16, 14, 12, 10];
+    ABILITY_KEYS.forEach((k, idx) => { state.setupForm.stats[k] = vals[idx]; });
+  } else if (methodKey === "high_fantasy_array") {
+    const vals = [17, 16, 14, 13, 11, 8];
+    ABILITY_KEYS.forEach((k, idx) => { state.setupForm.stats[k] = vals[idx]; });
+  } else if (methodKey === "rolled_high_fantasy") {
+    const vals = [16, 15, 14, 13, 11, 9];
+    ABILITY_KEYS.forEach((k, idx) => { state.setupForm.stats[k] = vals[idx]; });
+  } else if (methodKey === "rolled_avantris") {
+    const vals = [17, 16, 14, 13, 12, 10];
+    ABILITY_KEYS.forEach((k, idx) => { state.setupForm.stats[k] = vals[idx]; });
+  } else if (methodKey === "rolled_standard") {
+    const vals = [15, 14, 13, 12, 11, 9];
+    ABILITY_KEYS.forEach((k, idx) => { state.setupForm.stats[k] = vals[idx]; });
+  } else if (methodKey === "point_buy_35" || methodKey === "point_buy_44") {
+    ABILITY_KEYS.forEach((k) => { state.setupForm.stats[k] = 10; });
+  } else {
+    ABILITY_KEYS.forEach((k) => { state.setupForm.stats[k] = 8; });
+  }
+  render();
+}
+
+function adjustStat(abilityKey, delta, isLocked) {
+  if (!state.setupForm || isLocked) return;
+  const f = state.setupForm;
+  const cur = Number(f.stats[abilityKey] ?? 10);
+  const next = cur + delta;
+  if (f.statMethod.startsWith("point_buy")) {
+    const cfg = getPointBuyBudget(f.statMethod);
+    if (next < cfg.min || next > cfg.max) return;
+    const spentNow = ABILITY_KEYS.reduce((sum, k) => sum + getPointBuyStepCost(f.stats[k], f.statMethod), 0);
+    const spentNext = spentNow - getPointBuyStepCost(cur, f.statMethod) + getPointBuyStepCost(next, f.statMethod);
+    if (spentNext > cfg.pool) return;
+    f.stats[abilityKey] = next;
+    render();
+    return;
+  }
+  // For array/rolled methods, swap values between this ability and the next ability without altering values
+  const idx = ABILITY_KEYS.indexOf(abilityKey);
+  const swapKey = ABILITY_KEYS[(idx + 1) % ABILITY_KEYS.length];
+  const temp = f.stats[abilityKey];
+  f.stats[abilityKey] = f.stats[swapKey];
+  f.stats[swapKey] = temp;
+  render();
+}
+
+async function handleImageBrowseChange(fileInput) {
+  if (!state.setupForm || !fileInput?.files?.length) return;
+  const file = fileInput.files[0];
+  state.validationError = "";
+
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const rawDataUrl = typeof reader.result === "string" ? reader.result : "";
+    if (!rawDataUrl) return;
+
+    const img = new Image();
+    img.onload = async () => {
+      const maxDim = 1024;
+      let w = img.width || 512;
+      let h = img.height || 512;
+      if (w > maxDim || h > maxDim) {
+        if (w >= h) {
+          h = Math.round((h * maxDim) / w);
+          w = maxDim;
+        } else {
+          w = Math.round((w * maxDim) / h);
+          h = maxDim;
+        }
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.85);
+
+      try {
+        const res = await fetch(`${API}/uploads/image`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            campaign_id: state.campaignId || "shared",
+            scope: "character",
+            data_url: compressedDataUrl
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          state.validationError = data.error || "Could not upload selected image.";
+          render();
+          return;
+        }
+        state.setupForm.characterImageKey = data.key || "";
+        state.setupForm.characterImageUrl = data.preview_url || data.url || compressedDataUrl;
+        state.notice = "Character artwork uploaded from device.";
+        render();
+      } catch (_err) {
+        state.validationError = "Network error while uploading image.";
+        render();
+      }
+    };
+    img.src = rawDataUrl;
+  };
+  reader.readAsDataURL(file);
 }
 
 function renderSetup() {
+  if (!state.setupForm && state.detail) initSetupFormFromDetail();
+  const f = state.setupForm;
+  if (!f) return;
+
   const c = state.detail?.campaign || {};
   const ch = state.detail?.character || {};
-  const ws = state.detail?.world_state || {};
   const isLocked = Boolean(c.is_locked) || Boolean(ch.is_locked);
 
-  const worldOptions = (state.presets.preset_worlds || []).map((w) =>
-    `<option value="${esc(w.world_name)}" ${(c.setting_name === w.world_name) ? "selected" : ""}>${esc(w.world_name)}</option>`
-  ).join("");
+  const worlds = state.presets.preset_worlds || [];
+  const descriptor = getWorldDescriptor(f.worldName);
+  const filteredAps = getFilteredAps(f.worldName);
+  const hasAp = Boolean(f.adventurePathKey);
+  const showHookFlavors = !hasAp || f.hookMode === "random_hook";
+
+  const speciesList = getSpeciesList();
+  const classesList = getClassesList();
+  const subclassesList = getFilteredSubclasses(f.className);
+  const statMethodsList = getStatMethodsForTier(f.adventureTier);
+  const backgroundsList = getBackgroundsList();
+  const featsList = getOriginFeatsList();
+  const spellsAndGearList = getSpellsAndGearList();
+
+  const statTotal = ABILITY_KEYS.reduce((acc, k) => acc + Number(f.stats[k] ?? 10), 0);
+  const pbBudget = f.statMethod.startsWith("point_buy") ? getPointBuyBudget(f.statMethod) : null;
+  const pbSpent = pbBudget
+    ? ABILITY_KEYS.reduce((acc, k) => acc + getPointBuyStepCost(f.stats[k], f.statMethod), 0)
+    : 0;
 
   document.getElementById("app").innerHTML = `
     <div class="card">
       <div class="row" style="justify-content:space-between; align-items:center;">
         <div>
-          <div style="font-weight:700; font-size:1.1rem;">${esc(c.campaign_name)}</div>
+          <div style="font-weight:700; font-size:1.1rem;">${esc(c.campaign_name || f.campaignName || "New Campaign")}</div>
           <div class="tile-sub">ID: ${esc(c.campaign_id)} · Save: ${esc(c.active_save_id || "unsaved")}</div>
         </div>
         <span class="badge">${isLocked ? "Locked (Scene 1+)" : "Pre-Scene-1 Draft"}</span>
       </div>
     </div>
+
     ${state.validationError ? `<div class="error-box">${esc(state.validationError)}</div>` : ""}
     ${state.notice ? `<div class="ok-box">${esc(state.notice)}</div>` : ""}
+
     <div class="card">
-      <h3>Campaign &amp; World</h3>
-      <div class="row">
-        <div class="field">
-          <label>Campaign Name</label>
-          <input id="f-camp-name" value="${esc(c.campaign_name || "")}" />
-        </div>
-        <div class="field">
-          <label>Custom Name?</label>
-          <select id="f-custom-name">
-            <option value="false" ${!c.is_custom_name ? "selected" : ""}>Auto (Level — Name — Subclass Class)</option>
-            <option value="true" ${c.is_custom_name ? "selected" : ""}>Custom Title</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>World / Setting</label>
-          <select id="f-world">${worldOptions}</select>
-        </div>
+      <h3>Campaign Name &amp; Title Mode</h3>
+      <div class="pill-group">
+        <button type="button" class="pill-option ${!f.isCustomName ? "selected" : ""}" onclick="state.setupForm.isCustomName=false; render();">
+          <span class="pill-dot"></span>Auto Title (Level — Name — Subclass Class)
+        </button>
+        <button type="button" class="pill-option ${f.isCustomName ? "selected" : ""}" onclick="state.setupForm.isCustomName=true; render();">
+          <span class="pill-dot"></span>Custom Title
+        </button>
       </div>
-      <div class="field">
-        <label>Adventure Hook</label>
-        <input id="f-hook" value="${esc(c.adventure_hook || "")}" placeholder="Set by Gemini after world setup" />
-      </div>
+      ${f.isCustomName ? `
+        <div class="field">
+          <label>Custom Campaign Name</label>
+          <input id="f-camp-name" value="${esc(f.campaignName)}" oninput="state.setupForm.campaignName=this.value" placeholder="Enter campaign title..." />
+        </div>
+      ` : ""}
     </div>
 
     <div class="card">
-      <h3>Primary Character (*)</h3>
+      <h3>1. World &amp; Adventure Path</h3>
+      <div class="pill-group">
+        ${worlds.map((w) => `
+          <button type="button" class="pill-option ${f.worldName === w.world_name ? "selected" : ""}" onclick="state.setupForm.worldName='${esc(w.world_name)}'; state.setupForm.adventurePathKey=''; state.setupForm.hookMode='random_hook'; render();">
+            <span class="pill-dot"></span>${esc(w.world_name)}
+          </button>
+        `).join("")}
+      </div>
+
+      <div class="descriptor-box">
+        <div style="font-weight:700; margin-bottom:4px;">${esc(f.worldName)}</div>
+        <div class="tile-sub" style="color:var(--text);">${esc(descriptor.summary)}</div>
+        <div class="row" style="gap:6px; margin-top:8px;">
+          ${descriptor.tags.map((t) => `<span class="badge">${esc(t)}</span>`).join("")}
+        </div>
+      </div>
+
+      <label>Adventure Path (Optional)</label>
+      <div class="pill-group">
+        <button type="button" class="pill-option ${!f.adventurePathKey ? "selected" : ""}" onclick="state.setupForm.adventurePathKey=''; state.setupForm.hookMode='random_hook'; render();">
+          <span class="pill-dot"></span>None (Sandbox)
+        </button>
+        ${filteredAps.map((ap) => `
+          <button type="button" class="pill-option ${f.adventurePathKey === ap.ap_key ? "selected" : ""}" onclick="state.setupForm.adventurePathKey='${esc(ap.ap_key)}'; state.setupForm.hookMode='ap_hook'; render();">
+            <span class="pill-dot"></span>${esc(ap.ap_title)}
+          </button>
+        `).join("")}
+      </div>
+
+      <label>Hook Mode (No Freeform Custom Hook Box)</label>
+      <div class="pill-group">
+        ${hasAp ? `
+          <button type="button" class="pill-option ${f.hookMode === "ap_hook" ? "selected" : ""}" onclick="state.setupForm.hookMode='ap_hook'; render();">
+            <span class="pill-dot"></span>AP Hook
+          </button>
+        ` : ""}
+        <button type="button" class="pill-option ${(!hasAp || f.hookMode === "random_hook") ? "selected" : ""}" onclick="state.setupForm.hookMode='random_hook'; render();">
+          <span class="pill-dot"></span>Random Hook
+        </button>
+      </div>
+
+      ${showHookFlavors ? `
+        <label>Random Hook Flavor Options (Check all that fit)</label>
+        <div class="checkbox-grid">
+          ${FLAVOR_OPTIONS.map((flavor) => {
+            const checked = f.hookFlavors.includes(flavor);
+            return `<label class="check-chip"><input type="checkbox" ${checked ? "checked" : ""} onchange="toggleArrayItem(state.setupForm.hookFlavors, '${esc(flavor)}')" /> ${esc(flavor)}</label>`;
+          }).join("")}
+        </div>
+      ` : ""}
+    </div>
+
+    <div class="card">
+      <h3>2. Character Identity &amp; Personal Details</h3>
       <div class="row">
         <div class="field">
           <label>Character Name *</label>
-          <input id="f-char-name" value="${esc(ch.character_name || "")}" />
+          <input id="f-char-name" value="${esc(f.characterName)}" oninput="state.setupForm.characterName=this.value" placeholder="Character name" />
         </div>
         <div class="field">
-          <label>Species / Lineage *</label>
-          <input id="f-species" value="${esc(ch.species_or_lineage || "")}" />
+          <label>Age (Optional)</label>
+          <input id="f-age" value="${esc(f.ageText)}" oninput="state.setupForm.ageText=this.value" placeholder="e.g. 28" />
         </div>
         <div class="field">
-          <label>Class *</label>
-          <input id="f-class" value="${esc(ch.class_name || "")}" ${isLocked ? "disabled" : ""} />
-        </div>
-        <div class="field">
-          <label>Subclass</label>
-          <input id="f-subclass" value="${esc(ch.subclass_name || "")}" ${isLocked ? "disabled" : ""} />
+          <label>Gender / Pronouns (Optional)</label>
+          <input id="f-gender" value="${esc(f.genderText)}" oninput="state.setupForm.genderText=this.value" placeholder="e.g. Non-binary (they/them)" />
         </div>
       </div>
-      <div class="row">
-        <div class="field">
-          <label>Starting Level *</label>
-          <select id="f-start-level" ${isLocked ? "disabled" : ""}>
-            <option value="1" ${Number(ch.starting_level) !== 3 ? "selected" : ""}>Level 1</option>
-            <option value="3" ${Number(ch.starting_level) === 3 ? "selected" : ""}>Level 3</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>Starting Gear Path *</label>
-          <select id="f-gear-mode" ${isLocked ? "disabled" : ""}>
-            <option value="pack_plus_gold" ${ch.starting_gear_mode !== "gold_only" ? "selected" : ""}>Gear Pack + Gold</option>
-            <option value="gold_only" ${ch.starting_gear_mode === "gold_only" ? "selected" : ""}>Gold-Only Self-Outfitting</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>Max HP *</label>
-          <input id="f-max-hp" type="number" min="1" value="${esc(ch.max_hp || 12)}" />
-        </div>
-        <div class="field">
-          <label>Character Image URL</label>
-          <input id="f-img" value="${esc(ch.character_image_url || "")}" placeholder="Optional image URL" />
-        </div>
-      </div>
-      <div class="row">
-        ${["str", "dex", "con", "int", "wis", "cha"].map((k) => {
-          const val = ch[`${k}_score`] ?? 10;
-          return `<div class="field" style="min-width:120px;">
-            <label>${k.toUpperCase()} (${calcMod(val)})</label>
-            <input id="f-stat-${k}" type="number" min="1" max="20" value="${esc(val)}" ${isLocked ? "disabled" : ""} />
-          </div>`;
+
+      <label>Species / Lineage *</label>
+      <div class="choice-grid" style="margin-bottom:12px;">
+        ${speciesList.map((sp) => {
+          const selected = f.speciesName === sp.display_name;
+          const traits = Array.isArray(sp.traits_json) ? sp.traits_json : [];
+          return `
+            <button type="button" class="choice-card ${selected ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.speciesName='${esc(sp.display_name)}'; render();">
+              <div class="choice-top"><span class="pill-dot"></span>${esc(sp.display_name)}</div>
+              <div class="choice-summary">${esc(sp.summary || "")}</div>
+              <div class="choice-tags">
+                <span class="badge">${esc(sp.size_category || "Medium")}</span>
+                <span class="badge">${esc(sp.speed_ft || 30)} ft</span>
+                ${traits.slice(0, 2).map((t) => `<span class="badge">${esc(t)}</span>`).join("")}
+              </div>
+            </button>
+          `;
         }).join("")}
       </div>
+
+      <label>Class *</label>
+      <div class="choice-grid" style="margin-bottom:12px;">
+        ${classesList.map((cls) => {
+          const selected = f.className === cls.display_name;
+          const prim = Array.isArray(cls.primary_abilities_json) ? cls.primary_abilities_json : [];
+          return `
+            <button type="button" class="choice-card ${selected ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.className='${esc(cls.display_name)}'; state.setupForm.subclassName=''; render();">
+              <div class="choice-top"><span class="pill-dot"></span>${esc(cls.display_name)}</div>
+              <div class="choice-summary">${esc(cls.summary || "")}</div>
+              <div class="choice-tags">
+                <span class="badge">d${esc(cls.hit_die || 8)}</span>
+                ${prim.map((p) => `<span class="badge">${esc(p)}</span>`).join("")}
+              </div>
+            </button>
+          `;
+        }).join("")}
+      </div>
+
+      <label>Subclass (Required at Level 3, Optional at Level 1)</label>
+      <div class="choice-grid" style="margin-bottom:12px;">
+        ${subclassesList.map((sub) => {
+          const selected = f.subclassName === sub.display_name;
+          return `
+            <button type="button" class="choice-card ${selected ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.subclassName=state.setupForm.subclassName==='${esc(sub.display_name)}' ? '' : '${esc(sub.display_name)}'; render();">
+              <div class="choice-top"><span class="pill-dot"></span>${esc(sub.display_name)}</div>
+              <div class="choice-summary">${esc(sub.summary || "")}</div>
+            </button>
+          `;
+        }).join("")}
+      </div>
+
+      ${backgroundsList.length ? `
+        <label>Background</label>
+        <div class="pill-group">
+          ${backgroundsList.map((bg) => `
+            <button type="button" class="pill-option ${f.backgroundName === bg.display_name ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.backgroundName=state.setupForm.backgroundName==='${esc(bg.display_name)}' ? '' : '${esc(bg.display_name)}'; render();">
+              <span class="pill-dot"></span>${esc(bg.display_name)}${bg.perk_label ? ` · ${esc(bg.perk_label)}` : ""}
+            </button>
+          `).join("")}
+        </div>
+      ` : ""}
+
+      ${featsList.length ? `
+        <label>Origin Feat</label>
+        <div class="pill-group">
+          ${featsList.map((ft) => `
+            <button type="button" class="pill-option ${f.originFeatName === ft.display_name ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.originFeatName=state.setupForm.originFeatName==='${esc(ft.display_name)}' ? '' : '${esc(ft.display_name)}'; render();">
+              <span class="pill-dot"></span>${esc(ft.display_name)}
+            </button>
+          `).join("")}
+        </div>
+      ` : ""}
+
       <div class="field">
-        <label>Backstory (Optional)</label>
-        <textarea id="f-backstory" rows="2">${esc(ch.backstory || "")}</textarea>
+        <label>Character Artwork (Optional — Paste URL or Browse Device / Phone)</label>
+        <div class="pill-group">
+          <button type="button" class="pill-option ${f.imageSourceMode !== "browse" ? "selected" : ""}" onclick="state.setupForm.imageSourceMode='url'; render();">
+            <span class="pill-dot"></span>Use Image URL
+          </button>
+          <button type="button" class="pill-option ${f.imageSourceMode === "browse" ? "selected" : ""}" onclick="state.setupForm.imageSourceMode='browse'; render();">
+            <span class="pill-dot"></span>Browse Device / Phone
+          </button>
+        </div>
+        ${f.imageSourceMode === "browse" ? `
+          <div class="row" style="align-items:center;">
+            <input id="f-img-file" type="file" accept="image/*" onchange="handleImageBrowseChange(this)" />
+            ${f.characterImageUrl ? renderIcon(f.characterImageUrl, f.characterName || "PC") : ""}
+          </div>
+          <div class="tile-sub">Select a photo or portrait from your phone or computer; it automatically compresses and saves to campaign storage.</div>
+        ` : `
+          <div class="row" style="align-items:center;">
+            <input id="f-img-url" value="${esc(f.characterImageUrl)}" oninput="state.setupForm.characterImageUrl=this.value; state.setupForm.characterImageKey='';" placeholder="https://example.com/portrait.png" />
+            ${f.characterImageUrl ? renderIcon(f.characterImageUrl, f.characterName || "PC") : ""}
+          </div>
+        `}
+      </div>
+
+      <div class="field">
+        <label>Backstory Notes (Optional)</label>
+        <textarea id="f-backstory" rows="2" oninput="state.setupForm.backstory=this.value" placeholder="Optional background story...">${esc(f.backstory)}</textarea>
       </div>
     </div>
 
     <div class="card">
-      <h3>Rules &amp; Toggles (No Coin Weight · CP/SP/GP Only Always On)</h3>
-      <div class="row">
-        <div class="field">
-          <label>Combat Mode</label>
-          <select id="f-combat">
-            <option value="narrative" ${ws.combat_mode !== "turn_by_turn" ? "selected" : ""}>Narrative Combat</option>
-            <option value="turn_by_turn" ${ws.combat_mode === "turn_by_turn" ? "selected" : ""}>Turn-by-Turn Combat</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>Progression Mode</label>
-          <select id="f-prog">
-            <option value="milestone" ${ws.progression_mode !== "xp" ? "selected" : ""}>Milestone (Default)</option>
-            <option value="xp" ${ws.progression_mode === "xp" ? "selected" : ""}>XP-Based</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>Dice Roll Preference</label>
-          <select id="f-dice">
-            <option value="player_rolls" ${ws.dice_roll_mode !== "dm_rolls" ? "selected" : ""}>Player Rolls &amp; Reports</option>
-            <option value="dm_rolls" ${ws.dice_roll_mode === "dm_rolls" ? "selected" : ""}>Prompt &amp; DM / Automated Rolls</option>
-          </select>
-        </div>
+      <h3>3. Starting Level, Gear Path &amp; Ability Scores</h3>
+      <label>Starting Level *</label>
+      <div class="pill-group">
+        <button type="button" class="pill-option ${Number(f.startingLevel) === 1 ? "selected" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.startingLevel=1; state.setupForm.maxHp=12; render();">
+          <span class="pill-dot"></span>Level 1
+        </button>
+        <button type="button" class="pill-option ${Number(f.startingLevel) === 3 ? "selected" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.startingLevel=3; state.setupForm.maxHp=22; render();">
+          <span class="pill-dot"></span>Level 3
+        </button>
       </div>
-      <div class="row">
-        <label><input id="f-enc" type="checkbox" ${ws.track_encumbrance ? "checked" : ""} /> Track Encumbrance (non-coin gear)</label>
-        <label><input id="f-ammo" type="checkbox" ${ws.abstract_ammo_and_minor_components !== false ? "checked" : ""} /> Abstract Ammo &amp; Minor Components (&lt; 10 gp)</label>
-        <label><input id="f-junk" type="checkbox" ${ws.track_everyday_junk ? "checked" : ""} /> Track Everyday Junk</label>
+
+      <label>Starting Gear Path *</label>
+      <div class="pill-group">
+        <button type="button" class="pill-option ${f.startingGearMode === "pack_plus_gold" ? "selected" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.startingGearMode='pack_plus_gold'; render();">
+          <span class="pill-dot"></span>Gear Pack + Starting Gold
+        </button>
+        <button type="button" class="pill-option ${f.startingGearMode === "gold_only" ? "selected" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.startingGearMode='gold_only'; render();">
+          <span class="pill-dot"></span>Gold-Only Self-Outfitting
+        </button>
+      </div>
+
+      <label>Adventure Style / Power Tone</label>
+      <div class="pill-group">
+        <button type="button" class="pill-option ${f.adventureTier === "standard_fantasy" ? "selected" : ""}" onclick="state.setupForm.adventureTier='standard_fantasy'; render();">
+          <span class="pill-dot"></span>Standard Fantasy
+        </button>
+        <button type="button" class="pill-option ${f.adventureTier === "high_fantasy" ? "selected" : ""}" onclick="state.setupForm.adventureTier='high_fantasy'; render();">
+          <span class="pill-dot"></span>High Fantasy
+        </button>
+        <button type="button" class="pill-option ${f.adventureTier === "epic_fantasy" ? "selected" : ""}" onclick="state.setupForm.adventureTier='epic_fantasy'; render();">
+          <span class="pill-dot"></span>Epic Fantasy
+        </button>
+      </div>
+
+      <label>Stat Generation Method</label>
+      <div class="choice-grid" style="margin-bottom:12px;">
+        ${statMethodsList.map((m) => {
+          const selected = f.statMethod === m.method_key;
+          return `
+            <button type="button" class="choice-card ${selected ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="applyStatMethodPreset('${esc(m.method_key)}', ${isLocked})">
+              <div class="choice-top"><span class="pill-dot"></span>${esc(m.display_name)}</div>
+              <div class="choice-summary">${esc(m.summary || "")}</div>
+            </button>
+          `;
+        }).join("")}
+      </div>
+
+      <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <label>Ability Scores (Total: ${statTotal}${pbBudget ? ` · Points: ${pbSpent}/${pbBudget.pool}` : ""})</label>
+        <span class="badge">${pbBudget ? "Step +/- within pool" : "Click - / + to swap assigned scores"}</span>
+      </div>
+
+      <div class="stat-slot-grid">
+        ${ABILITY_KEYS.map((k) => {
+          const val = Number(f.stats[k] ?? 10);
+          return `
+            <div class="stat-slot-card">
+              <div class="stat-slot-header">
+                <span>${k.toUpperCase()}</span>
+                <span class="badge">${calcMod(val)}</span>
+              </div>
+              <div class="stat-stepper">
+                <button type="button" ${isLocked ? "disabled" : ""} onclick="adjustStat('${k}', -1, ${isLocked})">-</button>
+                <span class="stat-val">${val}</span>
+                <button type="button" ${isLocked ? "disabled" : ""} onclick="adjustStat('${k}', 1, ${isLocked})">+</button>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+
+      ${spellsAndGearList.length ? `
+        <div style="margin-top:14px;">
+          <label>Starter Spells, Gear &amp; Components (Check items to include)</label>
+          <div class="checkbox-grid">
+            ${spellsAndGearList.map((item) => {
+              const checked = f.selectedGearAndSpells.includes(item.display_name);
+              return `<label class="check-chip"><input type="checkbox" ${checked ? "checked" : ""} onchange="toggleArrayItem(state.setupForm.selectedGearAndSpells, '${esc(item.display_name)}')" /> ${esc(item.display_name)}${item.tag_label ? ` (${esc(item.tag_label)})` : ""}</label>`;
+            }).join("")}
+          </div>
+        </div>
+      ` : ""}
+    </div>
+
+    <div class="card">
+      <h3>4. Combat, Progression, DM Roll Mode &amp; House Toggles</h3>
+      <div class="tile-sub" style="margin-bottom:10px;">Always-On: <strong>No Coin Weight</strong> · <strong>CP / SP / GP Only</strong> (never EP or PP).</div>
+
+      <label>Combat Mode</label>
+      <div class="pill-group">
+        <button type="button" class="pill-option ${f.combatMode !== "turn_by_turn" ? "selected" : ""}" onclick="state.setupForm.combatMode='narrative'; render();">
+          <span class="pill-dot"></span>Narrative Combat
+        </button>
+        <button type="button" class="pill-option ${f.combatMode === "turn_by_turn" ? "selected" : ""}" onclick="state.setupForm.combatMode='turn_by_turn'; render();">
+          <span class="pill-dot"></span>Turn-by-Turn Combat
+        </button>
+      </div>
+
+      <label>Progression Mode</label>
+      <div class="pill-group">
+        <button type="button" class="pill-option ${f.progressionMode !== "xp" ? "selected" : ""}" onclick="state.setupForm.progressionMode='milestone'; render();">
+          <span class="pill-dot"></span>Milestone (Default)
+        </button>
+        <button type="button" class="pill-option ${f.progressionMode === "xp" ? "selected" : ""}" onclick="state.setupForm.progressionMode='xp'; render();">
+          <span class="pill-dot"></span>XP Progression
+        </button>
+      </div>
+
+      <label>DM Prompt &amp; Roll Mode (Defaults to DM Prompt)</label>
+      <div class="pill-group">
+        <button type="button" class="pill-option ${f.diceRollMode !== "player_rolls" ? "selected" : ""}" onclick="state.setupForm.diceRollMode='dm_rolls'; render();">
+          <span class="pill-dot"></span>DM Prompt &amp; Roll Assist (Default)
+        </button>
+        <button type="button" class="pill-option ${f.diceRollMode === "player_rolls" ? "selected" : ""}" onclick="state.setupForm.diceRollMode='player_rolls'; render();">
+          <span class="pill-dot"></span>Player Rolls &amp; Reports
+        </button>
+      </div>
+
+      <label>Bookkeeping &amp; House Rule Toggles</label>
+      <div class="checkbox-grid">
+        <label class="check-chip"><input type="checkbox" ${f.trackEncumbrance ? "checked" : ""} onchange="state.setupForm.trackEncumbrance=this.checked; render();" /> Track Encumbrance (non-coin gear)</label>
+        <label class="check-chip"><input type="checkbox" ${f.abstractAmmoAndMinorComponents ? "checked" : ""} onchange="state.setupForm.abstractAmmoAndMinorComponents=this.checked; render();" /> Abstract Ammo &amp; Minor Components (&lt; 10 gp)</label>
+        <label class="check-chip"><input type="checkbox" ${f.trackEverydayJunk ? "checked" : ""} onchange="state.setupForm.trackEverydayJunk=this.checked; render();" /> Track Everyday Junk</label>
       </div>
     </div>
 
@@ -284,18 +1171,20 @@ function renderSetup() {
 }
 
 async function saveSetup(launchScene1) {
-  const charName = document.getElementById("f-char-name").value.trim();
-  const species = document.getElementById("f-species").value.trim();
-  const className = document.getElementById("f-class").value.trim();
-  const startLevel = Number(document.getElementById("f-start-level").value || 1);
-  const maxHp = Number(document.getElementById("f-max-hp").value || 0);
+  if (!state.setupForm && state.detail) initSetupFormFromDetail();
+  const f = state.setupForm;
+  if (!f) return;
+
+  const charName = (f.characterName || "").trim();
+  const species = (f.speciesName || "").trim();
+  const className = (f.className || "").trim();
+  const startLevel = Number(f.startingLevel) === 3 ? 3 : 1;
 
   const missing = [];
   if (!charName) missing.push("Character Name");
   if (!species) missing.push("Species / Lineage");
   if (!className) missing.push("Class");
-  if (!startLevel) missing.push("Starting Level");
-  if (!maxHp || maxHp < 1) missing.push("Max HP");
+  if (startLevel === 3 && !(f.subclassName || "").trim()) missing.push("Subclass (Level 3)");
 
   if (missing.length) {
     state.validationError = `Missing required fields: ${missing.join(", ")}`;
@@ -309,11 +1198,31 @@ async function saveSetup(launchScene1) {
 
   state.validationError = "";
   const id = state.campaignId;
-  const stats = {};
-  for (const k of ["str", "dex", "con", "int", "wis", "cha"]) {
-    stats[`${k}_score`] = Number(document.getElementById(`f-stat-${k}`).value || 10);
-    stats[`base_${k}`] = stats[`${k}_score`];
+  const conMod = Math.floor((Number(f.stats.con ?? 10) - 10) / 2);
+  const classObj = getClassesList().find((c) => c.display_name === className);
+  const hitDie = Number(classObj?.hit_die || 8);
+  const computedMaxHp = Math.max(
+    1,
+    startLevel === 3
+      ? (hitDie + conMod) + (2 * (Math.floor(hitDie / 2) + 1 + conMod))
+      : (hitDie + conMod)
+  );
+
+  const statsPayload = {};
+  for (const k of ABILITY_KEYS) {
+    statsPayload[`${k}_score`] = Number(f.stats[k] ?? 10);
+    statsPayload[`base_${k}`] = Number(f.stats[k] ?? 10);
   }
+
+  const chosenAp = (state.presets.preset_adventure_paths || []).find((a) => a.ap_key === f.adventurePathKey) || null;
+  const effectiveHookMode = chosenAp && f.hookMode === "ap_hook" ? "ap_hook" : "random_hook";
+  const nextHookText = effectiveHookMode === "ap_hook" && chosenAp
+    ? (chosenAp.default_hook || `${chosenAp.ap_title} opening hook.`)
+    : `Random 5.5e hook in ${f.worldName}${f.hookFlavors.length ? ` with ${f.hookFlavors.join(" + ")} themes` : ""}.`;
+
+  const existingResources = (state.detail?.character?.class_resources_json && typeof state.detail.character.class_resources_json === "object")
+    ? state.detail.character.class_resources_json
+    : {};
 
   await fetch(`${API}/campaigns/${encodeURIComponent(id)}/character`, {
     method: "PUT",
@@ -322,15 +1231,26 @@ async function saveSetup(launchScene1) {
       character_name: charName,
       species_or_lineage: species,
       class_name: className,
-      subclass_name: document.getElementById("f-subclass").value.trim(),
+      subclass_name: (f.subclassName || "").trim(),
       starting_level: startLevel,
       level: startLevel,
-      max_hp: maxHp,
-      current_hp: maxHp,
-      backstory: document.getElementById("f-backstory").value,
-      character_image_url: document.getElementById("f-img").value.trim() || null,
-      starting_gear_mode: document.getElementById("f-gear-mode").value,
-      ...stats
+      max_hp: computedMaxHp,
+      current_hp: computedMaxHp,
+      character_image_url: (f.characterImageUrl || "").trim() || null,
+      character_image_key: (f.characterImageKey || "").trim() || null,
+      image_status: (f.characterImageUrl || f.characterImageKey) ? "attached" : "pending",
+      backstory: f.backstory || "",
+      stat_method: f.statMethod || "point_buy_27",
+      starting_gear_mode: f.startingGearMode || "pack_plus_gold",
+      class_resources_json: {
+        ...existingResources,
+        background_name: f.backgroundName || "",
+        origin_feat_name: f.originFeatName || "",
+        age_text: f.ageText || "",
+        gender_text: f.genderText || "",
+        selected_presets: f.selectedGearAndSpells || []
+      },
+      ...statsPayload
     })
   });
 
@@ -338,12 +1258,12 @@ async function saveSetup(launchScene1) {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      combat_mode: document.getElementById("f-combat").value,
-      progression_mode: document.getElementById("f-prog").value,
-      dice_roll_mode: document.getElementById("f-dice").value,
-      track_encumbrance: document.getElementById("f-enc").checked,
-      abstract_ammo_and_minor_components: document.getElementById("f-ammo").checked,
-      track_everyday_junk: document.getElementById("f-junk").checked
+      combat_mode: f.combatMode || "narrative",
+      progression_mode: f.progressionMode || "milestone",
+      dice_roll_mode: f.diceRollMode || "dm_rolls",
+      track_encumbrance: Boolean(f.trackEncumbrance),
+      abstract_ammo_and_minor_components: Boolean(f.abstractAmmoAndMinorComponents),
+      track_everyday_junk: Boolean(f.trackEverydayJunk)
     })
   });
 
@@ -351,10 +1271,14 @@ async function saveSetup(launchScene1) {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      campaign_name: document.getElementById("f-camp-name").value.trim(),
-      is_custom_name: document.getElementById("f-custom-name").value === "true",
-      setting_name: document.getElementById("f-world").value,
-      adventure_hook: document.getElementById("f-hook").value.trim() || null,
+      campaign_name: f.isCustomName ? (f.campaignName || "").trim() : "",
+      is_custom_name: Boolean(f.isCustomName),
+      setting_name: f.worldName,
+      adventure_path_key: chosenAp ? chosenAp.ap_key : null,
+      adventure_path_title: chosenAp ? chosenAp.ap_title : null,
+      hook_mode: effectiveHookMode,
+      hook_flavors_json: f.hookFlavors || [],
+      adventure_hook: nextHookText,
       is_locked: launchScene1,
       scene_1_launched: launchScene1
     })
@@ -388,7 +1312,7 @@ function renderDashboard() {
     bodyHtml = `
       <div class="card">
         <h3>${esc(c.campaign_name)}</h3>
-        <div class="tile-sub">Setting: ${esc(c.setting_name || "Unset")} · Hook: ${esc(c.adventure_hook || "Pending")} · Save: ${esc(c.active_save_id || "none")}</div>
+        <div class="tile-sub">Setting: ${esc(c.setting_name || "Unset")} · AP: ${esc(c.adventure_path_title || "None")} · Hook: ${esc(c.adventure_hook || "Pending")} · Save: ${esc(c.active_save_id || "none")}</div>
         <div style="margin-top:8px;">PC: <strong>${esc(ch.character_name || "None")}</strong> (${esc(ch.class_name || "")} Lv.${esc(ch.level || 1)}) · HP ${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)} (Temp ${esc(ch.temp_hp ?? 0)})</div>
       </div>
       <div class="card">

@@ -52,8 +52,9 @@
       border-color: var(--accent);
     }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
-    main { max-width: 1160px; margin: 0 auto; padding: 24px; }
+    main { max-width: 1180px; margin: 0 auto; padding: 24px; }
     h2 { font-size: 1.05rem; margin: 24px 0 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    h3 { margin: 0 0 10px; font-size: 1rem; }
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -111,13 +112,17 @@
     .row { display: flex; flex-wrap: wrap; gap: 12px; }
     .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; min-width: 210px; flex: 1; }
     label { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
-    input, select, textarea {
+    input, textarea {
       background: var(--surface-2);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 8px 10px;
       font-family: inherit;
+    }
+    input:disabled, textarea:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
     }
     .badge {
       display: inline-block;
@@ -127,6 +132,148 @@
       font-weight: 700;
       background: var(--surface-2);
       color: var(--muted);
+    }
+    .descriptor-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+    .pill-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .pill-option {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill-option.selected {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .pill-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+    .pill-option.selected .pill-dot {
+      background: var(--accent);
+      box-shadow: 0 0 0 3px rgba(224, 169, 56, 0.22);
+    }
+    .checkbox-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 4px;
+    }
+    .check-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 0.84rem;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .check-chip input { margin: 0; accent-color: var(--accent); }
+    .choice-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 10px;
+      margin-top: 4px;
+    }
+    .choice-card {
+      text-align: left;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      cursor: pointer;
+    }
+    .choice-card.selected {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+    .choice-card.disabled-card {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .choice-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+    .choice-summary {
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .choice-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 2px;
+    }
+    .stat-slot-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 10px;
+    }
+    .stat-slot-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .stat-slot-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 0.88rem;
+    }
+    .stat-stepper {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .stat-stepper button {
+      padding: 4px 10px;
+      font-size: 0.9rem;
+      line-height: 1;
+    }
+    .stat-val {
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--accent);
     }
     .error-box {
       background: rgba(226, 85, 85, 0.14);
@@ -156,7 +303,7 @@
       <button onclick="showOverview()">Campaigns</button>
       <button id="btn-setup" style="display:none" onclick="openSetup()">Character Builder</button>
       <button id="btn-dash" style="display:none" onclick="openDashboard()">Dashboard</button>
-      <button class="primary" onclick="createQuickCampaign()">+ New Campaign</button>
+      <button class="primary" onclick="openNewCampaignModal()">+ New Campaign</button>
     </div>
   </header>
   <main id="app">Loading...</main>
