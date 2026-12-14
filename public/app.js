@@ -562,6 +562,28 @@ function renderNewCampaignPanel() {
   const hasAp = Boolean(d.adventurePathKey);
   const showHookFlavors = !hasAp || d.hookMode === "random_hook";
 
+  const linkedApCardsHtml = aps.length ? `
+    <div class="field" style="margin-top:4px;">
+      <label>Adventure Paths in This World (Click a card to select it)</label>
+      <div class="choice-grid">
+        ${aps.map((ap) => {
+          const isPicked = d.adventurePathKey === ap.ap_key;
+          const tags = Array.isArray(ap.theme_tags_json) ? ap.theme_tags_json : [];
+          return `
+            <button type="button" class="choice-card ${isPicked ? "selected" : ""}" onclick="onNewApChange('${esc(ap.ap_key)}')">
+              <div class="choice-top"><span class="pill-dot"></span>${esc(ap.ap_title)}</div>
+              <div class="choice-summary">${esc(ap.summary || "")}</div>
+              <div class="choice-tags">
+                ${ap.is_legacy_upscaled ? `<span class="badge">5.5e Upscaled</span>` : `<span class="badge">5.5e Ready</span>`}
+                ${tags.slice(0, 2).map((tg) => `<span class="badge">${esc(tg)}</span>`).join("")}
+              </div>
+            </button>
+          `;
+        }).join("")}
+      </div>
+    </div>
+  ` : `<div class="tile-sub" style="margin-bottom:10px;">No preset Adventure Paths are tied to this world yet—use Open World / Sandbox or Random Hook to start right away.</div>`;
+
   return `
     <div class="card" style="border-color: var(--accent);">
       <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:10px;">
@@ -582,6 +604,8 @@ function renderNewCampaignPanel() {
           <select id="nw-ap" onchange="onNewApChange(this.value)">${apOptionsHtml}</select>
         </div>
       </div>
+
+      ${linkedApCardsHtml}
 
       <div class="descriptor-box">
         <div style="font-weight:700; margin-bottom:4px;">${esc(d.isHomebrew ? (d.homebrewName || "Homebrew Setting") : d.worldSelection)}</div>
@@ -1043,6 +1067,25 @@ function renderSetup() {
           </button>
         `).join("")}
       </div>
+
+      ${filteredAps.length ? `
+        <div class="choice-grid" style="margin-bottom:12px;">
+          ${filteredAps.map((ap) => {
+            const isPicked = f.adventurePathKey === ap.ap_key;
+            const tags = Array.isArray(ap.theme_tags_json) ? ap.theme_tags_json : [];
+            return `
+              <button type="button" class="choice-card ${isPicked ? "selected" : ""}" onclick="state.setupForm.adventurePathKey='${esc(ap.ap_key)}'; state.setupForm.hookMode='ap_hook'; render();">
+                <div class="choice-top"><span class="pill-dot"></span>${esc(ap.ap_title)}</div>
+                <div class="choice-summary">${esc(ap.summary || "")}</div>
+                <div class="choice-tags">
+                  ${ap.is_legacy_upscaled ? `<span class="badge">5.5e Upscaled</span>` : `<span class="badge">5.5e Ready</span>`}
+                  ${tags.slice(0, 2).map((tg) => `<span class="badge">${esc(tg)}</span>`).join("")}
+                </div>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      ` : ""}
 
       <label>Hook Mode (No Freeform Custom Hook Box)</label>
       <div class="pill-group">
