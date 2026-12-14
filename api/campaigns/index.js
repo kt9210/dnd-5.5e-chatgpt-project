@@ -162,6 +162,30 @@ export default async function (req, res) {
     ]
   );
 
+  if (charName || className || subclassName || body.starting_level !== undefined) {
+    const initLevel = startingLevel;
+    const initProf = initLevel >= 17 ? 6 : initLevel >= 13 ? 5 : initLevel >= 9 ? 4 : initLevel >= 5 ? 3 : 2;
+    const initHp = body.max_hp !== undefined ? Math.max(1, Number(body.max_hp) || 10) : (initLevel === 3 ? 22 : 12);
+    await db.query(
+      `INSERT INTO characters (
+         campaign_id, is_locked, scene_1_launched, character_name, species_or_lineage,
+         class_name, subclass_name, starting_level, level, proficiency_bonus,
+         max_hp, current_hp, updated_at
+       ) VALUES ($1, FALSE, FALSE, $2, $3, $4, $5, $6, $6, $7, $8, $8, NOW())
+       ON CONFLICT (campaign_id) DO NOTHING`,
+      [
+        campaignId,
+        charName,
+        body.species_or_lineage ? String(body.species_or_lineage).trim() : "",
+        className,
+        subclassName,
+        initLevel,
+        initProf,
+        initHp
+      ]
+    );
+  }
+
   await db.query(
     `INSERT INTO world_state (
        campaign_id, current_location_name, combat_mode, progression_mode, dice_roll_mode,
