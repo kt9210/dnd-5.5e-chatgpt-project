@@ -339,5 +339,62 @@ export default async function (req, res) {
     );
   }
 
+  const selectedPresets = Array.isArray(existingResources.selected_presets)
+    ? existingResources.selected_presets.map((s) => String(s || "").trim()).filter(Boolean)
+    : [];
+
+  if (selectedPresets.length) {
+    const { rows: presetRows } = await db.query(
+      "SELECT display_name, entry_type, category, cost_gp, is_component_under_10gp, summary FROM preset_spells_and_gear WHERE display_name = ANY($1::text[])",
+      [selectedPresets]
+    );
+    const presetMap = new Map(presetRows.map((p) => [p.display_name, p]));
+    const { rows: currentInv } = await db.query(
+      "SELECT id, item_name, notes FROM inventory_items WHERE campaign_id = $1",
+      [campaignId]
+    );
+    const starterByName = new Map(
+      currentInv
+        .filter((row) => String(row.notes || "").startsWith("Starter build selection"))
+        .map((row) => [row.item_name, row])
+    );
+
+    const desiredSet = new Set(selectedPresets);
+    for (const [existingName, existingRow] of starterByName.entries()) {
+      if (!desiredSet.has(existingName)) {
+        await db.query(
+          "DELETE FROM inventory_items WHERE id = $1 AND campaign_id = $2",
+          [existingRow.id, campaignId]
+        );
+      }
+    }
+
+    for (const itemName of selectedPresets) {
+      if (starterByName.has(itemName)) continue;
+      const preset = presetMap.get(itemName);
+      const rawCat = String(preset?.category || preset?.entry_type || "gear").toLowerCase();
+      const itemCategory = rawCat.includes("armor")
+        ? "armor"
+        : (rawCat.includes("weapon")
+          ? "weapon"
+          : (rawCat.includes("component") || preset?.entry_type === "component"
+            ? "spell_component"
+            : (rawCat.includes("spell") || preset?.entry_type === "spell" ? "spell" : "gear")));
+      const costGp = Math.max(0, Number(preset?.cost_gp) || 0);
+      const isMinorComp = Boolean(preset?.is_component_under_10gp);
+      const noteText = preset?.summary
+        ? `Starter build selection (${gearMode}) · ${preset.summary}`
+        : `Starter build selection (${gearMode})`;
+
+      await db.query(
+        `INSERT INTO inventory_items (
+           campaign_id, item_name, item_category, quantity, is_equipped, is_attuned,
+           value_cp, value_sp, value_gp, is_minor_component_under_10gp, is_everyday_junk, notes
+         ) VALUES ($1, $2, $3, 1, FALSE, FALSE, 0, 0, $4, $5, FALSE, $6)`,
+        [campaignId, itemName, itemCategory, costGp, isMinorComp, noteText]
+      );
+    }
+  }
+
   return res.json({ character: savedRows[0] });
 }
