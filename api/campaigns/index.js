@@ -31,26 +31,48 @@ function normalizeAdventureTier(val) {
 
 export default async function (req, res) {
   if (req.method === "GET") {
-    const { rows } = await db.query(
-      `SELECT
-         c.*,
-         ch.character_name,
-         ch.class_name,
-         ch.subclass_name,
-         ch.level AS character_level,
-         ch.character_image_url,
-         ch.character_image_key,
-         ch.image_status AS character_image_status,
-         ch.is_locked AS character_is_locked,
-         ws.combat_mode,
-         ws.progression_mode,
-         ws.dice_roll_mode,
-         ws.current_location_name
-       FROM campaigns c
-       LEFT JOIN characters ch ON ch.campaign_id = c.campaign_id
-       LEFT JOIN world_state ws ON ws.campaign_id = c.campaign_id
-       ORDER BY c.updated_at DESC, c.created_at DESC`
-    );
+    const chatIdFilter = req.query?.chat_id ? String(req.query.chat_id).trim() : null;
+    const sql = chatIdFilter
+      ? `SELECT
+           c.*,
+           ch.character_name,
+           ch.class_name,
+           ch.subclass_name,
+           ch.level AS character_level,
+           ch.character_image_url,
+           ch.character_image_key,
+           ch.image_status AS character_image_status,
+           ch.is_locked AS character_is_locked,
+           ws.combat_mode,
+           ws.progression_mode,
+           ws.dice_roll_mode,
+           ws.current_location_name
+         FROM campaigns c
+         LEFT JOIN characters ch ON ch.campaign_id = c.campaign_id
+         LEFT JOIN world_state ws ON ws.campaign_id = c.campaign_id
+         WHERE c.chat_id = $1
+         ORDER BY c.updated_at DESC, c.created_at DESC`
+      : `SELECT
+           c.*,
+           ch.character_name,
+           ch.class_name,
+           ch.subclass_name,
+           ch.level AS character_level,
+           ch.character_image_url,
+           ch.character_image_key,
+           ch.image_status AS character_image_status,
+           ch.is_locked AS character_is_locked,
+           ws.combat_mode,
+           ws.progression_mode,
+           ws.dice_roll_mode,
+           ws.current_location_name
+         FROM campaigns c
+         LEFT JOIN characters ch ON ch.campaign_id = c.campaign_id
+         LEFT JOIN world_state ws ON ws.campaign_id = c.campaign_id
+         ORDER BY c.updated_at DESC, c.created_at DESC`;
+    const { rows } = chatIdFilter
+      ? await db.query(sql, [chatIdFilter])
+      : await db.query(sql);
 
     const grouped = {
       active: [],

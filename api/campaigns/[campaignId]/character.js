@@ -206,11 +206,72 @@ export default async function (req, res) {
       ? body.starting_gold_allowance_gp
       : (existing && Number(existing.starting_gold_allowance_gp) > 0 ? existing.starting_gold_allowance_gp : undefined)
   });
-  const remainingGold = body.remaining_starting_gold_gp !== undefined
-    ? Math.max(0, Number(body.remaining_starting_gold_gp) || 0)
-    : (existing && Number(existing.remaining_starting_gold_gp) > 0 && body.starting_gold_allowance_gp === undefined
-      ? Math.min(startingAllowance, Number(existing.remaining_starting_gold_gp))
-      : startingAllowance);
+
+  const starterPresetList = Array.isArray(existingResources.selected_presets)
+    ? existingResources.selected_presets.map((s) => String(s || "").trim()).filter(Boolean)
+    : [];
+
+  let starterPresetRows = [];
+  if (starterPresetList.length) {
+    const resPresets = await db.query(
+      "SELECT display_name, entry_type, category, cost_gp, is_component_under_10gp, summary FROM preset_spells_and_gear WHERE display_name = ANY($1::text[])",
+      [starterPresetList]
+    );
+    starterPresetRows = resPresets.rows || [];
+  }
+  const starterPresetMap = new Map(starterPresetRows.map((p) => [p.display_name, p]));
+
+  function inferItemCostGp(itemName, preset) {
+    if (preset && preset.cost_gp !== undefined && preset.cost_gp !== null && Number(preset.cost_gp) > 0) {
+      return Math.round(Number(preset.cost_gp));
+    }
+    const gpMatch = String(itemName || "").match(/(\d+(?:\.\d+)?)\s*gp/i);
+    if (gpMatch) {
+      return Math.max(0, Math.round(Number(gpMatch[1])));
+    }
+    const lower = String(itemName || "").toLowerCase();
+    if (lower.includes("scale mail")) return 50;
+    if (lower.includes("studded leather")) return 45;
+    if (lower.includes("chain shirt")) return 50;
+    if (lower.includes("longsword")) return 15;
+    if (lower.includes("thieves' tools") || lower.includes("thieves tools")) return 25;
+    if (lower.includes("dagger")) return 2;
+    return 0;
+  }
+
+  function inferItemCategory(itemName, preset) {
+    const rawCat = String(preset?.category || preset?.entry_type || "gear").toLowerCase();
+    const lowerName = String(itemName || "").toLowerCase();
+    if (rawCat.includes("armor") || lowerName.includes("armor") || lowerName.includes("mail") || lowerName.includes("breastplate") || lowerName.includes("chain shirt")) {
+      return "armor";
+    }
+    if (rawCat.includes("weapon") || lowerName.includes("sword") || lowerName.includes("dagger") || lowerName.includes("axe") || lowerName.includes("bow") || lowerName.includes("rapier")) {
+      return "weapon";
+    }
+    if (rawCat.includes("component") || preset?.entry_type === "component" || lowerName.includes("diamond")) {
+      return "spell_component";
+    }
+    if (rawCat.includes("spell") || preset?.entry_type === "spell" || lowerName.includes("level)")) {
+      return "spell";
+    }
+    if (lowerName.includes("tools")) {
+      return "tools";
+    }
+    return "gear";
+  }
+
+  let remainingGold = startingAllowance;
+  if (body.remaining_starting_gold_gp !== undefined) {
+    remainingGold = Math.max(0, Number(body.remaining_starting_gold_gp) || 0);
+  } else if (starterPresetList.length && gearMode === "gold_only") {
+    const spentOnPresets = starterPresetList.reduce(
+      (sum, name) => sum + inferItemCostGp(name, starterPresetMap.get(name)),
+      0
+    );
+    remainingGold = Math.max(0, startingAllowance - spentOnPresets);
+  } else if (existing && Number(existing.remaining_starting_gold_gp) > 0 && body.starting_gold_allowance_gp === undefined) {
+    remainingGold = Math.min(startingAllowance, Number(existing.remaining_starting_gold_gp));
+  }
 
   const computedSpellSlots = body.spell_slots_json !== undefined
     ? body.spell_slots_json
@@ -371,19 +432,9 @@ export default async function (req, res) {
 
     for (const itemName of selectedPresets) {
       if (starterByName.has(itemName)) continue;
-      const preset = presetMap.get(itemName);
-      const rawCat = String(preset?.category || preset?.entry_type || "gear").toLowerCase();
-      const lowerName = itemName.toLowerCase();
-      const itemCategory = rawCat.includes("armor") || lowerName.includes("armor") || lowerName.includes("mail") || lowerName.includes("breastplate")
-        ? "armor"
-        : (rawCat.includes("weapon") || lowerName.includes("sword") || lowerName.includes("dagger") || lowerName.includes("axe") || lowerName.includes("bow") || lowerName.includes("rapier")
-          ? "weapon"
-          : (rawCat.includes("component") || preset?.entry_type === "component" || lowerName.includes("diamond")
-            ? "spell_component"
-            : (rawCat.includes("spell") || preset?.entry_type === "spell" || lowerName.includes("level)")
-              ? "spell"
-              : (lowerName.includes("tools") ? "tools" : "gear"))));
-      const costGp = Math.max(0, Number(preset?.cost_gp) || 0);
+      const preset = starterPresetMap.get(itemName);
+      const itemCategory = inferItemCategory(itemName, preset);
+      const costGp = inferItemCostGp(itemName, preset);
       const isMinorComp = Boolean(preset?.is_component_under_10gp);
       const noteText = preset?.summary
         ? `Starter build selection (${gearMode}) · ${preset.summary}`
