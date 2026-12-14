@@ -1,0 +1,3 @@
+ALTER TABLE characters
+  ADD COLUMN IF NOT EXISTS gender_identity TEXT,
+  ADD COLUMN IF NOT EXISTS pronouns TEXT;

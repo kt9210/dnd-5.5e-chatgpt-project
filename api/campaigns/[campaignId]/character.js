@@ -97,6 +97,12 @@ export default async function (req, res) {
   const charName = body.character_name !== undefined
     ? String(body.character_name).trim()
     : (existing?.character_name || "");
+  const genderIdentity = body.gender_identity !== undefined
+    ? (body.gender_identity ? String(body.gender_identity).trim() : null)
+    : (existing?.gender_identity ?? null);
+  const pronouns = body.pronouns !== undefined
+    ? (body.pronouns ? String(body.pronouns).trim() : null)
+    : (existing?.pronouns ?? null);
   const species = body.species_or_lineage !== undefined
     ? String(body.species_or_lineage).trim()
     : (existing?.species_or_lineage || "");
@@ -123,29 +129,31 @@ export default async function (req, res) {
 
   const { rows: savedRows } = await db.query(
     `INSERT INTO characters (
-       campaign_id, is_locked, scene_1_launched, character_name, species_or_lineage,
+       campaign_id, is_locked, scene_1_launched, character_name, gender_identity, pronouns, species_or_lineage,
        class_name, subclass_name, multiclass_json, starting_level, level, xp,
        proficiency_bonus, backstory, stat_method, rolled_sets_json,
        base_str, base_dex, base_con, base_int, base_wis, base_cha,
        str_score, dex_score, con_score, int_score, wis_score, cha_score,
        max_hp, current_hp, temp_hp, hit_dice_json, spell_slots_json,
-       class_resources_json, conditions_json, character_image_url, image_status,
+       class_resources_json, conditions_json, character_image_url, character_image_key, image_status,
        starting_gear_mode, starting_gold_allowance_gp, remaining_starting_gold_gp,
        updated_at
      ) VALUES (
-       $1, $2, $3, $4, $5,
-       $6, $7, $8::jsonb, $9, $10, $11,
-       $12, $13, $14, $15::jsonb,
-       $16, $17, $18, $19, $20, $21,
-       $22, $23, $24, $25, $26, $27,
-       $28, $29, $30, $31::jsonb, $32::jsonb,
-       $33::jsonb, $34::jsonb, $35, $36,
-       $37, $38, $39, NOW()
+       $1, $2, $3, $4, $5, $6, $7,
+       $8, $9, $10::jsonb, $11, $12, $13,
+       $14, $15, $16, $17::jsonb,
+       $18, $19, $20, $21, $22, $23,
+       $24, $25, $26, $27, $28, $29,
+       $30, $31, $32, $33::jsonb, $34::jsonb,
+       $35::jsonb, $36::jsonb, $37, $38, $39,
+       $40, $41, $42, NOW()
      )
      ON CONFLICT (campaign_id) DO UPDATE SET
        is_locked = EXCLUDED.is_locked,
        scene_1_launched = EXCLUDED.scene_1_launched,
        character_name = EXCLUDED.character_name,
+       gender_identity = EXCLUDED.gender_identity,
+       pronouns = EXCLUDED.pronouns,
        species_or_lineage = EXCLUDED.species_or_lineage,
        class_name = EXCLUDED.class_name,
        subclass_name = EXCLUDED.subclass_name,
@@ -177,6 +185,7 @@ export default async function (req, res) {
        class_resources_json = EXCLUDED.class_resources_json,
        conditions_json = EXCLUDED.conditions_json,
        character_image_url = EXCLUDED.character_image_url,
+       character_image_key = EXCLUDED.character_image_key,
        image_status = EXCLUDED.image_status,
        starting_gear_mode = EXCLUDED.starting_gear_mode,
        starting_gold_allowance_gp = EXCLUDED.starting_gold_allowance_gp,
@@ -188,6 +197,8 @@ export default async function (req, res) {
       isLocked,
       Boolean(campaign.scene_1_launched) || Boolean(existing?.scene_1_launched),
       charName,
+      genderIdentity,
+      pronouns,
       species,
       className,
       subclassName,
@@ -219,6 +230,9 @@ export default async function (req, res) {
       JSON.stringify(body.class_resources_json ?? existing?.class_resources_json ?? {}),
       JSON.stringify(body.conditions_json ?? existing?.conditions_json ?? []),
       imageUrl,
+      body.character_image_key !== undefined
+        ? (body.character_image_key ? String(body.character_image_key).trim() : null)
+        : (existing?.character_image_key || null),
       imageStatus,
       body.starting_gear_mode === "gold_only" ? "gold_only" : (existing?.starting_gear_mode || "pack_plus_gold"),
       startingAllowance,

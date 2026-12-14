@@ -300,7 +300,8 @@ function initSetupFormFromDetail() {
     characterImageKey: ch.character_image_key || "",
     imageSourceMode: ch.character_image_key ? "browse" : "url",
     ageText: ch.class_resources_json?.age_text || "",
-    genderText: ch.class_resources_json?.gender_text || "",
+    genderIdentity: ch.gender_identity || "",
+    pronouns: ch.pronouns || "",
     backstory: ch.backstory || "",
     combatMode: ws.combat_mode === "turn_by_turn" ? "turn_by_turn" : "narrative",
     progressionMode: ws.progression_mode === "xp" ? "xp" : "milestone",
@@ -928,10 +929,24 @@ function renderSetup() {
           <label>Age (Optional)</label>
           <input id="f-age" value="${esc(f.ageText)}" oninput="state.setupForm.ageText=this.value" placeholder="e.g. 28" />
         </div>
-        <div class="field">
-          <label>Gender / Pronouns (Optional)</label>
-          <input id="f-gender" value="${esc(f.genderText)}" oninput="state.setupForm.genderText=this.value" placeholder="e.g. Non-binary (they/them)" />
-        </div>
+      </div>
+
+      <label>Gender (Optional)</label>
+      <div class="pill-group">
+        ${["Male", "Female", "Non-Binary"].map((g) => `
+          <button type="button" class="pill-option ${f.genderIdentity === g ? "selected" : ""}" onclick="state.setupForm.genderIdentity=state.setupForm.genderIdentity==='${g}' ? '' : '${g}'; render();">
+            <span class="pill-dot"></span>${g}
+          </button>
+        `).join("")}
+      </div>
+
+      <label>Pronouns (Optional)</label>
+      <div class="pill-group">
+        ${["He / Him", "She / Her", "They / Them"].map((p) => `
+          <button type="button" class="pill-option ${f.pronouns === p ? "selected" : ""}" onclick="state.setupForm.pronouns=state.setupForm.pronouns==='${p}' ? '' : '${p}'; render();">
+            <span class="pill-dot"></span>${p}
+          </button>
+        `).join("")}
       </div>
 
       <label>Species / Lineage *</label>
@@ -1229,6 +1244,8 @@ async function saveSetup(launchScene1) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       character_name: charName,
+      gender_identity: (f.genderIdentity || "").trim() || null,
+      pronouns: (f.pronouns || "").trim() || null,
       species_or_lineage: species,
       class_name: className,
       subclass_name: (f.subclassName || "").trim(),
