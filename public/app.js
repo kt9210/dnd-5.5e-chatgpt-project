@@ -170,7 +170,28 @@ function getStatMethodsForTier(tier) {
 }
 
 function getBackgroundsList() {
-  return (state.presets.preset_backgrounds_and_feats || []).filter((x) => x.entry_type === "background");
+  const allBgs = (state.presets.preset_backgrounds_and_feats || []).filter((x) => x.entry_type === "background");
+  const f = state.setupForm;
+  if (!f) return allBgs;
+
+  const worldSlug = String(f.worldName || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  const apKey = String(f.adventurePathKey || "").toLowerCase();
+
+  return allBgs.filter((bg) => {
+    const bgSetting = String(bg.setting_key || "").toLowerCase();
+    const bgAp = String(bg.ap_key || "").toLowerCase();
+    if (!bgSetting && !bgAp) return true;
+    const matchesAp = apKey && bgAp && bgAp === apKey;
+    const matchesSetting = worldSlug && bgSetting && (
+      worldSlug === bgSetting ||
+      worldSlug.includes(bgSetting) ||
+      bgSetting.includes(worldSlug)
+    );
+    return Boolean(matchesAp || matchesSetting);
+  });
 }
 
 function getOriginFeatsList() {
@@ -1130,11 +1151,15 @@ function renderSetup() {
       ${backgroundsList.length ? `
         <label>Background</label>
         <div class="pill-group">
-          ${backgroundsList.map((bg) => `
+          ${backgroundsList.map((bg) => {
+            const sysList = Array.isArray(bg.systems_json) ? bg.systems_json : [];
+            const sysNote = sysList.length ? ` · Systems: ${sysList.join(", ")}` : "";
+            return `
             <button type="button" class="pill-option ${f.backgroundName === bg.display_name ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.backgroundName=state.setupForm.backgroundName==='${esc(bg.display_name)}' ? '' : '${esc(bg.display_name)}'; render();">
-              <span class="pill-dot"></span>${esc(bg.display_name)}${bg.perk_label ? ` · ${esc(bg.perk_label)}` : ""}
+              <span class="pill-dot"></span>${esc(bg.display_name)}${bg.perk_label ? ` · ${esc(bg.perk_label)}` : ""}${esc(sysNote)}
             </button>
-          `).join("")}
+          `;
+          }).join("")}
         </div>
       ` : ""}
 
