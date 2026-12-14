@@ -63,5 +63,36 @@ export default async function (req, res) {
     ]
   );
 
-  return res.json({ world_state: updatedRows[0] });
+  let updatedWorld = updatedRows[0];
+  if (body.current_location_name && String(body.current_location_name).trim()) {
+    const locName = String(body.current_location_name).trim();
+    const { rows: existingLocs } = await db.query(
+      "SELECT id FROM locations WHERE campaign_id = $1 AND LOWER(name) = LOWER($2) LIMIT 1",
+      [campaignId, locName]
+    );
+    let locId = existingLocs[0]?.id || updatedWorld.current_location_id || null;
+    if (!existingLocs.length) {
+      const { rows: createdLocs } = await db.query(
+        `INSERT INTO locations (campaign_id, name, location_type, summary, notes, image_status)
+         VALUES ($1, $2, 'location', $3, $4, 'pending')
+         RETURNING id`,
+        [
+          campaignId,
+          locName,
+          `Discovered location: ${locName}.`,
+          body.weather ? `Observed weather: ${String(body.weather).trim()}.` : null
+        ]
+      );
+      locId = createdLocs[0]?.id || locId;
+    }
+    if (locId && locId !== updatedWorld.current_location_id) {
+      const { rows: relinkedRows } = await db.query(
+        "UPDATE world_state SET current_location_id = $1, updated_at = NOW() WHERE campaign_id = $2 RETURNING *",
+        [locId, campaignId]
+      );
+      if (relinkedRows[0]) updatedWorld = relinkedRows[0];
+    }
+  }
+
+  return res.json({ world_state: updatedWorld });
 }

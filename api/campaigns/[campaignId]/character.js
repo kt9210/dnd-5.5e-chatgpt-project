@@ -274,7 +274,7 @@ export default async function (req, res) {
   let remainingGold = startingAllowance;
   if (body.remaining_starting_gold_gp !== undefined) {
     remainingGold = Math.max(0, Number(body.remaining_starting_gold_gp) || 0);
-  } else if (starterPresetList.length && gearMode === "gold_only") {
+  } else if (starterPresetList.length) {
     const spentOnPresets = starterPresetList.reduce(
       (sum, name) => sum + inferItemCostGp(name, starterPresetMap.get(name)),
       0
