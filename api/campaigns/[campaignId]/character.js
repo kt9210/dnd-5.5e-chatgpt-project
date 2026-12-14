@@ -180,7 +180,7 @@ export default async function (req, res) {
   const incomingTempHp = body.temp_hp !== undefined
     ? Math.max(0, Number(body.temp_hp) || 0)
     : (existing ? Number(existing.temp_hp) : 0);
-  const nextTempHp = body.replace_temp_hp
+  const nextTempHp = (body.replace_temp_hp || body.set_temp_hp || body.clear_temp_hp)
     ? incomingTempHp
     : Math.max(existing ? Number(existing.temp_hp) : 0, incomingTempHp);
 
@@ -242,7 +242,7 @@ export default async function (req, res) {
   }
 
   function inferItemCategory(itemName, preset) {
-    const rawCat = String(preset?.category || preset?.entry_type || "gear").toLowerCase();
+    const rawCat = String(preset?.category || preset?.entry_type || "").toLowerCase();
     const lowerName = String(itemName || "").toLowerCase();
     if (rawCat.includes("armor") || lowerName.includes("armor") || lowerName.includes("mail") || lowerName.includes("breastplate") || lowerName.includes("chain shirt")) {
       return "armor";
@@ -250,16 +250,25 @@ export default async function (req, res) {
     if (rawCat.includes("weapon") || lowerName.includes("sword") || lowerName.includes("dagger") || lowerName.includes("axe") || lowerName.includes("bow") || lowerName.includes("rapier")) {
       return "weapon";
     }
-    if (rawCat.includes("component") || preset?.entry_type === "component" || lowerName.includes("diamond")) {
+    if (rawCat.includes("component") || preset?.entry_type === "component" || lowerName.includes("diamond") || lowerName.includes("pearl")) {
       return "spell_component";
     }
-    if (rawCat.includes("spell") || preset?.entry_type === "spell" || lowerName.includes("level)")) {
+    if (rawCat.includes("spell") || preset?.entry_type === "spell" || lowerName.includes("(cantrip)") || lowerName.includes("(level 1)") || lowerName.includes("(level 2)") || lowerName.includes("(level 3)") || lowerName.includes("level)")) {
       return "spell";
     }
     if (lowerName.includes("tools")) {
       return "tools";
     }
     return "gear";
+  }
+
+  function inferMinorComponentUnder10Gp(itemName, preset, costGp) {
+    if (preset && preset.is_component_under_10gp !== undefined && preset.is_component_under_10gp !== null) {
+      return Boolean(preset.is_component_under_10gp);
+    }
+    const lowerName = String(itemName || "").toLowerCase();
+    const isComponentLike = lowerName.includes("component") || lowerName.includes("reagent") || lowerName.includes("incense") || lowerName.includes("chalk") || lowerName.includes("diamond") || lowerName.includes("pearl") || String(preset?.entry_type || "").toLowerCase() === "component";
+    return isComponentLike && Number(costGp) < 10;
   }
 
   let remainingGold = startingAllowance;
@@ -439,7 +448,7 @@ export default async function (req, res) {
       const preset = starterPresetMap.get(itemName);
       const itemCategory = inferItemCategory(itemName, preset);
       const costGp = inferItemCostGp(itemName, preset);
-      const isMinorComp = Boolean(preset?.is_component_under_10gp);
+      const isMinorComp = inferMinorComponentUnder10Gp(itemName, preset, costGp);
       const noteText = preset?.summary
         ? `Starter build selection (${gearMode}) · ${preset.summary}`
         : `Starter build selection (${gearMode})`;
