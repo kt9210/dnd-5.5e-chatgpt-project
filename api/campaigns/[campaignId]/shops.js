@@ -18,6 +18,12 @@ export default async function (req, res) {
   }
 
   const body = req.body || {};
+  if (body.source !== "dm") {
+    return res.status(403).json({
+      error: "Only the DM can create shops; players cannot add shops manually."
+    });
+  }
+
   if (!body.shop_name || !String(body.shop_name).trim()) {
     return res.status(400).json({ error: "shop_name is required" });
   }

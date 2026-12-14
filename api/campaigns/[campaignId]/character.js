@@ -280,6 +280,8 @@ export default async function (req, res) {
       0
     );
     remainingGold = Math.max(0, startingAllowance - spentOnPresets);
+  } else if (body.class_resources_json && Array.isArray(body.class_resources_json.selected_presets) && body.class_resources_json.selected_presets.length === 0) {
+    remainingGold = startingAllowance;
   } else if (existing && Number(existing.remaining_starting_gold_gp) > 0 && body.starting_gold_allowance_gp === undefined) {
     remainingGold = Math.min(startingAllowance, Number(existing.remaining_starting_gold_gp));
   }

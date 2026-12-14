@@ -18,6 +18,12 @@ export default async function (req, res) {
   }
 
   const body = req.body || {};
+  if (body.source !== "dm") {
+    return res.status(403).json({
+      error: "Only the DM can create NPCs; players cannot add NPCs manually."
+    });
+  }
+
   if (!body.name || !String(body.name).trim()) {
     return res.status(400).json({ error: "name is required" });
   }

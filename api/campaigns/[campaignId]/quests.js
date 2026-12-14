@@ -18,6 +18,12 @@ export default async function (req, res) {
   }
 
   const body = req.body || {};
+  if (body.source !== "dm") {
+    return res.status(403).json({
+      error: "Only the DM can create quests or clocks; players cannot add them manually."
+    });
+  }
+
   if (!body.title || !String(body.title).trim()) {
     return res.status(400).json({ error: "title is required" });
   }

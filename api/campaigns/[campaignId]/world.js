@@ -20,6 +20,28 @@ export default async function (req, res) {
   const cur = existingRows[0];
   const body = req.body || {};
 
+  let nextClocks = Array.isArray(body.world_clocks_json ?? cur.world_clocks_json)
+    ? JSON.parse(JSON.stringify(body.world_clocks_json ?? cur.world_clocks_json))
+    : [];
+  const dayDelta = body.in_game_day !== undefined
+    ? Math.max(0, (Number(body.in_game_day) || Number(cur.in_game_day)) - Number(cur.in_game_day))
+    : 0;
+  const tickAmount = body.advance_clocks_by !== undefined
+    ? Math.max(0, Number(body.advance_clocks_by) || 0)
+    : (body.advance_clocks ? Math.max(1, dayDelta || 1) : 0);
+
+  if (tickAmount > 0 && Array.isArray(nextClocks)) {
+    nextClocks = nextClocks.map((clk) => {
+      if (!clk || typeof clk !== "object") return clk;
+      const maxP = Math.max(1, Number(clk.progress_max) || 4);
+      const curP = Math.max(0, Number(clk.progress_current) || 0);
+      return {
+        ...clk,
+        progress_current: Math.min(maxP, curP + tickAmount)
+      };
+    });
+  }
+
   const { rows: updatedRows } = await db.query(
     `UPDATE world_state
      SET current_location_id = $1,
@@ -56,7 +78,7 @@ export default async function (req, res) {
       body.combat_mode === "turn_by_turn" ? "turn_by_turn" : (body.combat_mode === "narrative" ? "narrative" : cur.combat_mode),
       body.progression_mode === "xp" ? "xp" : (body.progression_mode === "milestone" ? "milestone" : cur.progression_mode),
       body.dice_roll_mode === "dm_rolls" ? "dm_rolls" : (body.dice_roll_mode === "player_rolls" ? "player_rolls" : cur.dice_roll_mode),
-      JSON.stringify(body.world_clocks_json ?? cur.world_clocks_json ?? []),
+      JSON.stringify(nextClocks),
       JSON.stringify(body.faction_state_json ?? cur.faction_state_json ?? []),
       JSON.stringify(body.house_rules_json ?? cur.house_rules_json ?? {}),
       campaignId

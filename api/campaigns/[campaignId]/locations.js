@@ -18,6 +18,12 @@ export default async function (req, res) {
   }
 
   const body = req.body || {};
+  if (body.source !== "dm") {
+    return res.status(403).json({
+      error: "Only the DM can create locations; players cannot add locations manually."
+    });
+  }
+
   const locationName = String(body.name || body.location_name || body.current_location_name || "").trim();
   if (!locationName) {
     return res.status(400).json({ error: "name is required" });
