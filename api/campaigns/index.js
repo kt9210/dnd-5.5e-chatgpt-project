@@ -169,16 +169,15 @@ export default async function (req, res) {
 
   const { rows: createdRows } = await db.query(
     `INSERT INTO campaigns (
-       campaign_id, campaign_name, is_custom_name, notebook_title, chat_id, status,
+       campaign_id, campaign_name, is_custom_name, chat_id, status,
        is_locked, scene_1_launched, active_save_id, setting_name, adventure_hook, upscaling_mode,
        adventure_tier, adventure_path_key, adventure_path_title, hook_mode, hook_flavors_json, world_flavors_json
-     ) VALUES ($1, $2, $3, $4, $5, $6, FALSE, FALSE, NULL, $7, $8, $9, $10, $11, $12, $13, $14::jsonb, $15::jsonb)
+     ) VALUES ($1, $2, $3, $4, $5, FALSE, FALSE, NULL, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14::jsonb)
      RETURNING *`,
     [
       campaignId,
       campaignName,
       isCustomName,
-      body.notebook_title ? String(body.notebook_title).trim() : null,
       chatId,
       status,
       settingName,
