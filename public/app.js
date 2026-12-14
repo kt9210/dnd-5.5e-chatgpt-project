@@ -291,7 +291,7 @@ function initSetupFormFromDetail() {
     backgroundName: ch.class_resources_json?.background_name || "",
     originFeatName: ch.class_resources_json?.origin_feat_name || "",
     startingLevel: defaultLevel,
-    startingGearMode: ch.starting_gear_mode === "gold_only" ? "gold_only" : "pack_plus_gold",
+    gearCategory: "all",
     statMethod: defaultMethod,
     stats,
     maxHp: Number(ch.max_hp) || (defaultLevel === 3 ? 22 : 12),
@@ -804,6 +804,134 @@ async function handleImageBrowseChange(fileInput) {
   reader.readAsDataURL(file);
 }
 
+function getItemCostGp(item) {
+  if (typeof item?.cost_gp === "number") return Number(item.cost_gp) || 0;
+  const tag = String(item?.tag_label || "");
+  const match = tag.match(/(\d+(?:\.\d+)?)\s*gp/i);
+  return match ? Number(match[1]) || 0 : 0;
+}
+
+function getItemCategoryGroup(item) {
+  const cat = String(item?.category || item?.entry_type || "gear").toLowerCase();
+  if (cat.includes("armor")) return "armor";
+  if (cat.includes("weapon")) return "weapon";
+  if (cat.includes("component") || item?.entry_type === "component") return "component";
+  if (cat.includes("spell") || item?.entry_type === "spell") return "spell";
+  return "gear";
+}
+
+function estimateStartingBudgetGp(f) {
+  const lvl = Number(f?.startingLevel) === 3 ? 3 : 1;
+  const cls = String(f?.className || "").toLowerCase();
+  const bg = String(f?.backgroundName || "").toLowerCase();
+  let gp = lvl === 3 ? 150 : 50;
+  if (lvl === 1) {
+    if (cls.includes("monk") || bg.includes("acolyte") || bg.includes("wayfarer")) gp = 40;
+    else if (cls.includes("bard") || cls.includes("rogue") || bg.includes("criminal")) gp = 60;
+    else if (cls.includes("fighter") || cls.includes("paladin") || bg.includes("soldier")) gp = 75;
+    else if (cls.includes("wizard") || cls.includes("artificer") || bg.includes("sage")) gp = 55;
+  } else {
+    if (cls.includes("fighter") || cls.includes("paladin") || cls.includes("barbarian")) gp = 180;
+    else if (cls.includes("wizard") || cls.includes("artificer") || cls.includes("cleric") || cls.includes("druid")) gp = 165;
+    else if (cls.includes("rogue") || cls.includes("bard") || cls.includes("ranger")) gp = 155;
+  }
+  if (f?.startingGearMode === "gold_only") gp += lvl === 3 ? 50 : 25;
+  return gp;
+}
+
+function getSpellTierInfo(f) {
+  const lvl = Number(f?.startingLevel) === 3 ? 3 : 1;
+  const cls = String(f?.className || "").toLowerCase();
+  const sub = String(f?.subclassName || "").toLowerCase();
+
+  const isFullCaster = ["bard", "cleric", "druid", "sorcerer", "wizard"].some((k) => cls.includes(k));
+  const isHalfCaster = ["paladin", "ranger", "artificer"].some((k) => cls.includes(k));
+  const isWarlock = cls.includes("warlock");
+  const isSpellcaster = isFullCaster || isHalfCaster || isWarlock || sub.includes("eldritch knight") || sub.includes("arcane trickster");
+
+  let maxSpellLevel = 0;
+  let slotSummary = "No spell slots at this starting build";
+
+  if (isFullCaster) {
+    maxSpellLevel = lvl >= 3 ? 2 : 1;
+    slotSummary = lvl >= 3 ? "Cantrips + Level 1 & Level 2 spells" : "Cantrips + Level 1 spells";
+  } else if (isWarlock) {
+    maxSpellLevel = lvl >= 3 ? 2 : 1;
+    slotSummary = lvl >= 3 ? "Cantrips + Level 1–2 Pact Magic" : "Cantrips + Level 1 Pact Magic";
+  } else if (isHalfCaster) {
+    maxSpellLevel = lvl >= 3 ? 1 : 0;
+    slotSummary = lvl >= 3 ? "Level 1 spells available" : "Level 1 half-caster (no spell slots yet at Lv. 1)";
+  } else if ((sub.includes("eldritch knight") || sub.includes("arcane trickster")) && lvl >= 3) {
+    maxSpellLevel = 1;
+    slotSummary = "Cantrips + Level 1 subclass spells";
+  }
+
+  return { isSpellcaster, maxSpellLevel, slotSummary, cls, sub, lvl };
+}
+
+function getSpellItemLevel(item) {
+  const txt = `${item?.display_name || ""} ${item?.tag_label || ""} ${item?.summary || ""}`.toLowerCase();
+  if (txt.includes("cantrip")) return 0;
+  const match = txt.match(/(\d+)(?:st|nd|rd|th)?\s*level/i);
+  if (match) return Number(match[1]) || 1;
+  return 1;
+}
+
+function isSpellEligibleForBuild(item, f) {
+  const info = getSpellTierInfo(f);
+  if (!info.isSpellcaster) return false;
+  const spellLvl = getSpellItemLevel(item);
+  if (spellLvl === 0) {
+    return info.maxSpellLevel >= 1;
+  }
+  return info.maxSpellLevel >= 1 && spellLvl <= info.maxSpellLevel;
+}
+
+function getAffordableGearItems(f) {
+  const all = getSpellsAndGearList();
+  const budget = estimateStartingBudgetGp(f);
+  const selectedNames = Array.isArray(f?.selectedGearAndSpells) ? f.selectedGearAndSpells : [];
+  const spent = all
+    .filter((it) => selectedNames.includes(it.display_name))
+    .reduce((sum, it) => sum + getItemCostGp(it), 0);
+  const remaining = budget - spent;
+  const overBudget = remaining < 0;
+  const overBudgetAmount = overBudget ? Math.abs(remaining) : 0;
+
+  const activeCat = f?.gearCategory || "all";
+  const spellLevelFilter = f?.spellLevelFilter || "all";
+  const allSpellItems = all.filter((it) => getItemCategoryGroup(it) === "spell");
+  const eligibleSpellNames = new Set(
+    allSpellItems.filter((sp) => isSpellEligibleForBuild(sp, f)).map((sp) => sp.display_name)
+  );
+  const ineligibleSelectedSpells = selectedNames.filter(
+    (name) => allSpellItems.some((sp) => sp.display_name === name) && !eligibleSpellNames.has(name)
+  );
+
+  const affordable = all.filter((it) => {
+    const matchesCat = activeCat === "all" || getItemCategoryGroup(it) === activeCat;
+    if (!matchesCat) return false;
+    const isSelected = selectedNames.includes(it.display_name);
+    if (getItemCategoryGroup(it) === "spell") {
+      const spLvl = getSpellItemLevel(it);
+      const matchesBubble = spellLevelFilter === "all" || String(spLvl) === String(spellLevelFilter);
+      return matchesBubble && (isSelected || eligibleSpellNames.has(it.display_name));
+    }
+    const fitsMaxBudget = getItemCostGp(it) <= budget;
+    return isSelected || fitsMaxBudget;
+  });
+
+  return {
+    budget,
+    spent,
+    remaining,
+    overBudget,
+    overBudgetAmount,
+    ineligibleSelectedSpells,
+    items: affordable
+  };
+}
+
 function renderSetup() {
   if (!state.setupForm && state.detail) initSetupFormFromDetail();
   const f = state.setupForm;
@@ -1123,17 +1251,75 @@ function renderSetup() {
         }).join("")}
       </div>
 
-      ${spellsAndGearList.length ? `
+      ${spellsAndGearList.length ? (() => {
+        const gearInfo = getAffordableGearItems(f);
+        const activeCat = f.gearCategory || "all";
+        return `
         <div style="margin-top:14px;">
-          <label>Starter Spells, Gear &amp; Components (Check items to include)</label>
+          <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <label>Starter Gear, Armor, Weapons &amp; Spells (Remaining Starting Gold: ${gearInfo.remaining} gp / ${gearInfo.budget} gp)</label>
+            <select id="f-gear-cat" onchange="state.setupForm.gearCategory=this.value; render();" style="background:var(--surface-2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:6px 10px;">
+              <option value="all" ${activeCat === "all" ? "selected" : ""}>All Affordable Categories</option>
+              <option value="armor" ${activeCat === "armor" ? "selected" : ""}>Armor</option>
+              <option value="weapon" ${activeCat === "weapon" ? "selected" : ""}>Weapons</option>
+              <option value="gear" ${activeCat === "gear" ? "selected" : ""}>Adventuring Gear</option>
+              <option value="component" ${activeCat === "component" ? "selected" : ""}>Spell Components</option>
+              <option value="spell" ${activeCat === "spell" ? "selected" : ""}>Spells</option>
+            </select>
+          </div>
+          ${gearInfo.overBudget ? `
+            <div class="error-box">
+              <strong>Over Starting Gold Budget by ${gearInfo.overBudgetAmount} gp!</strong> You have spent ${gearInfo.spent} gp out of your ${gearInfo.budget} gp starting gold allowance. Uncheck one or more items to get back within your budget before saving.
+            </div>
+          ` : ""}
+          ${activeCat === "weapon" ? `
+            <div class="descriptor-box" style="margin-bottom:10px;">
+              <div style="font-weight:700; margin-bottom:4px;">Weapon Mastery Quick Guide</div>
+              <div class="tile-sub" style="color:var(--text);"><strong>Sap:</strong> Target has disadvantage on its next attack roll before your next turn. <strong>Nick:</strong> Extra attack from a Light weapon happens inside your Attack action instead of using your Bonus Action. <strong>Vex:</strong> Hitting grants advantage on your next attack against that target before your next turn ends. <strong>Cleave:</strong> When you hit with a heavy melee weapon, make a follow-up strike against another nearby creature (no ability mod on damage).</div>
+            </div>
+          ` : ""}
+          ${activeCat === "spell" ? (() => {
+            const spellInfo = getSpellTierInfo(f);
+            const activeLvlBubble = f.spellLevelFilter || "all";
+            const bubbles = [
+              ["all", "All Levels"],
+              ["0", "Cantrips"],
+              ["1", "Level 1"],
+              ["2", "Level 2"],
+              ["3", "Level 3"]
+            ];
+            return `
+              <div class="pill-group" style="margin-bottom:10px;">
+                ${bubbles.map(([lvlKey, lbl]) => `
+                  <button type="button" class="pill-option ${activeLvlBubble === lvlKey ? "selected" : ""}" onclick="state.setupForm.spellLevelFilter='${lvlKey}'; render();">
+                    <span class="pill-dot"></span>${lbl}
+                  </button>
+                `).join("")}
+              </div>
+              <div class="descriptor-box" style="margin-bottom:10px;">
+                <div style="font-weight:700; margin-bottom:4px;">Eligible Spells for Your Build (${esc(spellInfo.slotSummary)})</div>
+                <div class="tile-sub" style="color:var(--text);">${spellInfo.isSpellcaster
+                  ? `Showing spells available to a Level ${spellInfo.lvl} ${esc(f.className || "caster")}${f.subclassName ? ` (${esc(f.subclassName)})` : ""} up to spell level ${spellInfo.maxSpellLevel}.`
+                  : "This starting class/level does not cast spells yet during character creation. Switch to a spellcasting class/subclass or starting level to pick spells."
+                }</div>
+              </div>
+              ${gearInfo.ineligibleSelectedSpells.length ? `
+                <div class="error-box">
+                  <strong>Spell Eligibility Warning:</strong> The following selected spells are above your current character creation casting tier (${esc(spellInfo.slotSummary)}): <strong>${esc(gearInfo.ineligibleSelectedSpells.join(", "))}</strong>. Uncheck them or adjust your class/subclass/level so your build stays valid.
+                </div>
+              ` : ""}
+            `;
+          })() : ""}
           <div class="checkbox-grid">
-            ${spellsAndGearList.map((item) => {
+            ${gearInfo.items.length ? gearInfo.items.map((item) => {
               const checked = f.selectedGearAndSpells.includes(item.display_name);
-              return `<label class="check-chip"><input type="checkbox" ${checked ? "checked" : ""} onchange="toggleArrayItem(state.setupForm.selectedGearAndSpells, '${esc(item.display_name)}')" /> ${esc(item.display_name)}${item.tag_label ? ` (${esc(item.tag_label)})` : ""}</label>`;
-            }).join("")}
+              const cost = getItemCostGp(item);
+              return `<label class="check-chip"><input type="checkbox" ${checked ? "checked" : ""} onchange="toggleArrayItem(state.setupForm.selectedGearAndSpells, '${esc(item.display_name)}')" /> <strong>${esc(item.display_name)}</strong>${cost ? ` (${cost} gp)` : ""} — <span style="color:var(--muted);">${esc(item.summary || item.tag_label || "")}</span></label>`;
+            }).join("") : `<div class="empty">No items in this category fit within your ${gearInfo.budget} gp starting gold budget.</div>`}
           </div>
         </div>
-      ` : ""}
+        `;
+      })() : ""}
     </div>
 
     <div class="card">

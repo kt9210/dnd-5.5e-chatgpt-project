@@ -12,6 +12,70 @@ function buildDefaultCampaignName(level, characterName, subclassName, className)
   return `Level ${safeLevel} — ${safeChar} — ${classPart}`;
 }
 
+function computeDynamicStartingGoldGp({ startingLevel, className, backgroundName, gearMode, explicitAllowance }) {
+  if (explicitAllowance !== undefined && explicitAllowance !== null && explicitAllowance !== "") {
+    const num = Number(explicitAllowance);
+    if (Number.isFinite(num) && num >= 0) return Math.round(num);
+  }
+  const lvl = Number(startingLevel) === 3 ? 3 : 1;
+  const cls = (className || "").toLowerCase();
+  const bg = (backgroundName || "").toLowerCase();
+
+  let baseGp = lvl === 3 ? 150 : 50;
+  if (lvl === 1) {
+    if (cls.includes("monk") || bg.includes("acolyte") || bg.includes("wayfarer")) baseGp = 40;
+    else if (cls.includes("bard") || cls.includes("rogue") || bg.includes("criminal")) baseGp = 60;
+    else if (cls.includes("fighter") || cls.includes("paladin") || bg.includes("soldier")) baseGp = 75;
+    else if (cls.includes("wizard") || cls.includes("artificer") || bg.includes("sage")) baseGp = 55;
+  } else {
+    if (cls.includes("fighter") || cls.includes("paladin") || cls.includes("barbarian")) baseGp = 180;
+    else if (cls.includes("wizard") || cls.includes("artificer") || cls.includes("cleric") || cls.includes("druid")) baseGp = 165;
+    else if (cls.includes("rogue") || cls.includes("bard") || cls.includes("ranger")) baseGp = 155;
+  }
+
+  if (gearMode === "gold_only") {
+    baseGp += lvl === 3 ? 50 : 25;
+  }
+  return baseGp;
+}
+
+function compute55eMaxHp({ startingLevel, level, className, conScore, explicitMaxHp }) {
+  if (explicitMaxHp !== undefined && explicitMaxHp !== null && explicitMaxHp !== "") {
+    const num = Number(explicitMaxHp);
+    if (Number.isFinite(num) && num > 0) return Math.round(num);
+  }
+  const effLevel = Math.max(1, Number(level) || Number(startingLevel) || 1);
+  const conMod = Math.floor((Number(conScore ?? 10) - 10) / 2);
+  const cls = (className || "").toLowerCase();
+  let hitDie = 8;
+  if (cls.includes("barbarian")) hitDie = 12;
+  else if (cls.includes("fighter") || cls.includes("paladin") || cls.includes("ranger") || cls.includes("blood hunter")) hitDie = 10;
+  else if (cls.includes("sorcerer") || cls.includes("wizard")) hitDie = 6;
+  const perExtraLevel = Math.floor(hitDie / 2) + 1 + conMod;
+  return Math.max(1, (hitDie + conMod) + ((effLevel - 1) * Math.max(1, perExtraLevel)));
+}
+
+function compute55eSpellSlots(level, className) {
+  const lvl = Math.max(1, Number(level) || 1);
+  const cls = (className || "").toLowerCase();
+  const isFullCaster = ["bard", "cleric", "druid", "sorcerer", "wizard"].some((k) => cls.includes(k));
+  const isHalfCaster = ["paladin", "ranger", "artificer"].some((k) => cls.includes(k));
+  if (cls.includes("warlock")) {
+    const slots = lvl >= 2 ? 2 : 1;
+    const slotLevel = lvl >= 5 ? 3 : (lvl >= 3 ? 2 : 1);
+    return { pact_slots: slots, pact_slot_level: slotLevel };
+  }
+  if (isFullCaster) {
+    if (lvl >= 3) return { level_1: 4, level_2: 2 };
+    if (lvl === 2) return { level_1: 3 };
+    return { level_1: 2 };
+  }
+  if (isHalfCaster && lvl >= 2) {
+    return { level_1: lvl >= 3 ? 3 : 2 };
+  }
+  return {};
+}
+
 export default async function (req, res) {
   const campaignId = req.params?.campaignId;
   if (!campaignId) {
@@ -74,26 +138,6 @@ export default async function (req, res) {
     ? Math.max(1, Number(body.level) || startingLevel)
     : (existing?.level || startingLevel);
 
-  const nextProficiency = body.proficiency_bonus !== undefined
-    ? Number(body.proficiency_bonus)
-    : (nextLevel >= 17 ? 6 : nextLevel >= 13 ? 5 : nextLevel >= 9 ? 4 : nextLevel >= 5 ? 3 : 2);
-
-  const nextMaxHp = body.max_hp !== undefined
-    ? Math.max(1, Number(body.max_hp) || 10)
-    : (existing?.max_hp || 10);
-
-  const rawHp = body.current_hp !== undefined
-    ? Number(body.current_hp)
-    : (existing ? Number(existing.current_hp) : nextMaxHp);
-  const nextCurrentHp = Math.min(nextMaxHp, Math.max(0, Number.isFinite(rawHp) ? rawHp : nextMaxHp));
-
-  const incomingTempHp = body.temp_hp !== undefined
-    ? Math.max(0, Number(body.temp_hp) || 0)
-    : (existing ? Number(existing.temp_hp) : 0);
-  const nextTempHp = body.replace_temp_hp
-    ? incomingTempHp
-    : Math.max(existing ? Number(existing.temp_hp) : 0, incomingTempHp);
-
   const charName = body.character_name !== undefined
     ? String(body.character_name).trim()
     : (existing?.character_name || "");
@@ -113,6 +157,31 @@ export default async function (req, res) {
     ? String(body.subclass_name).trim()
     : (existing?.subclass_name || "");
 
+  const conScore = body.con_score !== undefined ? Number(body.con_score) : (existing?.con_score ?? 10);
+  const nextProficiency = body.proficiency_bonus !== undefined
+    ? Number(body.proficiency_bonus)
+    : (nextLevel >= 17 ? 6 : nextLevel >= 13 ? 5 : nextLevel >= 9 ? 4 : nextLevel >= 5 ? 3 : 2);
+
+  const nextMaxHp = compute55eMaxHp({
+    startingLevel,
+    level: nextLevel,
+    className,
+    conScore,
+    explicitMaxHp: body.max_hp
+  });
+
+  const rawHp = body.current_hp !== undefined
+    ? Number(body.current_hp)
+    : (existing ? Number(existing.current_hp) : nextMaxHp);
+  const nextCurrentHp = Math.min(nextMaxHp, Math.max(0, Number.isFinite(rawHp) ? rawHp : nextMaxHp));
+
+  const incomingTempHp = body.temp_hp !== undefined
+    ? Math.max(0, Number(body.temp_hp) || 0)
+    : (existing ? Number(existing.temp_hp) : 0);
+  const nextTempHp = body.replace_temp_hp
+    ? incomingTempHp
+    : Math.max(existing ? Number(existing.temp_hp) : 0, incomingTempHp);
+
   const imageUrl = body.character_image_url !== undefined
     ? (body.character_image_url ? String(body.character_image_url).trim() : null)
     : (existing?.character_image_url || null);
@@ -120,16 +189,34 @@ export default async function (req, res) {
     ? String(body.image_status).trim()
     : (imageUrl ? "attached" : (existing?.image_status || "pending"));
 
-  const startingAllowance = body.starting_gold_allowance_gp !== undefined
-    ? Number(body.starting_gold_allowance_gp) || 0
-    : (existing && Number(existing.starting_gold_allowance_gp) > 0
-      ? Number(existing.starting_gold_allowance_gp)
-      : (startingLevel === 3 ? 150 : 50));
+  const gearMode = body.starting_gear_mode === "gold_only"
+    ? "gold_only"
+    : (body.starting_gear_mode === "pack_plus_gold" ? "pack_plus_gold" : (existing?.starting_gear_mode || "pack_plus_gold"));
+  const existingResources = (body.class_resources_json && typeof body.class_resources_json === "object")
+    ? body.class_resources_json
+    : ((existing?.class_resources_json && typeof existing.class_resources_json === "object") ? existing.class_resources_json : {});
+  const bgName = existingResources.background_name || "";
+
+  const startingAllowance = computeDynamicStartingGoldGp({
+    startingLevel,
+    className,
+    backgroundName: bgName,
+    gearMode,
+    explicitAllowance: body.starting_gold_allowance_gp !== undefined
+      ? body.starting_gold_allowance_gp
+      : (existing && Number(existing.starting_gold_allowance_gp) > 0 ? existing.starting_gold_allowance_gp : undefined)
+  });
   const remainingGold = body.remaining_starting_gold_gp !== undefined
-    ? Number(body.remaining_starting_gold_gp) || 0
-    : (existing && Number(existing.remaining_starting_gold_gp) > 0
-      ? Number(existing.remaining_starting_gold_gp)
+    ? Math.max(0, Number(body.remaining_starting_gold_gp) || 0)
+    : (existing && Number(existing.remaining_starting_gold_gp) > 0 && body.starting_gold_allowance_gp === undefined
+      ? Math.min(startingAllowance, Number(existing.remaining_starting_gold_gp))
       : startingAllowance);
+
+  const computedSpellSlots = body.spell_slots_json !== undefined
+    ? body.spell_slots_json
+    : (existing?.spell_slots_json && Object.keys(existing.spell_slots_json).length
+      ? existing.spell_slots_json
+      : compute55eSpellSlots(nextLevel, className));
 
   const { rows: savedRows } = await db.query(
     `INSERT INTO characters (
@@ -230,8 +317,8 @@ export default async function (req, res) {
       nextCurrentHp,
       nextTempHp,
       JSON.stringify(body.hit_dice_json ?? existing?.hit_dice_json ?? {}),
-      JSON.stringify(body.spell_slots_json ?? existing?.spell_slots_json ?? {}),
-      JSON.stringify(body.class_resources_json ?? existing?.class_resources_json ?? {}),
+      JSON.stringify(computedSpellSlots),
+      JSON.stringify(existingResources),
       JSON.stringify(body.conditions_json ?? existing?.conditions_json ?? []),
       imageUrl,
       body.character_image_key !== undefined

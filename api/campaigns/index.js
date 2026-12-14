@@ -129,7 +129,10 @@ export default async function (req, res) {
       await db.query(
         `INSERT INTO preset_worlds (world_key, world_name, world_category, summary, tone_tags_json, is_custom_homebrew)
          VALUES ($1, $2, 'custom_homebrew', $3, $4::jsonb, TRUE)
-         ON CONFLICT (world_key) DO NOTHING`,
+         ON CONFLICT (world_key) DO UPDATE SET
+           summary = EXCLUDED.summary,
+           tone_tags_json = EXCLUDED.tone_tags_json,
+           is_custom_homebrew = TRUE`,
         [worldKey, settingName, summaryText, JSON.stringify(worldFlavors)]
       );
     } catch (_err) {

@@ -192,9 +192,17 @@ export default async function (req, res) {
     current.world_flavors_json || []
   );
 
-  const nextHook = body.adventure_hook !== undefined
+  let nextHook = body.adventure_hook !== undefined
     ? (body.adventure_hook ? String(body.adventure_hook).trim() : null)
     : current.adventure_hook;
+
+  if (!nextHook && (nextSetting || nextApTitle || nextHookFlavors.length)) {
+    const settingLabel = nextSetting || "this world";
+    const flavorLabel = nextHookFlavors.length ? ` with ${nextHookFlavors.join(" & ")} threads` : "";
+    nextHook = nextApTitle
+      ? `${nextApTitle} unfolds across ${settingLabel}${flavorLabel}.`
+      : `A dynamic 5.5e hook emerges in ${settingLabel}${flavorLabel}.`;
+  }
 
   const nextUpscaling = body.upscaling_mode !== undefined
     ? String(body.upscaling_mode).trim()
