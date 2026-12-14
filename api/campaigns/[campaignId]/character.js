@@ -122,10 +122,14 @@ export default async function (req, res) {
 
   const startingAllowance = body.starting_gold_allowance_gp !== undefined
     ? Number(body.starting_gold_allowance_gp) || 0
-    : (existing ? Number(existing.starting_gold_allowance_gp) : 0);
+    : (existing && Number(existing.starting_gold_allowance_gp) > 0
+      ? Number(existing.starting_gold_allowance_gp)
+      : (startingLevel === 3 ? 150 : 50));
   const remainingGold = body.remaining_starting_gold_gp !== undefined
     ? Number(body.remaining_starting_gold_gp) || 0
-    : (existing ? Number(existing.remaining_starting_gold_gp) : startingAllowance);
+    : (existing && Number(existing.remaining_starting_gold_gp) > 0
+      ? Number(existing.remaining_starting_gold_gp)
+      : startingAllowance);
 
   const { rows: savedRows } = await db.query(
     `INSERT INTO characters (
