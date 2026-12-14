@@ -4,6 +4,12 @@ export const access = "public";
 export const methods = ["PATCH", "DELETE"];
 
 export default async function (req, res) {
+  if (req.body?.source !== "dm") {
+    return res.status(403).json({
+      error: "Only the DM can update or remove locations; players cannot edit locations manually."
+    });
+  }
+
   const campaignId = req.params?.campaignId;
   const locationId = req.params?.locationId;
   if (!campaignId || !locationId) {
