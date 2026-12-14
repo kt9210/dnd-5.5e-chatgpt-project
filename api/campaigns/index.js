@@ -69,6 +69,16 @@ export default async function (req, res) {
 
   const body = req.body || {};
   const campaignId = (body.campaign_id || `camp_${crypto.randomUUID().slice(0, 8)}`).trim();
+  const { rows: dupRows } = await db.query(
+    "SELECT campaign_id FROM campaigns WHERE campaign_id = $1 LIMIT 1",
+    [campaignId]
+  );
+  if (dupRows.length) {
+    return res.status(409).json({
+      error: `Campaign ${campaignId} already exists`,
+      campaign_id: campaignId
+    });
+  }
   const isCustomName = Boolean(body.is_custom_name);
   const startingLevel = Number(body.starting_level) === 3 ? 3 : 1;
   const charName = (body.character_name || "").trim();

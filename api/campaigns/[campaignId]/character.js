@@ -373,13 +373,16 @@ export default async function (req, res) {
       if (starterByName.has(itemName)) continue;
       const preset = presetMap.get(itemName);
       const rawCat = String(preset?.category || preset?.entry_type || "gear").toLowerCase();
-      const itemCategory = rawCat.includes("armor")
+      const lowerName = itemName.toLowerCase();
+      const itemCategory = rawCat.includes("armor") || lowerName.includes("armor") || lowerName.includes("mail") || lowerName.includes("breastplate")
         ? "armor"
-        : (rawCat.includes("weapon")
+        : (rawCat.includes("weapon") || lowerName.includes("sword") || lowerName.includes("dagger") || lowerName.includes("axe") || lowerName.includes("bow") || lowerName.includes("rapier")
           ? "weapon"
-          : (rawCat.includes("component") || preset?.entry_type === "component"
+          : (rawCat.includes("component") || preset?.entry_type === "component" || lowerName.includes("diamond")
             ? "spell_component"
-            : (rawCat.includes("spell") || preset?.entry_type === "spell" ? "spell" : "gear")));
+            : (rawCat.includes("spell") || preset?.entry_type === "spell" || lowerName.includes("level)")
+              ? "spell"
+              : (lowerName.includes("tools") ? "tools" : "gear"))));
       const costGp = Math.max(0, Number(preset?.cost_gp) || 0);
       const isMinorComp = Boolean(preset?.is_component_under_10gp);
       const noteText = preset?.summary
