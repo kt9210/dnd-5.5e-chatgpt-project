@@ -129,6 +129,50 @@ export default async function (req, res) {
   }
 
   const settingName = body.setting_name ? String(body.setting_name).trim() : null;
+  const derivedSystems = new Set(
+    Array.isArray(body.house_rules_json?.active_setting_and_ap_systems)
+      ? body.house_rules_json.active_setting_and_ap_systems.map((s) => String(s || "").trim()).filter(Boolean)
+      : []
+  );
+
+  if (apKey) {
+    try {
+      const apBgRes = await db.query(
+        "SELECT systems_json FROM preset_backgrounds_and_feats WHERE LOWER(ap_key) = LOWER($1)",
+        [apKey]
+      );
+      for (const r of apBgRes.rows || []) {
+        if (Array.isArray(r.systems_json)) {
+          r.systems_json.forEach((sys) => sys && derivedSystems.add(String(sys).trim()));
+        }
+      }
+    } catch (_err) {
+      // Ignore optional system lookup issue
+    }
+  }
+
+  if (settingName) {
+    const settingSlug = settingName.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    try {
+      const setBgRes = await db.query(
+        "SELECT setting_key, systems_json FROM preset_backgrounds_and_feats WHERE setting_key IS NOT NULL"
+      );
+      for (const r of setBgRes.rows || []) {
+        const sk = String(r.setting_key || "").toLowerCase();
+        if (sk && (settingSlug === sk || settingSlug.includes(sk) || sk.includes(settingSlug)) && Array.isArray(r.systems_json)) {
+          r.systems_json.forEach((sys) => sys && derivedSystems.add(String(sys).trim()));
+        }
+      }
+    } catch (_err) {
+      // Ignore optional system lookup issue
+    }
+  }
+
+  const mergedHouseRules = {
+    ...(body.house_rules_json && typeof body.house_rules_json === "object" ? body.house_rules_json : {}),
+    active_setting_and_ap_systems: Array.from(derivedSystems)
+  };
+
   if (body.save_homebrew_world && settingName) {
     const worldKey = settingName
       .toLowerCase()
@@ -220,8 +264,8 @@ export default async function (req, res) {
   await db.query(
     `INSERT INTO world_state (
        campaign_id, current_location_name, combat_mode, progression_mode, dice_roll_mode,
-       track_encumbrance, abstract_ammo_and_minor_components, track_everyday_junk
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       track_encumbrance, abstract_ammo_and_minor_components, track_everyday_junk, house_rules_json
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
      ON CONFLICT (campaign_id) DO NOTHING`,
     [
       campaignId,
@@ -231,7 +275,8 @@ export default async function (req, res) {
       body.dice_roll_mode === "player_rolls" ? "player_rolls" : "dm_rolls",
       Boolean(body.track_encumbrance),
       body.abstract_ammo_and_minor_components === undefined ? true : Boolean(body.abstract_ammo_and_minor_components),
-      Boolean(body.track_everyday_junk)
+      Boolean(body.track_everyday_junk),
+      JSON.stringify(mergedHouseRules)
     ]
   );
 

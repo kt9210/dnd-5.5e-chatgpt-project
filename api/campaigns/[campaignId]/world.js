@@ -20,6 +20,31 @@ export default async function (req, res) {
   const cur = existingRows[0];
   const body = req.body || {};
 
+  let mergedHouseRules = (cur.house_rules_json && typeof cur.house_rules_json === "object")
+    ? { ...cur.house_rules_json }
+    : {};
+  if (body.house_rules_json && typeof body.house_rules_json === "object") {
+    const prevSys = Array.isArray(mergedHouseRules.active_setting_and_ap_systems)
+      ? mergedHouseRules.active_setting_and_ap_systems
+      : [];
+    const incomingSys = Array.isArray(body.house_rules_json.active_setting_and_ap_systems)
+      ? body.house_rules_json.active_setting_and_ap_systems
+      : [];
+    mergedHouseRules = {
+      ...mergedHouseRules,
+      ...body.house_rules_json,
+      active_setting_and_ap_systems: Array.from(new Set([...prevSys, ...incomingSys].filter(Boolean)))
+    };
+  }
+  if (Array.isArray(body.active_setting_and_ap_systems)) {
+    const prevSys = Array.isArray(mergedHouseRules.active_setting_and_ap_systems)
+      ? mergedHouseRules.active_setting_and_ap_systems
+      : [];
+    mergedHouseRules.active_setting_and_ap_systems = Array.from(
+      new Set([...prevSys, ...body.active_setting_and_ap_systems].filter(Boolean))
+    );
+  }
+
   let nextClocks = Array.isArray(body.world_clocks_json ?? cur.world_clocks_json)
     ? JSON.parse(JSON.stringify(body.world_clocks_json ?? cur.world_clocks_json))
     : [];
@@ -80,7 +105,7 @@ export default async function (req, res) {
       body.dice_roll_mode === "dm_rolls" ? "dm_rolls" : (body.dice_roll_mode === "player_rolls" ? "player_rolls" : cur.dice_roll_mode),
       JSON.stringify(nextClocks),
       JSON.stringify(body.faction_state_json ?? cur.faction_state_json ?? []),
-      JSON.stringify(body.house_rules_json ?? cur.house_rules_json ?? {}),
+      JSON.stringify(mergedHouseRules),
       campaignId
     ]
   );

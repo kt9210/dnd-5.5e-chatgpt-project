@@ -1441,6 +1441,10 @@ async function saveSetup(launchScene1) {
   }
 
   const chosenAp = (state.presets.preset_adventure_paths || []).find((a) => a.ap_key === f.adventurePathKey) || null;
+  const chosenBg = (state.presets.preset_backgrounds_and_feats || []).find(
+    (b) => b.entry_type === "background" && b.display_name === f.backgroundName
+  ) || null;
+  const bgSystems = Array.isArray(chosenBg?.systems_json) ? chosenBg.systems_json : [];
   const effectiveHookMode = chosenAp && f.hookMode === "ap_hook" ? "ap_hook" : "random_hook";
   const nextHookText = effectiveHookMode === "ap_hook" && chosenAp
     ? (chosenAp.default_hook || `${chosenAp.ap_title} opening hook.`)
@@ -1473,6 +1477,7 @@ async function saveSetup(launchScene1) {
       class_resources_json: {
         ...existingResources,
         background_name: f.backgroundName || "",
+        background_systems: bgSystems,
         origin_feat_name: f.originFeatName || "",
         age_text: f.ageText || "",
         gender_text: f.genderText || "",
@@ -1481,6 +1486,20 @@ async function saveSetup(launchScene1) {
       ...statsPayload
     })
   });
+
+  const existingHouseRules = (state.detail?.world_state?.house_rules_json && typeof state.detail.world_state.house_rules_json === "object")
+    ? state.detail.world_state.house_rules_json
+    : {};
+  const nextHouseRules = {
+    ...existingHouseRules,
+    setting_name: f.worldName,
+    adventure_path_key: chosenAp ? chosenAp.ap_key : null,
+    adventure_path_title: chosenAp ? chosenAp.ap_title : null,
+    active_setting_and_ap_systems: Array.from(new Set([
+      ...(Array.isArray(existingHouseRules.active_setting_and_ap_systems) ? existingHouseRules.active_setting_and_ap_systems : []),
+      ...bgSystems
+    ]))
+  };
 
   await fetch(`${API}/campaigns/${encodeURIComponent(id)}/world`, {
     method: "PATCH",
@@ -1491,7 +1510,8 @@ async function saveSetup(launchScene1) {
       dice_roll_mode: f.diceRollMode || "dm_rolls",
       track_encumbrance: Boolean(f.trackEncumbrance),
       abstract_ammo_and_minor_components: Boolean(f.abstractAmmoAndMinorComponents),
-      track_everyday_junk: Boolean(f.trackEverydayJunk)
+      track_everyday_junk: Boolean(f.trackEverydayJunk),
+      house_rules_json: nextHouseRules
     })
   });
 
