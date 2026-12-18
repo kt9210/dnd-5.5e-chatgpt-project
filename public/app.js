@@ -122,11 +122,48 @@ function esc(str) {
 }
 
 function renderIcon(url, label) {
-  if (url) {
-    return `<div class="icon-box"><img src="${esc(url)}" alt="${esc(label)}" /></div>`;
+  return renderArtThumb(url, label, "world", "");
+}
+
+function getThemePalette(key) {
+  const s = String(key || "").toLowerCase();
+  if (s.includes("ravenloft") || s.includes("gothic") || s.includes("horror") || s.includes("grim")) {
+    return { bg1: "#2a1628", bg2: "#5a2444", fg: "#f4b8d0", glyph: "☾" };
   }
+  if (s.includes("eberron") || s.includes("magitech") || s.includes("drakkenheim")) {
+    return { bg1: "#182838", bg2: "#2c5b6f", fg: "#8ce2f4", glyph: "⚙" };
+  }
+  if (s.includes("strixhaven") || s.includes("academy") || s.includes("arcana")) {
+    return { bg1: "#271b3d", bg2: "#6b3fa0", fg: "#e3c5ff", glyph: "✦" };
+  }
+  if (s.includes("planescape") || s.includes("spelljammer") || s.includes("astral")) {
+    return { bg1: "#13223b", bg2: "#3b4fa3", fg: "#b5d0ff", glyph: "❖" };
+  }
+  if (s.includes("dragonlance") || s.includes("krynn") || s.includes("soldier") || s.includes("fighter")) {
+    return { bg1: "#332214", bg2: "#8a5a2b", fg: "#ffd494", glyph: "⚔" };
+  }
+  if (s.includes("druid") || s.includes("ranger") || s.includes("feywild") || s.includes("humblewood")) {
+    return { bg1: "#142e24", bg2: "#286b52", fg: "#93f0c2", glyph: "❧" };
+  }
+  return { bg1: "#2a2112", bg2: "#7d581c", fg: "#f7cf73", glyph: "◈" };
+}
+
+function renderArtThumb(url, label, kind = "world", sizeClass = "") {
+  if (url) {
+    return `<div class="art-thumb ${sizeClass}"><img src="${esc(url)}" alt="${esc(label)}" /></div>`;
+  }
+  const pal = getThemePalette(`${kind} ${label}`);
   const initial = (label || "?").trim().charAt(0).toUpperCase() || "?";
-  return `<div class="icon-box">${esc(initial)}</div>`;
+  const svg = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="${pal.bg1}"/><stop offset="100%" stop-color="${pal.bg2}"/>
+    </linearGradient></defs>
+    <rect width="64" height="64" rx="12" fill="url(#g)"/>
+    <circle cx="32" cy="32" r="21" fill="none" stroke="${pal.fg}" stroke-opacity="0.35" stroke-width="1.5"/>
+    <text x="32" y="27" text-anchor="middle" fill="${pal.fg}" font-size="15" font-family="Georgia,serif">${pal.glyph}</text>
+    <text x="32" y="47" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700" font-family="system-ui,sans-serif">${esc(initial)}</text>
+  </svg>`;
+  return `<div class="art-thumb ${sizeClass}">${svg}</div>`;
 }
 
 function getSpeciesList() {
@@ -712,17 +749,23 @@ function openDashboard() {
 function renderTileGroup(title, list) {
   const cards = (list || []).map((c) => {
     const label = c.character_name || c.campaign_name;
+    const status = String(c.status || "active").toLowerCase();
+    const statusClass = status === "active" ? "ok" : (status === "paused" ? "warn" : "muted-status");
     return `
-      <div class="tile" onclick="loadCampaign('${esc(c.campaign_id)}', ${c.is_locked ? "'dashboard'" : "'setup'"})">
-        ${renderIcon(c.character_image_url, label)}
-        <div>
+      <div class="tile status-${esc(status)}" onclick="loadCampaign('${esc(c.campaign_id)}', ${c.is_locked ? "'dashboard'" : "'setup'"})">
+        ${renderArtThumb(c.character_image_url, label, c.setting_name || "campaign", "")}
+        <div style="min-width:0; flex:1;">
           <div class="tile-title">${esc(c.campaign_name)}</div>
-          <div class="tile-sub">${esc(c.setting_name || "Unset World")} · <span class="badge">${esc(c.status)}</span></div>
+          <div class="tile-sub">${esc(c.setting_name || "Unset World")}</div>
+          <div class="choice-tags" style="margin-top:6px;">
+            <span class="badge ${statusClass}">${esc(status)}</span>
+            <span class="badge ${c.is_locked ? "info" : "warn"}">${c.is_locked ? "Scene 1 Locked" : "Draft"}</span>
+          </div>
         </div>
       </div>
     `;
   }).join("");
-  return `<h2>${esc(title)}</h2><div class="grid">${cards || '<div class="empty">None yet</div>'}</div>`;
+  return `<h2>${esc(title)} <span class="badge">${(list || []).length}</span></h2><div class="grid">${cards || '<div class="empty">None yet</div>'}</div>`;
 }
 
 function renderOverview() {
@@ -1006,14 +1049,25 @@ function renderSetup() {
     ? ABILITY_KEYS.reduce((acc, k) => acc + getPointBuyStepCost(f.stats[k], f.statMethod), 0)
     : 0;
 
+  const gearBudgetInfo = getAffordableGearItems(f);
+  const apFilter = f.apFilter || "all";
+  const visibleAps = filteredAps.filter((ap) => {
+    if (apFilter === "upscaled") return Boolean(ap.is_legacy_upscaled);
+    if (apFilter === "native") return !ap.is_legacy_upscaled;
+    return true;
+  });
+
   document.getElementById("app").innerHTML = `
-    <div class="card">
-      <div class="row" style="justify-content:space-between; align-items:center;">
-        <div>
-          <div style="font-weight:700; font-size:1.1rem;">${esc(c.campaign_name || f.campaignName || "New Campaign")}</div>
-          <div class="tile-sub">ID: ${esc(c.campaign_id)} · Save: ${esc(c.active_save_id || "unsaved")}</div>
-        </div>
-        <span class="badge">${isLocked ? "Locked (Scene 1+)" : "Pre-Scene-1 Draft"}</span>
+    <div class="sticky-hud">
+      <div>
+        <strong>${esc(c.campaign_name || f.campaignName || "New Campaign")}</strong>
+        <span class="badge ${isLocked ? "info" : "warn"}" style="margin-left:8px;">${isLocked ? "Scene 1 Locked" : "Draft Setup"}</span>
+      </div>
+      <div class="hud-metrics">
+        <span class="hud-metric">Lv <strong>${esc(f.startingLevel)}</strong></span>
+        <span class="hud-metric">HP <strong>${esc(f.maxHp)}</strong></span>
+        <span class="hud-metric">Gold Left <strong>${esc(gearBudgetInfo.remaining)} gp</strong></span>
+        <span class="hud-metric">Save <strong>${esc(c.active_save_id || "unsaved")}</strong></span>
       </div>
     </div>
 
@@ -1048,37 +1102,52 @@ function renderSetup() {
         `).join("")}
       </div>
 
-      <div class="descriptor-box">
-        <div style="font-weight:700; margin-bottom:4px;">${esc(f.worldName)}</div>
-        <div class="tile-sub" style="color:var(--text);">${esc(descriptor.summary)}</div>
-        <div class="row" style="gap:6px; margin-top:8px;">
-          ${descriptor.tags.map((t) => `<span class="badge">${esc(t)}</span>`).join("")}
+      <div class="world-banner">
+        ${renderArtThumb("", f.worldName, "world", "lg")}
+        <div style="flex:1; min-width:0;">
+          <div style="font-weight:700; font-size:1rem; margin-bottom:2px;">${esc(f.worldName)}</div>
+          <div class="tile-sub" style="color:var(--text);">${esc(descriptor.summary)}</div>
+          <div class="row" style="gap:6px; margin-top:8px;">
+            ${descriptor.tags.map((t) => `<span class="badge info">${esc(t)}</span>`).join("")}
+          </div>
         </div>
       </div>
 
-      <label>Adventure Path (Optional)</label>
+      <div class="row" style="justify-content:space-between; align-items:center;">
+        <label style="margin:0;">Adventure Paths in ${esc(f.worldName)} (${visibleAps.length})</label>
+        <div class="filter-bar" style="margin:0;">
+          <button type="button" class="filter-chip ${apFilter === "all" ? "active" : ""}" onclick="state.setupForm.apFilter='all'; render();">All</button>
+          <button type="button" class="filter-chip ${apFilter === "upscaled" ? "active" : ""}" onclick="state.setupForm.apFilter='upscaled'; render();">5.5e Upscaled</button>
+          <button type="button" class="filter-chip ${apFilter === "native" ? "active" : ""}" onclick="state.setupForm.apFilter='native'; render();">5.5e Ready</button>
+        </div>
+      </div>
       <div class="pill-group">
         <button type="button" class="pill-option ${!f.adventurePathKey ? "selected" : ""}" onclick="state.setupForm.adventurePathKey=''; state.setupForm.hookMode='random_hook'; render();">
           <span class="pill-dot"></span>None (Sandbox)
         </button>
-        ${filteredAps.map((ap) => `
+        ${visibleAps.map((ap) => `
           <button type="button" class="pill-option ${f.adventurePathKey === ap.ap_key ? "selected" : ""}" onclick="state.setupForm.adventurePathKey='${esc(ap.ap_key)}'; state.setupForm.hookMode='ap_hook'; render();">
             <span class="pill-dot"></span>${esc(ap.ap_title)}
           </button>
         `).join("")}
       </div>
 
-      ${filteredAps.length ? `
+      ${visibleAps.length ? `
         <div class="choice-grid" style="margin-bottom:12px;">
-          ${filteredAps.map((ap) => {
+          ${visibleAps.map((ap) => {
             const isPicked = f.adventurePathKey === ap.ap_key;
             const tags = Array.isArray(ap.theme_tags_json) ? ap.theme_tags_json : [];
+            const lvlText = ap.level_range || (ap.min_level && ap.max_level ? `Lv ${ap.min_level}–${ap.max_level}` : "");
             return `
               <button type="button" class="choice-card ${isPicked ? "selected" : ""}" onclick="state.setupForm.adventurePathKey='${esc(ap.ap_key)}'; state.setupForm.hookMode='ap_hook'; render();">
-                <div class="choice-top"><span class="pill-dot"></span>${esc(ap.ap_title)}</div>
+                <div class="choice-top">
+                  ${renderArtThumb("", ap.ap_title, "ap", "sm")}
+                  <span>${esc(ap.ap_title)}</span>
+                </div>
                 <div class="choice-summary">${esc(ap.summary || "")}</div>
                 <div class="choice-tags">
-                  ${ap.is_legacy_upscaled ? `<span class="badge">5.5e Upscaled</span>` : `<span class="badge">5.5e Ready</span>`}
+                  ${lvlText ? `<span class="badge info">${esc(lvlText)}</span>` : ""}
+                  ${ap.is_legacy_upscaled ? `<span class="badge warn">5.5e Upscaled</span>` : `<span class="badge ok">5.5e Ready</span>`}
                   ${tags.slice(0, 2).map((tg) => `<span class="badge">${esc(tg)}</span>`).join("")}
                 </div>
               </button>
