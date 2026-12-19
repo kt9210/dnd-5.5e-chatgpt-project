@@ -2471,16 +2471,53 @@ function renderDashboard() {
           }).join("")}
         </div>
         ${filteredInvItems.length
-          ? filteredInvItems.map((it) => {
-              const parts = [];
-              if (Number(it.value_gp) > 0) parts.push(`${esc(it.value_gp)} gp`);
-              if (Number(it.value_sp) > 0) parts.push(`${esc(it.value_sp)} sp`);
-              if (Number(it.value_cp) > 0) parts.push(`${esc(it.value_cp)} cp`);
-              const rawNotes = String(it.notes || "").trim();
-              const isSourceNote = /^(?:from|source|looted from|bought at|purchased at|acquired from|found at|received from|starter build selection)\b/i.test(rawNotes) || /\bduring session\b/i.test(rawNotes);
-              const desc = (it.description || it.summary || (!isSourceNote ? rawNotes : "") || "").trim() || "Adventuring item.";
-              return `<div style="margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid rgba(148,163,184,0.12);"><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity || 1)} <span class="badge">${esc(it.item_category || "gear")}</span>${parts.length ? ` · ${parts.join(", ")}` : ""}<div class="tile-sub" style="margin-top:2px;">${esc(desc)}</div></div>`;
-            }).join("")
+          ? (() => {
+              const knownItemDescriptions = {
+                "spellbook": "Leather-bound wizard tome used to record, prepare, and ritual-cast arcane spells of 1st level and higher.",
+                "brass-bound spellbook": "Reinforced wizard tome with brass corner guards; holds prepared and ritual spells including Shield, Magic Missile, Detect Magic, Misty Step, and Scorching Ray.",
+                "arcane focus": "Dedicated channel—such as a crystal, orb, rod, or staff—that focuses spellcasting without replacing costly material components.",
+                "scholar's pack": "Adventurer's chest stocked with study essentials—typically a backpack, book of lore, ink, quill, parchment, and small lamp supplies.",
+                "healing draught": "Alchemical restorative potion that regains hit points when drunk (2d4 + 2 HP for a standard Potion of Healing in 5.5e).",
+                "counter-signed rail charter": "Official sky-rail transit document bearing dual seals, used to verify passage, cargo authority, or diplomatic inspection rights.",
+                "coinage pouch (cp/sp/gp only)": "Belt pouch dedicated to copper, silver, and gold pieces tracked under the campaign's CP/SP/GP-only rules.",
+                "silk grapnel line": " Braided silk rope paired with a multi-prong grappling hook for climbing spires, rigging anchors, and rapid extractions.",
+                "storm-signal lantern": "Hooded brass lantern built to cast bright light in squalls and send colored shutter signals across sky-docks.",
+                "brass piton set": "Iron-and-brass anchoring spikes hammered into stone or hull seams to secure climbing lines.",
+                "ward-chalk stick": "Mineral chalk treated to hold temporary warding glyphs, boundary marks, or cipher notations on stone and metal.",
+                "tuning fork vial": "Calibrated resonant instrument used for harmonic checks, acoustic detection, or arcane calibration.",
+                "sky-leaf infusion": "Warming herbal tea favored along high-altitude promenades to steady nerves and cut chill.",
+                "waxed courier tube": "Weather-sealed cylinder that protects manifests, contracts, and cipher sheets from rain and soot.",
+                "brass tally token": "Stamped exchange marker used for dockside credits, ledger receipts, or porter claims."
+              };
+              const presetCatalog = Array.isArray(state.presets?.preset_spells_and_gear) ? state.presets.preset_spells_and_gear : [];
+              const resolveItemDescription = (it) => {
+                const nameKey = String(it?.item_name || "").trim().toLowerCase();
+                if (knownItemDescriptions[nameKey]) return knownItemDescriptions[nameKey];
+                const presetHit = presetCatalog.find((p) => String(p?.display_name || "").trim().toLowerCase() === nameKey);
+                if (presetHit?.summary) return String(presetHit.summary).trim();
+                const direct = String(it?.description || it?.summary || "").trim();
+                if (direct) return direct;
+                const rawNotes = String(it?.notes || "").trim();
+                const isSourceNote = /^(?:from|source|looted from|bought at|purchased at|acquired from|found at|received from|starter build selection)\b/i.test(rawNotes) || /\bduring session\b/i.test(rawNotes);
+                if (rawNotes && !isSourceNote) return rawNotes;
+                const cat = String(it?.item_category || "gear").toLowerCase();
+                if (cat === "weapon") return "Melee or ranged weapon used for attack rolls and damage.";
+                if (cat === "armor") return "Protective gear contributing to Armor Class while worn.";
+                if (cat === "consumable") return "Single-use item or draught applied during exploration, rest, or combat.";
+                if (cat === "spell_component") return "Arcane material component used when casting spells that require it.";
+                if (cat === "quest_item") return "Campaign item tied to an active lead, faction, or investigation.";
+                if (cat === "currency") return "Tracked CP/SP/GP funds used for trade and services.";
+                return "General adventuring equipment carried on hand.";
+              };
+              return filteredInvItems.map((it) => {
+                const parts = [];
+                if (Number(it.value_gp) > 0) parts.push(`${esc(it.value_gp)} gp`);
+                if (Number(it.value_sp) > 0) parts.push(`${esc(it.value_sp)} sp`);
+                if (Number(it.value_cp) > 0) parts.push(`${esc(it.value_cp)} cp`);
+                const desc = resolveItemDescription(it);
+                return `<div style="margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid rgba(148,163,184,0.12);"><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity || 1)} <span class="badge">${esc(it.item_category || "gear")}</span>${parts.length ? ` · ${parts.join(", ")}` : ""}<div class="tile-sub" style="margin-top:2px;">${esc(desc)}</div></div>`;
+              }).join("");
+            })()
           : `<div class="empty">${activeInvTab === "all" ? "No inventory items recorded yet" : "No items in this category"}</div>`}
       </div>
     `;
