@@ -192,7 +192,7 @@ function resolveWorldArtPath(keyOrName) {
   return "/worlds/homebrew-default.webp";
 }
 
-function renderArtThumb(url, label, kind = "world", sizeClass = "") {
+function renderArtThumb(url, label, kind = "world", sizeClass = "", imageKey = "") {
   const pal = getThemePalette(`${kind} ${label}`);
   const initial = (label || "?").trim().charAt(0).toUpperCase() || "?";
   const svg = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -220,7 +220,11 @@ function renderArtThumb(url, label, kind = "world", sizeClass = "") {
     : (isSafeNonWorldUrl ? rawImgSrc : "");
   if (imgSrc) {
     const posStyle = kind === "world" ? "object-position: 62% center;" : "object-position: center 20%;";
-    return `<div class="art-thumb ${sizeClass}"><img src="${esc(imgSrc)}" alt="${esc(label)}" style="${posStyle}" onerror="this.onerror=null;this.src=${esc(JSON.stringify(fallbackSrc))};" /></div>`;
+    const keyAttr = imageKey ? ` data-image-key="${esc(imageKey)}"` : "";
+    const retryOrFallback = imageKey
+      ? `if(!this.dataset.keyRetried){this.dataset.keyRetried='1';fetch('/api/uploads/url?key='+encodeURIComponent(this.dataset.imageKey)).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.url){this.src=d.url;}else{this.onerror=null;this.src=${esc(JSON.stringify(fallbackSrc))};}}).catch(()=>{this.onerror=null;this.src=${esc(JSON.stringify(fallbackSrc))};});}else{this.onerror=null;this.src=${esc(JSON.stringify(fallbackSrc))};}`
+      : `this.onerror=null;this.src=${esc(JSON.stringify(fallbackSrc))};`;
+    return `<div class="art-thumb ${sizeClass}"><img src="${esc(imgSrc)}" alt="${esc(label)}" style="${posStyle}"${keyAttr} onerror="${retryOrFallback}" /></div>`;
   }
   return `<div class="art-thumb ${sizeClass}">${svg}</div>`;
 }
@@ -930,7 +934,7 @@ function renderTileGroup(title, list) {
     const statusClass = status === "active" ? "ok" : (status === "paused" ? "warn" : "muted-status");
     return `
       <div class="tile status-${esc(status)}" onclick="loadCampaign('${esc(c.campaign_id)}', ${c.is_locked ? "'dashboard'" : "'setup'"})">
-        ${renderArtThumb(c.character_image_url, c.setting_name || label, "world", "")}
+        ${renderArtThumb(c.character_image_url, c.setting_name || label, "world", "", c.character_image_key || "")}
         <div style="min-width:0; flex:1;">
           <div class="tile-title">${esc(c.campaign_name)}</div>
           <div class="tile-sub">${esc(c.setting_name || "Unset World")}</div>
@@ -1986,7 +1990,7 @@ function renderDashboard() {
     bodyHtml = `
       <div class="card">
         <div class="row" style="align-items:center; gap:14px;">
-          ${renderArtThumb(ch.character_image_url, ch.character_name || "PC", "pc", "lg")}
+          ${renderArtThumb(ch.character_image_url, ch.character_name || "PC", "pc", "lg", ch.character_image_key || "")}
           <div style="min-width:0; flex:1;">
             <h3 style="margin:0;">${esc(c.campaign_name)}</h3>
             <div class="tile-sub">Setting: ${esc(c.setting_name || "Unset")} · AP: ${esc(c.adventure_path_title || "None")} · Hook: ${esc(c.adventure_hook || "Pending")} · Save: ${esc(c.active_save_id || "none")}</div>
