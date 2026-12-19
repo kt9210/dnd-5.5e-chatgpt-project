@@ -2459,6 +2459,50 @@ function renderDashboard() {
     const formatCombatMode = (v) => v === "tactical" ? "Turn-by-Turn Combat" : "Narrative Combat";
     const formatProgressionMode = (v) => v === "xp" ? "XP Tracking" : "Milestone";
     const formatDiceRollMode = (v) => v === "dm_rolls" ? "DM Rolls" : "Player Rolls";
+    const worldOriginByKey = {
+      dark_sun: "Dark Sun",
+      dragonlance: "Dragonlance",
+      drakkenheim: "Dungeons of Drakkenheim",
+      eberron: "Eberron",
+      exandria: "Exandria",
+      forgotten_realms: "Forgotten Realms",
+      greyhawk: "Greyhawk",
+      ghostfire_grim_hollow: "Grim Hollow",
+      humblewood: "Humblewood",
+      planescape: "Planescape",
+      ravenloft: "Ravenloft",
+      spelljammer: "Spelljammer",
+      tal_dorei: "Tal'Dorei (Exandria)",
+      wildemount: "Wildemount (Exandria)",
+      aetheris_spires: "Homebrew World"
+    };
+    const worldOriginByName = {
+      "aetheris spires": "Homebrew World",
+      "dark sun": "Dark Sun",
+      "dragonlance": "Dragonlance",
+      "drakkenheim": "Dungeons of Drakkenheim",
+      "eberron": "Eberron",
+      "exandria": "Exandria",
+      "forgotten realms": "Forgotten Realms",
+      "greyhawk": "Greyhawk",
+      "grim hollow": "Grim Hollow",
+      "humblewood": "Humblewood",
+      "planescape": "Planescape",
+      "ravenloft": "Ravenloft",
+      "spelljammer": "Spelljammer",
+      "tal'dorei": "Tal'Dorei (Exandria)",
+      "wildemount": "Wildemount (Exandria)"
+    };
+    const formatSettingValue = (settingName, rulesJson) => {
+      const raw = (settingName || "").trim();
+      if (!raw) return "Unset";
+      const key = String(rulesJson?.world_key || rulesJson?.setting_key || "").trim().toLowerCase();
+      const origin = worldOriginByKey[key] || worldOriginByName[raw.toLowerCase()] || "";
+      if (!origin || origin.toLowerCase() === raw.toLowerCase()) {
+        return esc(raw);
+      }
+      return `${esc(raw)} <span class="tile-sub">(${esc(origin)})</span>`;
+    };
 
     const renderRuleRow = (label, valueHtml, blurb = "") => `
       <div class="row" style="align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
@@ -2474,7 +2518,7 @@ function renderDashboard() {
       <div class="card">
         <h3>Campaign Setup Selections</h3>
         ${renderRuleRow("Campaign Name", esc(c.campaign_name || "Unset"))}
-        ${renderRuleRow("Setting", esc(c.setting_name || "Unset"))}
+        ${renderRuleRow("Setting", formatSettingValue(c.setting_name, ws.house_rules_json))}
         ${renderRuleRow("Adventure Path", esc(c.adventure_path_title || "None"))}
         ${renderRuleRow("Adventure Hook", esc(c.adventure_hook || "None"))}
         ${renderRuleRow("Starting Level", `Level ${esc(ch.starting_level ?? ch.level ?? 1)}`)}
