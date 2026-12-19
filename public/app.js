@@ -2438,7 +2438,10 @@ function renderDashboard() {
               if (Number(it.value_gp) > 0) parts.push(`${esc(it.value_gp)} gp`);
               if (Number(it.value_sp) > 0) parts.push(`${esc(it.value_sp)} sp`);
               if (Number(it.value_cp) > 0) parts.push(`${esc(it.value_cp)} cp`);
-              return `<div style="margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid rgba(148,163,184,0.12);"><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity || 1)} <span class="badge">${esc(it.item_category || "gear")}</span>${parts.length ? ` · ${parts.join(", ")}` : ""}${it.notes ? `<div class="tile-sub" style="margin-top:2px;">${esc(it.notes)}</div>` : ""}</div>`;
+              const rawNotes = String(it.notes || "").trim();
+              const isSourceNote = /^(?:from|source|looted from|bought at|purchased at|acquired from|found at|received from)\b/i.test(rawNotes);
+              const desc = (it.description || it.summary || (!isSourceNote ? rawNotes : "") || "").trim() || "Adventuring item (no description recorded yet).";
+              return `<div style="margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid rgba(148,163,184,0.12);"><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity || 1)} <span class="badge">${esc(it.item_category || "gear")}</span>${parts.length ? ` · ${parts.join(", ")}` : ""}<div class="tile-sub" style="margin-top:2px;">${esc(desc)}</div></div>`;
             }).join("")
           : `<div class="empty">${activeInvTab === "all" ? "No inventory items recorded yet" : "No items in this category"}</div>`}
       </div>
