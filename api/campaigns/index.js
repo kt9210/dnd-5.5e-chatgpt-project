@@ -152,8 +152,25 @@ export default async function (req, res) {
         [apKey]
       );
       matchedAp = apRes.rows?.[0] || null;
-      if (matchedAp && !apTitle) {
-        apTitle = matchedAp.ap_title;
+      if (matchedAp) {
+        const aliasMap = {
+          "tal'dorei": "exandria",
+          "wildemount": "exandria",
+          "ghostfire grim hollow": "ghostfire_grim_hollow",
+          "grim hollow": "ghostfire_grim_hollow",
+          "dungeons of drakkenheim": "drakkenheim"
+        };
+        const rawSetting = (settingName || "").toLowerCase().trim();
+        const expectedWorldKey = aliasMap[rawSetting] || rawSetting.replace(/[^a-z0-9]+/g, "_");
+        const apWorldKey = String(matchedAp.world_key || "").toLowerCase().trim();
+        if (!apWorldKey || (expectedWorldKey && apWorldKey !== expectedWorldKey)) {
+          return res.status(400).json({
+            error: `Adventure path ${matchedAp.ap_title} does not belong to setting ${settingName || "unspecified"}`
+          });
+        }
+        if (!apTitle) {
+          apTitle = matchedAp.ap_title;
+        }
       }
     } catch (_err) {
       matchedAp = null;

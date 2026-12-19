@@ -347,13 +347,20 @@ function getWorldDescriptor(worldName) {
 
 function getFilteredAps(worldName) {
   const aps = state.presets.preset_adventure_paths || [];
-  if (!worldName || worldName === "__homebrew__") return aps;
-  const keyGuess = worldName.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+  if (!worldName || worldName === "__homebrew__") return [];
+  const rawLower = worldName.toLowerCase().trim();
+  const aliasMap = {
+    "tal'dorei": "exandria",
+    "wildemount": "exandria",
+    "ghostfire grim hollow": "ghostfire_grim_hollow",
+    "grim hollow": "ghostfire_grim_hollow",
+    "dungeons of drakkenheim": "drakkenheim"
+  };
+  const keyGuess = aliasMap[rawLower] || rawLower.replace(/[^a-z0-9]+/g, "_");
   return aps.filter((ap) => {
-    const sameName = ap.world_name && ap.world_name.toLowerCase() === worldName.toLowerCase();
+    const sameName = ap.world_name && ap.world_name.toLowerCase() === rawLower;
     const sameKey = ap.world_key && ap.world_key.toLowerCase() === keyGuess;
-    const isUniversal = !ap.world_key && !ap.world_name;
-    return sameName || sameKey || isUniversal;
+    return sameName || sameKey;
   });
 }
 
