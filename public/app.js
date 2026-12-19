@@ -2678,6 +2678,22 @@ function renderDashboard() {
     `;
     }).join("") || '<div class="empty">No shops discovered yet</div>';
   } else if (state.activeTab === "quests") {
+    const ws = d.world_state || {};
+    const factions = Array.isArray(ws.faction_state_json) ? ws.faction_state_json : [];
+    const resolveFactionTag = (item, facList) => {
+      const hay = `${item?.title || ""} ${item?.notes || ""}`.toLowerCase();
+      for (const f of facList || []) {
+        const fname = typeof f === "string" ? f : (f?.name || f?.faction || "");
+        if (!fname) continue;
+        const tokens = fname.toLowerCase().split(/\s+/).filter((t) => t.length >= 4 && !["union", "guild", "house", "keepers", "accord"].includes(t));
+        if (fname.toLowerCase().includes("iron-tether") && hay.includes("iron-tether")) return fname;
+        if (fname.toLowerCase().includes("seventh") && hay.includes("seventh")) return fname;
+        if (fname.toLowerCase().includes("bellwright") && hay.includes("bellwright")) return fname;
+        if (fname.toLowerCase().includes("patent") && hay.includes("patent")) return fname;
+        if (tokens.some((tok) => hay.includes(tok))) return fname;
+      }
+      return item?.scope === "world" ? "World / Multi-Faction" : "Faction";
+    };
     const allQuests = d.quests_or_clocks || [];
     const factionEntries = allQuests.filter((q) => q.scope === "faction" || (q.scope === "world" && q.entry_type === "quest"));
     const campaignQuests = allQuests.filter((q) => q.scope !== "world" && q.scope !== "faction" && q.entry_type !== "clock");
