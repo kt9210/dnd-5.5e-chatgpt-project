@@ -2266,10 +2266,18 @@ function renderDashboard() {
   } else if (state.activeTab === "factions") {
     const factions = Array.isArray(ws.faction_state_json) ? ws.faction_state_json : [];
     const factionClocks = (d.quests_or_clocks || []).filter((q) => q.scope === "faction" || q.scope === "world");
+    const renderFactionClockRows = (items, emptyText) => items.length
+      ? items.map((q) => `
+          <div style="padding:8px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
+            <div><strong>${esc(q.title)}</strong> <span class="badge">${esc(q.status || "active")}</span></div>
+            <div class="tile-sub" style="margin-top:2px;">${esc(q.progress_current ?? 0)} / ${esc(q.progress_max ?? 1)}${q.notes ? ` · ${esc(q.notes)}` : ""}</div>
+          </div>
+        `).join("")
+      : `<div class="empty">${emptyText}</div>`;
     bodyHtml = `
       <div class="card">
-        <h3>Faction Clocks</h3>
-        ${factionClocks.map((q) => `<div style="margin-bottom:6px;"><strong>[${esc(q.entry_type)}]</strong> ${esc(q.title)} (${esc(q.progress_current)}/${esc(q.progress_max)}) — <span class="badge">${esc(q.status)}</span>${q.notes ? `<div class="tile-sub">${esc(q.notes)}</div>` : ""}</div>`).join("") || '<div class="empty">No faction clocks active</div>'}
+        <h3>Faction Clocks (${factionClocks.length})</h3>
+        ${renderFactionClockRows(factionClocks, "No faction clocks active")}
       </div>
       <div class="card">
         <h3>Factions &amp; Standings (${factions.length})</h3>
