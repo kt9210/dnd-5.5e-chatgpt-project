@@ -204,9 +204,11 @@ function renderArtThumb(url, label, kind = "world", sizeClass = "") {
     <text x="32" y="27" text-anchor="middle" fill="${pal.fg}" font-size="15" font-family="Georgia,serif">${pal.glyph}</text>
     <text x="32" y="47" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700" font-family="system-ui,sans-serif">${esc(initial)}</text>
   </svg>`;
+  const compactSvg = svg.replace(/\s*\n\s*/g, " ");
+  const fallbackSrc = `data:image/svg+xml;utf8,${encodeURIComponent(compactSvg)}`;
   const imgSrc = url || (kind === "world" ? resolveWorldArtPath(label) : "");
   if (imgSrc) {
-    return `<div class="art-thumb ${sizeClass}"><img src="${esc(imgSrc)}" alt="${esc(label)}" onerror="this.parentElement.innerHTML=${JSON.stringify(svg)}" /></div>`;
+    return `<div class="art-thumb ${sizeClass}"><img src="${esc(imgSrc)}" alt="${esc(label)}" onerror="this.onerror=null;this.src=${esc(JSON.stringify(fallbackSrc))};" /></div>`;
   }
   return `<div class="art-thumb ${sizeClass}">${svg}</div>`;
 }
@@ -231,8 +233,10 @@ function renderWorldHeroArt(worldName, label) {
       <text x="28" y="42" fill="${pal.fg}" font-size="14" font-weight="700" letter-spacing="2" font-family="system-ui,sans-serif">${pal.glyph} SETTING ATLAS PREVIEW</text>
       <text x="28" y="186" fill="#ffffff" font-size="28" font-weight="800" font-family="Georgia,serif">${safeLabel}</text>
     </svg>`;
+  const compactFallback = fallbackSvg.replace(/\s*\n\s*/g, " ");
+  const fallbackSrc = `data:image/svg+xml;utf8,${encodeURIComponent(compactFallback)}`;
   return `<div class="world-banner-hero">
-    <img src="${esc(artPath)}" alt="${safeLabel} atlas artwork" onerror="this.parentElement.innerHTML=${JSON.stringify(fallbackSvg)}" />
+    <img src="${esc(artPath)}" alt="${safeLabel} atlas artwork" onerror="this.onerror=null;this.src=${esc(JSON.stringify(fallbackSrc))};" />
   </div>`;
 }
 
