@@ -2693,6 +2693,7 @@ function renderDashboard() {
 
     if (focusedQuest) {
       const isFactionFocused = focusedQuest.scope === "faction" || focusedQuest.scope === "world";
+      const isClock = focusedQuest.entry_type === "clock";
       const returnTab = state.questReturnTab || "quests";
       const backLabel = returnTab === "factions"
         ? "← Back to Factions & Standings"
@@ -2702,15 +2703,108 @@ function renderDashboard() {
         : (returnTab === "main"
           ? "state.focusQuestId=''; state.questReturnTab='quests'; state.activeTab='main'; render();"
           : "state.focusQuestId=''; state.questReturnTab='quests'; render();");
+      const cur = Number(focusedQuest.progress_current ?? 0);
+      const max = Math.max(1, Number(focusedQuest.progress_max ?? 1));
+      const remaining = Math.max(0, max - cur);
+      const pct = Math.round((cur / max) * 100);
+      const factionTag = isFactionFocused ? resolveFactionTag(focusedQuest, factions) : "";
+      const c = d.campaign || {};
+      const ws = d.world_state || {};
+      const notesText = String(focusedQuest.notes || "");
+      const cadenceMatch = focusedQuest.advance_on
+        ? String(focusedQuest.advance_on).trim()
+        : (focusedQuest.cadence_days
+          ? `Every ${Number(focusedQuest.cadence_days)} day(s)`
+          : (notesText.match(/(?:advance(?:s|d)?\s+(?:by\s+\d+\s+)?(?:on|every|each)\s+[^.;]+|every\s+\d+\s+days?|each\s+(?:storm\s+night|day|dusk|dawn|session|rest))/i)?.[0]?.trim() || ""));
+      const linkedLocs = (d.locations || []).filter((loc) => {
+        const hay = `${focusedQuest.title || ""} ${notesText}`.toLowerCase();
+        const tokens = String(loc.name || "").toLowerCase().split(/\s+/).filter((t) => t.length >= 5);
+        return tokens.some((tok) => hay.includes(tok));
+      });
+      const linkedNpcs = (d.npcs || []).filter((npc) => {
+        const hay = `${focusedQuest.title || ""} ${notesText}`.toLowerCase();
+        const tokens = String(npc.name || "").toLowerCase().split(/\s+/).filter((t) => t.length >= 4);
+        return tokens.some((tok) => hay.includes(tok));
+      });
+      const accent = isFactionFocused ? "#7dd3fc" : "var(--accent, #c99b4e)";
       bodyHtml = `
         <div class="row" style="align-items:center; justify-content:space-between; margin-bottom:12px;">
           <button type="button" class="link-btn" onclick="${backOnClick}">${backLabel}</button>
-          <span class="tile-sub">${isFactionFocused ? "Faction Clock / Quest" : "Quest Page"}</span>
+          <span class="tile-sub">${isFactionFocused ? (isClock ? "Faction Clock Dossier" : "Faction Quest Dossier") : (isClock ? "Quest Clock Dossier" : "Quest Dossier")}</span>
         </div>
-        <div class="card" style="border:1px solid ${isFactionFocused ? "#7dd3fc" : "var(--accent, #c99b4e)"};">
-          <h3 style="margin:0; color:${isFactionFocused ? "#7dd3fc" : "var(--text)"};">${esc(focusedQuest.title)} <span class="badge">${esc(focusedQuest.entry_type || "quest")}</span> <span class="badge">${esc(focusedQuest.status || "active")}</span></h3>
-          <div class="tile-sub" style="margin-top:8px;">Progress: <strong>${esc(focusedQuest.progress_current ?? 0)} / ${esc(focusedQuest.progress_max ?? 1)}</strong> · Scope: <strong>${esc(focusedQuest.scope || "campaign")}</strong></div>
-          ${focusedQuest.notes ? `<div class="tile-sub" style="margin-top:8px;">${esc(focusedQuest.notes)}</div>` : '<div class="empty" style="margin-top:8px;">No quest notes recorded yet.</div>'}
+        <div class="card" style="border:1px solid ${accent};">
+          <div class="row" style="align-items:flex-start; justify-content:space-between; gap:14px; flex-wrap:wrap;">
+            <div style="min-width:0; flex:1;">
+              <h3 style="margin:0; color:${isFactionFocused ? "#7dd3fc" : "var(--text)"};">${esc(focusedQuest.title)}</h3>
+              <div class="choice-tags" style="margin-top:6px;">
+                <span class="badge">${esc(focusedQuest.entry_type || "quest")}</span>
+                <span class="badge">${esc(focusedQuest.scope || "campaign")}</span>
+                ${factionTag ? `<span class="badge info">${esc(factionTag)}</span>` : ""}
+                <span class="badge">${esc(focusedQuest.status || "active")}</span>
+              </div>
+            </div>
+            ${isClock ? renderClockDialSvg(cur, max, accent) : ""}
+          </div>
+
+          <div class="row" style="gap:10px; flex-wrap:wrap; margin-top:14px; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.55); border:1px solid rgba(148,163,184,0.16); font-size:0.84rem;">
+            <span><strong>Progress:</strong> ${cur} / ${max} (${pct}%)</span>
+            <span>·</span>
+            <span><strong>${isClock ? "Remaining" : "Steps Left"}:</strong> ${remaining}</span>
+            <span>·</span>
+            <span><strong>Campaign:</strong> ${esc(c.campaign_name || "Active")}</span>
+            <span>·</span>
+            <span><strong>Day ${esc(ws.in_game_day || 1)}</strong> (${esc(ws.in_game_time || "Morning")})</span>
+          </div>
+
+          <div style="margin-top:12px;">
+            <div style="height:8px; border-radius:999px; background:rgba(148,163,184,0.2); overflow:hidden;">
+              <div style="height:100%; width:${pct}%; background:${accent}; border-radius:999px;"></div>
+            </div>
+          </div>
+
+          <div style="margin-top:14px;">
+            <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent); font-weight:700;">Briefing &amp; Objectives</div>
+            <div style="margin-top:4px; line-height:1.65; color:var(--text);">${notesText ? esc(notesText) : "No quest notes recorded yet."}</div>
+          </div>
+
+          ${cadenceMatch ? `
+            <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.14);">
+              <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:#7dd3fc; font-weight:700;">Advancement Trigger</div>
+              <div class="tile-sub" style="margin-top:4px;">${esc(cadenceMatch)}</div>
+            </div>
+          ` : ""}
+
+          ${linkedLocs.length ? `
+            <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.18);">
+              <div class="tile-sub" style="font-weight:700; margin-bottom:6px; color:var(--accent);">Related Locations (${linkedLocs.length})</div>
+              <div class="row" style="gap:8px; flex-wrap:wrap;">
+                ${linkedLocs.map((loc) => `
+                  <div class="card" style="padding:8px 12px; cursor:pointer; margin:0; flex:1; min-width:200px;" onclick="state.popupEntity={type:'location',id:'${esc(loc.id)}',returnTo:null}; render();">
+                    <div style="font-weight:700; font-size:0.9rem;">${esc(loc.name)}</div>
+                    <div class="tile-sub" style="font-size:0.78rem;">${esc(loc.location_type || "location")}</div>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          ` : ""}
+
+          ${linkedNpcs.length ? `
+            <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.18);">
+              <div class="tile-sub" style="font-weight:700; margin-bottom:6px; color:var(--accent);">Related NPCs (${linkedNpcs.length})</div>
+              <div class="row" style="gap:8px; flex-wrap:wrap;">
+                ${linkedNpcs.map((npc) => `
+                  <div class="card" style="padding:8px 12px; cursor:pointer; margin:0; flex:1; min-width:200px;" onclick="state.popupEntity={type:'npc',id:'${esc(npc.id)}',returnTo:null}; render();">
+                    <div style="font-weight:700; font-size:0.9rem;">${esc(npc.name)}</div>
+                    <div class="tile-sub" style="font-size:0.78rem;">${esc(npc.role_or_title || npc.relationship_status || "NPC")} · Trust ${esc(npc.trust_score ?? 0)}</div>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          ` : ""}
+
+          <div class="tile-sub" style="margin-top:14px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.14); font-size:0.78rem;">
+            ${focusedQuest.created_at ? `Logged: ${esc(focusedQuest.created_at)}` : ""}${focusedQuest.updated_at ? ` · Updated: ${esc(focusedQuest.updated_at)}` : ""}
+          </div>
         </div>
       `;
     } else {
