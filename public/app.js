@@ -2107,11 +2107,16 @@ function renderDashboard() {
       : "None";
 
     bodyHtml = `
-      <button type="button" class="card" style="display:block; width:100%; text-align:left; cursor:pointer;" onclick="if (state.currentLocationId || ws.current_location_id) state.focusLocationId='${esc(curLocObj?.id || ws.current_location_id || "")}'; state.activeTab='locations'; render();">
-        <div style="font-weight:700;">
-          Day ${esc(ws.in_game_day || 1)} - ${esc(ws.current_location_name || "Unknown")} - ${esc(ws.weather || "Clear")}
+      <div class="card">
+        <div class="row" style="align-items:center; justify-content:space-between; gap:12px;">
+          <div style="font-weight:700;">
+            Day ${esc(ws.in_game_day || 1)} - ${esc(ws.current_location_name || "Unknown")} - ${esc(ws.weather || "Clear")}
+          </div>
+          ${(curLocObj?.id || ws.current_location_id)
+            ? `<button type="button" class="link-btn" onclick="state.focusLocationId='${esc(curLocObj?.id || ws.current_location_id || "")}'; state.activeTab='locations'; render();">View Location →</button>`
+            : `<button type="button" class="link-btn" onclick="state.activeTab='locations'; render();">Locations →</button>`}
         </div>
-      </button>
+      </div>
       <button type="button" class="card" style="display:block; width:100%; text-align:left; cursor:pointer;" onclick="state.activeTab='character'; render();">
         <div class="row" style="align-items:flex-start; gap:14px;">
           ${renderArtThumb(ch.character_image_url, ch.character_name || "PC", "pc", "lg", ch.character_image_key || "")}
