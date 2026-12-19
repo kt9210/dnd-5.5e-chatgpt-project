@@ -1061,6 +1061,11 @@ async function handleImageBrowseChange(fileInput) {
         }
         state.setupForm.characterImageKey = data.key || "";
         state.setupForm.characterImageUrl = data.preview_url || data.url || compressedDataUrl;
+        if (state.detail && state.detail.character) {
+          state.detail.character.character_image_key = state.setupForm.characterImageKey;
+          state.detail.character.character_image_url = state.setupForm.characterImageUrl;
+          state.detail.character.image_status = "attached";
+        }
         state.notice = "Character artwork uploaded from device.";
         render();
       } catch (_err) {
@@ -1411,12 +1416,12 @@ function renderSetup() {
         ${f.imageSourceMode === "browse" ? `
           <div class="row" style="align-items:center;">
             <input id="f-img-file" type="file" accept="image/*" onchange="handleImageBrowseChange(this)" />
-            ${f.characterImageUrl ? renderArtThumb(f.characterImageUrl, f.characterName || "PC", "pc", "") : ""}
+            ${renderArtThumb(f.characterImageUrl, f.characterName || "PC", "pc", "", f.characterImageKey || "")}
           </div>
         ` : `
           <div class="row" style="align-items:center;">
             <input id="f-img-url" value="${esc(f.characterImageUrl)}" oninput="state.setupForm.characterImageUrl=this.value; state.setupForm.characterImageKey='';" placeholder="https://example.com/portrait.png" />
-            ${f.characterImageUrl ? renderArtThumb(f.characterImageUrl, f.characterName || "PC", "pc", "") : ""}
+            ${renderArtThumb(f.characterImageUrl, f.characterName || "PC", "pc", "", f.characterImageKey || "")}
           </div>
         `}
       </div>
