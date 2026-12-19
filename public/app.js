@@ -2419,9 +2419,9 @@ function renderDashboard() {
       </div>
 
       <div class="card">
-        <h3>Coinage &amp; Gear</h3>
+        <h3>Gear</h3>
         <div class="tile-sub" style="margin-bottom:10px;">
-          Coinage (No Coin Weight · CP/SP/GP Only): <strong>${esc(totalGp.toFixed(0))} gp</strong> · <strong>${esc(totalSp)} sp</strong> · <strong>${esc(totalCp)} cp</strong>
+          <strong style="color:#d4a017;">${esc(totalGp.toFixed(0))} GP</strong> · <strong style="color:#94a3b8;">${esc(totalSp)} SP</strong> · <strong style="color:#b45309;">${esc(totalCp)} CP</strong> (No Coin Weight)
         </div>
         <div class="row" style="gap:6px; flex-wrap:wrap; margin-bottom:12px;">
           ${invCategoryTabs.map(([key, label]) => {
