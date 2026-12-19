@@ -207,6 +207,46 @@
       border-radius: 12px;
       padding: 12px 14px;
       margin-bottom: 12px;
+      cursor: pointer;
+      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .world-banner:hover {
+      border-color: var(--accent);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    }
+    .world-banner.expanded {
+      flex-direction: column;
+      align-items: stretch;
+      padding: 0;
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .world-banner-hero {
+      position: relative;
+      width: 100%;
+      height: 170px;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .world-banner-hero svg,
+    .world-banner-hero img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .world-banner-body {
+      padding: 14px 16px;
+    }
+    .world-banner-lore {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(46, 53, 69, 0.75);
+      display: grid;
+      gap: 8px;
+      font-size: 0.86rem;
+      color: var(--muted);
     }
     .section-divider {
       display: flex;

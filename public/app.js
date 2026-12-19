@@ -95,6 +95,7 @@ let state = {
   notice: "",
   newCampaignOpen: false,
   newCampaignTab: "world",
+  worldBannerExpanded: false,
   setupTab: "identity",
   autoOpenedFirstCampaign: false,
   draftNew: {
@@ -166,6 +167,29 @@ function renderArtThumb(url, label, kind = "world", sizeClass = "") {
     <text x="32" y="47" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700" font-family="system-ui,sans-serif">${esc(initial)}</text>
   </svg>`;
   return `<div class="art-thumb ${sizeClass}">${svg}</div>`;
+}
+
+function renderWorldHeroArt(worldName, label) {
+  const pal = getThemePalette(`world ${worldName}`);
+  const safeLabel = esc(label || worldName || "Setting");
+  return `<div class="world-banner-hero">
+    <svg viewBox="0 0 800 220" xmlns="http://www.w3.org/2000/svg" aria-label="${safeLabel}">
+      <defs>
+        <linearGradient id="wb" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="${pal.bg1}"/>
+          <stop offset="58%" stop-color="${pal.bg2}"/>
+          <stop offset="100%" stop-color="#11151d"/>
+        </linearGradient>
+      </defs>
+      <rect width="800" height="220" fill="url(#wb)"/>
+      <circle cx="660" cy="64" r="95" fill="${pal.fg}" fill-opacity="0.12"/>
+      <circle cx="660" cy="64" r="56" fill="none" stroke="${pal.fg}" stroke-opacity="0.35" stroke-width="2"/>
+      <polygon points="0,220 150,115 290,175 430,90 590,170 800,85 800,220" fill="#0d1017" fill-opacity="0.65"/>
+      <polygon points="90,220 220,145 360,220" fill="${pal.fg}" fill-opacity="0.08"/>
+      <text x="28" y="42" fill="${pal.fg}" font-size="14" font-weight="700" letter-spacing="2" font-family="system-ui,sans-serif">${pal.glyph} SETTING ATLAS PREVIEW</text>
+      <text x="28" y="186" fill="#ffffff" font-size="28" font-weight="800" font-family="Georgia,serif">${safeLabel}</text>
+    </svg>
+  </div>`;
 }
 
 function getSpeciesList() {
@@ -665,16 +689,35 @@ function renderNewCampaignPanel() {
       </button>
     </div>
 
-    <div class="world-banner">
-      ${renderArtThumb("", d.isHomebrew ? (d.homebrewName || "Homebrew") : d.worldSelection, "world", "lg")}
-      <div style="flex:1; min-width:0;">
-        <div style="font-weight:700; font-size:1rem; margin-bottom:2px;">${esc(d.isHomebrew ? (d.homebrewName || "Homebrew Setting") : d.worldSelection)}</div>
-        <div class="tile-sub" style="color:var(--text);">${esc(descriptor.summary)}</div>
-        <div class="row" style="gap:6px; margin-top:8px;">
-          ${descriptor.tags.map((t) => `<span class="badge info">${esc(t)}</span>`).join("")}
+    ${(() => {
+      const displayWorld = d.isHomebrew ? (d.homebrewName || "Homebrew Setting") : d.worldSelection;
+      const expanded = Boolean(state.worldBannerExpanded);
+      const linkedNames = aps.slice(0, 4).map((a) => a.ap_title);
+      const apNote = aps.length
+        ? `${aps.length} linked Adventure Path${aps.length === 1 ? "" : "s"}: ${linkedNames.join(", ")}${aps.length > 4 ? "…" : ""}`
+        : "Open-world / Sandbox ready (no fixed AP rail yet).";
+      return `
+        <div class="world-banner ${expanded ? "expanded" : ""}" role="button" tabindex="0" onclick="state.worldBannerExpanded=!state.worldBannerExpanded; render();" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();state.worldBannerExpanded=!state.worldBannerExpanded;render();}">
+          ${expanded ? renderWorldHeroArt(displayWorld, displayWorld) : renderArtThumb("", displayWorld, "world", "lg")}
+          <div class="world-banner-body" style="${expanded ? "" : "padding:0; flex:1; min-width:0;"}">
+            <div class="row" style="justify-content:space-between; align-items:center; gap:8px;">
+              <div style="font-weight:700; font-size:1rem;">${esc(displayWorld)}</div>
+              <span class="badge ${expanded ? "warn" : "info"}">${expanded ? "Collapse ▲" : "Expand Lore ▼"}</span>
+            </div>
+            <div class="tile-sub" style="color:var(--text); margin-top:3px;">${esc(descriptor.summary)}</div>
+            <div class="row" style="gap:6px; margin-top:8px;">
+              ${descriptor.tags.map((t) => `<span class="badge info">${esc(t)}</span>`).join("")}
+            </div>
+            ${expanded ? `
+              <div class="world-banner-lore">
+                <div><strong style="color:var(--text);">Campaign Framing:</strong> Built-in 2024 (5.5e) ruleset with no-coin-weight and CP/SP/GP-only currency; legacy adventures upscale cleanly while keeping setting tone.</div>
+                <div><strong style="color:var(--text);">Adventure Paths:</strong> ${esc(apNote)}</div>
+              </div>
+            ` : ""}
+          </div>
         </div>
-      </div>
-    </div>
+      `;
+    })()}
 
     ${d.isHomebrew ? `
       <div class="card" style="background:var(--surface-2);">
