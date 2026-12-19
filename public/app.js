@@ -2600,16 +2600,53 @@ function renderDashboard() {
     }).join("") || '<div class="empty">No locations discovered yet</div>';
   } else if (state.activeTab === "npcs") {
     const npcList = d.npcs || [];
+    const renderTrustBar = (scoreRaw, statusRaw) => {
+      const score = Number(scoreRaw ?? 0);
+      const st = String(statusRaw || "").toLowerCase();
+      let pos = 50;
+      let color = "#eab308";
+      if (score <= -2 || st.includes("hostil") || st.includes("enemy")) {
+        pos = 14;
+        color = "#ef4444";
+      } else if (score < 0 || st.includes("cautio") || st.includes("wary")) {
+        pos = 32;
+        color = "#f97316";
+      } else if (score >= 2 || st.includes("allied") || st.includes("devoted")) {
+        pos = 88;
+        color = "#22c55e";
+      } else if (score > 0 || st.includes("friend")) {
+        pos = 72;
+        color = "#4ade80";
+      }
+      return `
+        <div style="display:flex; flex-direction:column; gap:3px; width:170px; flex-shrink:0;">
+          <div style="position:relative; height:8px; border-radius:999px; background:rgba(148,163,184,0.22); overflow:hidden;">
+            <div style="position:absolute; left:0; top:0; bottom:0; width:${pos}%; background:${color}; border-radius:999px;"></div>
+          </div>
+          <div style="display:flex; justify-content:space-between; font-size:10px; line-height:1.1; color:var(--muted);">
+            <span style="${pos <= 20 ? "color:#fca5a5; font-weight:700;" : ""}">Wary</span>
+            <span style="${pos > 20 && pos < 70 ? "color:#fde047; font-weight:700;" : ""}">Neutral</span>
+            <span style="${pos >= 70 ? "color:#86efac; font-weight:700;" : ""}">Trusted (${esc(score >= 0 ? `+${score}` : score)})</span>
+          </div>
+        </div>
+      `;
+    };
     bodyHtml = npcList.map((npc) => {
       const isFocused = state.focusNpcId && state.focusNpcId === npc.id;
+      const details = Array.isArray(npc.learned_details_json) ? npc.learned_details_json : [];
+      const blurb = npc.notes || details[0] || "";
       return `
       <div class="card" style="cursor:pointer; ${isFocused ? "border:1px solid var(--accent, #c99b4e);" : ""}" onclick="state.popupEntity={type:'npc',id:'${esc(npc.id)}',returnTo:null}; render();">
-        <div class="row" style="align-items:center; justify-content:space-between; gap:14px;">
+        <div class="row" style="align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;">
           <div class="row" style="align-items:center; gap:12px; min-width:0; flex:1;">
             ${renderArtThumb(npc.image_url, npc.name, "pc", "", npc.image_key || "")}
             <div style="min-width:0; flex:1;">
-              <div style="font-weight:700;">${esc(npc.name)} ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""} <span class="badge">${esc(npc.relationship_status)}</span></div>
-              <div class="tile-sub" style="margin-top:3px;">${esc(npc.current_location_name || "Unknown")} · Trust ${esc(npc.trust_score ?? 0)}${npc.is_companion ? ` · Companion (${esc(npc.companion_status || "traveling")})` : ""}</div>
+              <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+                <div style="font-weight:700;">${esc(npc.name)} ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""} <span class="badge">${esc(npc.relationship_status)}</span></div>
+                ${renderTrustBar(npc.trust_score ?? 0, npc.relationship_status)}
+              </div>
+              <div class="tile-sub" style="margin-top:3px;">${esc(npc.current_location_name || "Unknown")}${npc.is_companion ? ` · Companion (${esc(npc.companion_status || "traveling")})` : ""}</div>
+              ${blurb ? `<div class="tile-sub" style="margin-top:5px; line-height:1.45;">${esc(blurb)}</div>` : ""}
             </div>
           </div>
           <span class="tile-sub" style="font-size:0.82rem; color:var(--accent);">View Details →</span>
@@ -3368,9 +3405,13 @@ function renderEntityPopup() {
     const ownedShops = (d.shops || []).filter((s) => s.owner_npc_id === npc.id);
     const homeLoc = (d.locations || []).find((l) => l.id === npc.location_id || (l.name && npc.current_location_name && l.name.toLowerCase() === npc.current_location_name.toLowerCase()));
     const npcReturn = JSON.stringify({ type: "npc", id: npc.id, label: npc.name }).replace(/"/g, "&quot;");
+    const trustScore = Number(npc.trust_score ?? 0);
+    const trustPct = Math.max(8, Math.min(96, 50 + trustScore * 18));
+    const trustColor = trustScore <= -2 ? "#ef4444" : (trustScore < 0 ? "#f97316" : (trustScore >= 2 ? "#22c55e" : (trustScore > 0 ? "#4ade80" : "#eab308")));
+    const controlLabel = npc.control_type === "organic_npc" || !npc.control_type ? "Organic NPC" : String(npc.control_type).replace(/_/g, " ");
     return `
       <div style="position:fixed; inset:0; z-index:997; background:rgba(7,9,14,0.82); backdrop-filter:blur(6px); overflow-y:auto; padding:24px 16px;" onclick="${closeFn}">
-        <div class="card" style="max-width:680px; margin:24px auto; border:1px solid var(--accent, #c99b4e); background:#111622;" onclick="event.stopPropagation();">
+        <div class="card" style="max-width:720px; margin:24px auto; border:1px solid var(--accent, #c99b4e); background:#111622;" onclick="event.stopPropagation();">
           <div class="row" style="align-items:flex-start; justify-content:space-between; gap:14px;">
             <div class="row" style="align-items:center; gap:12px;">
               ${renderArtThumb(npc.image_url, npc.name, "pc", "lg", npc.image_key || "")}
@@ -3379,7 +3420,7 @@ function renderEntityPopup() {
                 <div class="choice-tags" style="margin-top:6px;">
                   ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""}
                   <span class="badge">${esc(npc.relationship_status)}</span>
-                  <span class="badge">Trust ${esc(npc.trust_score ?? 0)}</span>
+                  <span class="badge">${esc(controlLabel)}</span>
                 </div>
               </div>
             </div>
@@ -3388,9 +3429,44 @@ function renderEntityPopup() {
               <button type="button" class="link-btn" onclick="${closeFn}">✕ Close</button>
             </div>
           </div>
-          <div class="tile-sub" style="margin-top:12px;">Location: ${homeLoc ? `<button type="button" class="link-btn" onclick="state.popupEntity={type:'location',id:'${esc(homeLoc.id)}',returnTo:${npcReturn}}; render();">${esc(homeLoc.name)} →</button>` : esc(npc.current_location_name || "Unknown")} · Companion: ${npc.is_companion ? `Yes (${esc(npc.companion_status || "traveling")})` : "No"}</div>
-          ${details.length ? `<ul style="margin:8px 0 0 18px; padding:0;">${details.map((item) => `<li class="tile-sub">${esc(item)}</li>`).join("")}</ul>` : ""}
-          ${npc.notes ? `<div class="tile-sub" style="margin-top:10px;">Notes: ${esc(npc.notes)}</div>` : ""}
+
+          <div class="row" style="gap:10px; flex-wrap:wrap; margin-top:14px; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.55); border:1px solid rgba(148,163,184,0.16); font-size:0.84rem;">
+            <span><strong>Location:</strong> ${homeLoc ? `<button type="button" class="link-btn" onclick="state.popupEntity={type:'location',id:'${esc(homeLoc.id)}',returnTo:${npcReturn}}; render();">${esc(homeLoc.name)} →</button>` : esc(npc.current_location_name || "Unknown")}</span>
+            <span>·</span>
+            <span><strong>Companion:</strong> ${npc.is_companion ? `Yes (${esc(npc.companion_status || "traveling")})` : "No"}</span>
+            <span>·</span>
+            <span><strong>Shops Owned:</strong> ${ownedShops.length}</span>
+          </div>
+
+          <div style="margin-top:14px;">
+            <div class="row" style="justify-content:space-between; align-items:center; font-size:0.82rem;">
+              <span style="font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:0.08em; font-size:0.74rem;">Rapport &amp; Trust Meter</span>
+              <span><strong>${esc(trustScore >= 0 ? `+${trustScore}` : trustScore)}</strong> · ${esc(npc.relationship_status || "neutral")}</span>
+            </div>
+            <div style="position:relative; height:9px; border-radius:999px; background:rgba(148,163,184,0.22); overflow:hidden; margin-top:6px;">
+              <div style="position:absolute; left:0; top:0; bottom:0; width:${trustPct}%; background:${trustColor}; border-radius:999px;"></div>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--muted); margin-top:3px;">
+              <span>Wary</span>
+              <span>Neutral</span>
+              <span>Trusted</span>
+            </div>
+          </div>
+
+          ${npc.notes ? `
+            <div style="margin-top:14px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.14);">
+              <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent); font-weight:700;">Character Notes</div>
+              <div style="margin-top:4px; line-height:1.6; color:var(--text);">${esc(npc.notes)}</div>
+            </div>
+          ` : ""}
+
+          ${details.length ? `
+            <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.14);">
+              <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent); font-weight:700;">Learned Details</div>
+              <ul style="margin:6px 0 0 18px; padding:0;">${details.map((item) => `<li class="tile-sub" style="margin-bottom:3px;">${esc(item)}</li>`).join("")}</ul>
+            </div>
+          ` : ""}
+
           ${ownedShops.length ? `
             <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.18);">
               <div class="tile-sub" style="font-weight:700; margin-bottom:6px; color:var(--accent);">Shops Owned (${ownedShops.length})</div>
