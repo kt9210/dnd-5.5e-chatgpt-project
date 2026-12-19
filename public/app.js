@@ -2105,10 +2105,7 @@ function renderDashboard() {
             <h3 style="margin:0;">World State <span class="badge">${esc(ws.image_status || "pending")}</span></h3>
             <div>Location: <strong>${esc(ws.current_location_name || "Unknown")}</strong> · Day ${esc(ws.in_game_day || 1)} (${esc(ws.in_game_time || "Morning")}) · Weather: ${esc(ws.weather || "Clear")}</div>
             <div style="margin-top:8px;">Always-On: <strong>No Coin Weight</strong> · <strong>CP/SP/GP Only</strong> · Combat: <strong>${esc(ws.combat_mode)}</strong> · Leveling: <strong>${esc(ws.progression_mode)}</strong></div>
-            <div style="margin-top:10px;">
-              <label class="tile-sub" for="upload-world-art" style="display:block; margin-bottom:4px;">Upload DM World Scene Art</label>
-              <input id="upload-world-art" type="file" accept="image/*" onchange="handleEntityImageUpload(this, 'world')" />
-            </div>
+            <div class="tile-sub" style="margin-top:8px;">DM artwork auto-attaches via Gemini uploads.</div>
           </div>
         </div>
       </div>
@@ -2124,9 +2121,6 @@ function renderDashboard() {
         <div style="min-width:0; flex:1;">
           <div style="font-weight:700;">${esc(loc.name)} <span class="badge">${esc(loc.image_status)}</span></div>
           <div class="tile-sub">${esc(loc.location_type)} — ${esc(loc.summary || loc.notes)}</div>
-          <div style="margin-top:8px;">
-            <input type="file" accept="image/*" onchange="handleEntityImageUpload(this, 'location', '${esc(loc.id)}')" />
-          </div>
         </div>
       </div>
     `).join("") || '<div class="empty">No locations discovered yet</div>';
@@ -2137,9 +2131,6 @@ function renderDashboard() {
         <div style="min-width:0; flex:1;">
           <div style="font-weight:700;">${esc(npc.name)} <span class="badge">${esc(npc.relationship_status)}</span> <span class="badge">${esc(npc.image_status)}</span></div>
           <div class="tile-sub">Location: ${esc(npc.current_location_name || "Unknown")} · Companion: ${npc.is_companion ? "Yes" : "No"}</div>
-          <div style="margin-top:8px;">
-            <input type="file" accept="image/*" onchange="handleEntityImageUpload(this, 'npc', '${esc(npc.id)}')" />
-          </div>
         </div>
       </div>
     `).join("") || '<div class="empty">No NPCs met yet</div>';
@@ -2150,9 +2141,6 @@ function renderDashboard() {
         <div style="min-width:0; flex:1;">
           <div style="font-weight:700;">${esc(sh.shop_name)} <span class="badge">${esc(sh.image_status)}</span></div>
           <div class="tile-sub">Location: ${esc(sh.location_name || "Unknown")} · Stock items: ${Array.isArray(sh.stock_json) ? sh.stock_json.length : 0}</div>
-          <div style="margin-top:8px;">
-            <input type="file" accept="image/*" onchange="handleEntityImageUpload(this, 'shop', '${esc(sh.id)}')" />
-          </div>
         </div>
       </div>
     `).join("") || '<div class="empty">No shops discovered yet</div>';
