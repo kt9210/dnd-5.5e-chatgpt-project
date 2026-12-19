@@ -2460,11 +2460,40 @@ function renderDashboard() {
     const renderFactionClockRows = (items, emptyText) => items.length
       ? items.map((q) => `
           <div style="padding:8px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
-            <div><strong>${esc(q.title)}</strong> <span class="badge">${esc(q.status || "active")}</span></div>
+            <div><button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.activeTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button> <span class="badge">${esc(q.status || "active")}</span></div>
             <div class="tile-sub" style="margin-top:2px;">${esc(q.progress_current ?? 0)} / ${esc(q.progress_max ?? 1)}${q.notes ? ` · ${esc(q.notes)}` : ""}</div>
           </div>
         `).join("")
       : `<div class="empty">${emptyText}</div>`;
+    const renderStandingBar = (standingRaw) => {
+      const s = String(standingRaw || "neutral").toLowerCase();
+      let pos = 50;
+      let color = "#eab308";
+      let label = standingRaw || "Neutral";
+      if (s.includes("hostil") || s.includes("enemy") || s.includes("war")) {
+        pos = 14;
+        color = "#ef4444";
+      } else if (s.includes("friend") || s.includes("allied") || s.includes("honored")) {
+        pos = 86;
+        color = "#22c55e";
+      } else if (s.includes("cautio") || s.includes("wary") || s.includes("unfriendly")) {
+        pos = 32;
+        color = "#f97316";
+      }
+      return `
+        <div style="margin-top:6px;">
+          <div style="position:relative; height:8px; border-radius:999px; background:rgba(148,163,184,0.2); overflow:hidden;">
+            <div style="position:absolute; left:0; top:0; bottom:0; width:${pos}%; background:${color}; border-radius:999px;"></div>
+          </div>
+          <div class="row" style="justify-content:space-between; font-size:11px; color:var(--muted); margin-top:3px;">
+            <span style="${pos <= 20 ? "color:#fca5a5; font-weight:700;" : ""}">Hostile</span>
+            <span style="${pos > 20 && pos < 70 ? "color:#fde047; font-weight:700;" : ""}">Neutral</span>
+            <span style="${pos >= 70 ? "color:#86efac; font-weight:700;" : ""}">Friendly</span>
+          </div>
+          <div class="tile-sub" style="margin-top:2px;">Standing: <strong>${esc(label)}</strong></div>
+        </div>
+      `;
+    };
     bodyHtml = `
       <div class="card">
         <h3>Faction Clocks (${factionClocks.length})</h3>
@@ -2474,8 +2503,8 @@ function renderDashboard() {
         <h3>Factions &amp; Standings (${factions.length})</h3>
         ${factions.length
           ? factions.map((f) => typeof f === "string"
-              ? `<div class="tile-sub" style="margin-bottom:6px;">${esc(f)}</div>`
-              : `<div style="margin-bottom:8px;"><strong>${esc(f.name || f.faction || "Faction")}</strong>${f.standing || f.status ? ` <span class="badge">${esc(f.standing || f.status)}</span>` : ""}${f.notes ? `<div class="tile-sub">${esc(f.notes)}</div>` : ""}</div>`
+              ? `<div style="margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid rgba(148,163,184,0.14);"><strong>${esc(f)}</strong>${renderStandingBar("Neutral")}</div>`
+              : `<div style="margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid rgba(148,163,184,0.14);"><strong>${esc(f.name || f.faction || "Faction")}</strong>${f.standing || f.status ? ` <span class="badge">${esc(f.standing || f.status)}</span>` : ""}${renderStandingBar(f.standing || f.status || "Neutral")}${f.notes ? `<div class="tile-sub" style="margin-top:4px;">${esc(f.notes)}</div>` : ""}</div>`
             ).join("")
           : '<div class="empty">No faction standings recorded yet</div>'}
       </div>
