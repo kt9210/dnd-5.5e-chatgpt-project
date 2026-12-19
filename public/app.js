@@ -934,7 +934,9 @@ function renderTileGroup(title, list) {
     const statusClass = status === "active" ? "ok" : (status === "paused" ? "warn" : "muted-status");
     return `
       <div class="tile status-${esc(status)}" onclick="loadCampaign('${esc(c.campaign_id)}', ${c.is_locked ? "'dashboard'" : "'setup'"})">
-        ${renderArtThumb(c.character_image_url, c.setting_name || label, "world", "", c.character_image_key || "")}
+        ${(c.character_image_status === "attached" && c.character_image_url)
+          ? renderArtThumb(c.character_image_url, label, "pc", "", c.character_image_key || "")
+          : renderArtThumb("", c.setting_name || label, "world", "", "")}
         <div style="min-width:0; flex:1;">
           <div class="tile-title">${esc(c.campaign_name)}</div>
           <div class="tile-sub">${esc(c.setting_name || "Unset World")}</div>
