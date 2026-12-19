@@ -2066,7 +2066,9 @@ function renderDashboard() {
     ["world", "World"],
     ["locations", "Locations"],
     ["npcs", "NPCs"],
-    ["shops", "Shops"]
+    ["shops", "Shops"],
+    ["quests", "Quests & Clocks"],
+    ["logs", "Session Logs"]
   ];
 
   let bodyHtml = "";
@@ -2087,6 +2089,19 @@ function renderDashboard() {
     const shopList = d.shops || [];
 
     bodyHtml = `
+      <div class="card" style="border-left:4px solid ${unresolvedSaves.length ? "var(--warn, #d97706)" : "var(--ok, #16a34a)"};">
+        <div class="row" style="align-items:center; justify-content:space-between; gap:12px;">
+          <div>
+            <h3 style="margin:0;">Save Continuity <span class="badge ${unresolvedSaves.length ? "warn" : "ok"}">${unresolvedSaves.length ? `${unresolvedSaves.length} Unresolved` : "Healthy"}</span></h3>
+            <div class="tile-sub" style="margin-top:4px;">
+              Latest Save: <strong>${esc(latestSave?.save_id || c.active_save_id || "none")}</strong> (${esc(latestSave?.save_status || "unknown")})
+              ${latestSave?.resolved_by_save_id ? `· Resolved by <strong>${esc(latestSave.resolved_by_save_id)}</strong>` : ""}
+              ${latestSave?.error_summary ? `· Last error: ${esc(latestSave.error_summary)}` : ""}
+            </div>
+          </div>
+          <button type="button" class="link-btn" onclick="state.activeTab='logs'; render();">View Session Logs →</button>
+        </div>
+      </div>
       <div class="card">
         <div class="row" style="align-items:flex-start; gap:14px;">
           ${renderArtThumb(ch.character_image_url, ch.character_name || "PC", "pc", "lg", ch.character_image_key || "")}
@@ -2131,18 +2146,21 @@ function renderDashboard() {
         </div>
       </div>
       <div class="card">
-        <h3>Quests &amp; Campaign Clocks</h3>
-        ${quests.map((q) => `<div style="margin-bottom:4px;"><strong>[${esc(q.entry_type)}]</strong> ${esc(q.title)} (${esc(q.progress_current)}/${esc(q.progress_max)}) — <span class="badge">${esc(q.status)}</span>${q.notes ? `<div class="tile-sub">${esc(q.notes)}</div>` : ""}</div>`).join("") || '<div class="empty">No campaign quests or clocks yet</div>'}
+        <div class="row" style="align-items:center; justify-content:space-between;">
+          <h3 style="margin:0;">Quests &amp; Campaign Clocks</h3>
+          <button type="button" class="link-btn" onclick="state.activeTab='quests'; render();">Open Quests Tab →</button>
+        </div>
+        <div style="margin-top:8px;">
+          ${quests.map((q) => `<div style="margin-bottom:4px;"><strong>[${esc(q.entry_type)}]</strong> ${esc(q.title)} (${esc(q.progress_current)}/${esc(q.progress_max)}) — <span class="badge">${esc(q.status)}</span>${q.notes ? `<div class="tile-sub">${esc(q.notes)}</div>` : ""}</div>`).join("") || '<div class="empty">No campaign quests or clocks yet</div>'}
+        </div>
       </div>
       <div class="card">
-        <h3>Recent Session Logs</h3>
-        ${logs.map((l) => `<div style="margin-bottom:4px;"><strong>[${esc(l.event_type)}]</strong> ${esc(l.summary)}</div>`).join("") || '<div class="empty">No session logs yet</div>'}
-      </div>
-      <div class="card">
-        <h3>Save Continuity</h3>
-        <div class="tile-sub">
-          Latest: <strong>${esc(latestSave?.save_id || c.active_save_id || "none")}</strong> (${esc(latestSave?.save_status || "unknown")})
-          · Unresolved failures: <strong>${unresolvedSaves.length}</strong>
+        <div class="row" style="align-items:center; justify-content:space-between;">
+          <h3 style="margin:0;">Recent Session Logs</h3>
+          <button type="button" class="link-btn" onclick="state.activeTab='logs'; render();">Open Logs Tab →</button>
+        </div>
+        <div style="margin-top:8px;">
+          ${logs.map((l) => `<div style="margin-bottom:4px;"><strong>[${esc(l.event_type)}]</strong> ${esc(l.summary)}</div>`).join("") || '<div class="empty">No session logs yet</div>'}
         </div>
       </div>
     `;
@@ -2309,6 +2327,34 @@ function renderDashboard() {
       </div>
     `;
     }).join("") || '<div class="empty">No shops discovered yet</div>';
+  } else if (state.activeTab === "quests") {
+    const allQuests = d.quests_or_clocks || [];
+    const campaignQuests = allQuests.filter((q) => q.scope !== "world");
+    const worldClocks = allQuests.filter((q) => q.scope === "world");
+    bodyHtml = `
+      <div class="card">
+        <h3>Campaign Quests &amp; Clocks (${campaignQuests.length})</h3>
+        ${campaignQuests.map((q) => `<div style="margin-bottom:8px;"><strong>[${esc(q.entry_type)}]</strong> ${esc(q.title)} (${esc(q.progress_current)}/${esc(q.progress_max)}) — <span class="badge">${esc(q.status)}</span>${q.notes ? `<div class="tile-sub">${esc(q.notes)}</div>` : ""}</div>`).join("") || '<div class="empty">No campaign quests or clocks yet</div>'}
+      </div>
+      <div class="card">
+        <h3>World &amp; Faction Clocks (${worldClocks.length})</h3>
+        ${worldClocks.map((q) => `<div style="margin-bottom:8px;"><strong>[${esc(q.entry_type)}]</strong> ${esc(q.title)} (${esc(q.progress_current)}/${esc(q.progress_max)}) — <span class="badge">${esc(q.status)}</span>${q.notes ? `<div class="tile-sub">${esc(q.notes)}</div>` : ""}</div>`).join("") || '<div class="empty">No world clocks yet</div>'}
+      </div>
+    `;
+  } else if (state.activeTab === "logs") {
+    const logs = d.session_logs || [];
+    const saves = d.save_logs || [];
+    const unresolvedSaves = saves.filter((s) => s.resolved === false);
+    bodyHtml = `
+      <div class="card">
+        <h3>Save Continuity Log (${saves.length}) <span class="badge ${unresolvedSaves.length ? "warn" : "ok"}">${unresolvedSaves.length ? `${unresolvedSaves.length} Unresolved` : "Healthy"}</span></h3>
+        ${saves.map((s) => `<div style="margin-bottom:8px;"><strong>Save ${esc(s.save_id)}</strong> — <span class="badge ${s.save_status === "failed" && !s.resolved ? "warn" : "ok"}">${esc(s.save_status)}</span>${s.resolved === false ? ' <span class="badge warn">unresolved</span>' : ""}${s.resolved_by_save_id ? ` <span class="tile-sub">(resolved by ${esc(s.resolved_by_save_id)})</span>` : ""}${s.error_summary ? `<div class="tile-sub">Error: ${esc(s.error_summary)}</div>` : ""}<div class="tile-sub">${esc(s.created_at || "")}</div></div>`).join("") || '<div class="empty">No save logs recorded yet</div>'}
+      </div>
+      <div class="card">
+        <h3>Session Logs (${logs.length})</h3>
+        ${logs.map((l) => `<div style="margin-bottom:8px;"><strong>[${esc(l.event_type)}]</strong> ${esc(l.summary)}<div class="tile-sub">${esc(l.created_at || "")}</div></div>`).join("") || '<div class="empty">No session logs recorded yet</div>'}
+      </div>
+    `;
   }
 
   document.getElementById("app").innerHTML = `
