@@ -2110,11 +2110,12 @@ function renderDashboard() {
       <div class="card">
         <div class="row" style="align-items:center; justify-content:space-between; gap:12px;">
           <div style="font-weight:700;">
-            Day ${esc(ws.in_game_day || 1)} - ${esc(ws.current_location_name || "Unknown")} - ${esc(ws.weather || "Clear")}
+            Day ${esc(ws.in_game_day || 1)} - ${
+              (curLocObj?.id || ws.current_location_id)
+                ? `<button type="button" class="link-btn" onclick="state.focusLocationId='${esc(curLocObj?.id || ws.current_location_id || "")}'; state.activeTab='locations'; render();">${esc(ws.current_location_name || curLocObj?.name || "Unknown")}</button>`
+                : `<button type="button" class="link-btn" onclick="state.activeTab='locations'; render();">${esc(ws.current_location_name || "Unknown")}</button>`
+            } - ${esc(ws.weather || "Clear")}
           </div>
-          ${(curLocObj?.id || ws.current_location_id)
-            ? `<button type="button" class="link-btn" onclick="state.focusLocationId='${esc(curLocObj?.id || ws.current_location_id || "")}'; state.activeTab='locations'; render();">View Location →</button>`
-            : `<button type="button" class="link-btn" onclick="state.activeTab='locations'; render();">Locations →</button>`}
         </div>
       </div>
       <button type="button" class="card" style="display:block; width:100%; text-align:left; cursor:pointer;" onclick="state.activeTab='character'; render();">
