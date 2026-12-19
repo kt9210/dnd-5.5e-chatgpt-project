@@ -428,28 +428,37 @@ export default async function (req, res) {
        VALUES
          ($1, 'Cinder-Lantern Sky-Dock', 'sky_port', 'Brass-ribbed transfer platform where cloud-skiffs berth beneath swaying signal lanterns.', 'Busy patent-house checkpoint with courier manifests and storm-bell towers.', '/worlds/aetheris-spires.webp', 'aetheris_spires', 'attached'),
          ($1, 'Observatory of the Seventh Gear', 'spire_sanctum', 'Clockwork astrolabe dome suspended above the mist-line, tracking shifting ley-currents.', 'Rival astronomers argue over a missing cipher-plate from the Meridian Vault.', '/worlds/aetheris-spires.webp', 'aetheris_spires', 'attached'),
-         ($1, 'Sunken Charter Vaults', 'ruin_vault', 'Treaty-bound reliquaries anchored beneath the lower viaducts where old accords still hum.', 'Ward-locks flicker whenever sky-rail trains pass overhead.', '/worlds/aetheris-spires.webp', 'aetheris_spires', 'attached')
+         ($1, 'Sunken Charter Vaults', 'ruin_vault', 'Treaty-bound reliquaries anchored beneath the lower viaducts where old accords still hum.', 'Ward-locks flicker whenever sky-rail trains pass overhead.', '/worlds/aetheris-spires.webp', 'aetheris_spires', 'attached'),
+         ($1, 'Glass-Harbor Promenade', 'district', 'Terraced sky-gardens and conservatory arcades where diplomats trade favors over spiced tea.', 'Whispering galleries carry secrets straight into the patent-house boxes.', '/worlds/aetheris-spires.webp', 'aetheris_spires', 'attached'),
+         ($1, 'Bellwrights Foundry', 'workshop', 'Soot-warmed gimbal forge hammering counterweight bells, lightning-rods, and rail brakes.', 'Master smiths keep a back-room ledger of unapproved prototypes.', '/worlds/aetheris-spires.webp', 'aetheris_spires', 'attached')
        RETURNING id, name`,
       [campaignId]
     );
-    const dockId = (locRows.rows || []).find((r) => r.name === "Cinder-Lantern Sky-Dock")?.id || null;
-    const obsId = (locRows.rows || []).find((r) => r.name === "Observatory of the Seventh Gear")?.id || null;
+    const byName = new Map((locRows.rows || []).map((r) => [r.name, r.id]));
+    const dockId = byName.get("Cinder-Lantern Sky-Dock") || null;
+    const obsId = byName.get("Observatory of the Seventh Gear") || null;
+    const vaultId = byName.get("Sunken Charter Vaults") || null;
+    const promId = byName.get("Glass-Harbor Promenade") || null;
+    const forgeId = byName.get("Bellwrights Foundry") || null;
 
     await db.query(
       `INSERT INTO npcs (campaign_id, name, role_or_title, location_id, current_location_name, learned_details_json, notes, relationship_status, trust_score, is_companion, companion_status, control_type, image_url, image_key, image_status)
        VALUES
          ($1, 'Vespera Thorne', 'Patent-House Auditor', $2, 'Cinder-Lantern Sky-Dock', '["Carries a counter-signed rail charter","Watches the Seventh Gear couriers"]'::jsonb, 'Sharp-eyed broker who pays in clean gp or hard favors.', 'neutral', 0, FALSE, 'none', 'organic_npc', '/worlds/aetheris-spires.webp', 'aetheris_spires', 'attached'),
          ($1, 'Corin Pendulum', 'Clockwork Lamplighter', $3, 'Observatory of the Seventh Gear', '["Knows every blind spot along the upper viaduct","Keeps spare brass fuses"]'::jsonb, 'Chatty night-shift keeper with a notebook of misfired wards.', 'friendly', 1, FALSE, 'none', 'organic_npc', '/worlds/aetheris-spires.webp', 'aetheris_spires', 'attached'),
-         ($1, 'Mirelle Vance', 'Phantom Courier', $2, 'Cinder-Lantern Sky-Dock', '["Smuggles sealed ledgers between spires","Owes a debt to the Charter Vaults"]'::jsonb, 'Moves across tether-lines before dawn without leaving a manifest.', 'cautious', 0, FALSE, 'none', 'organic_npc', '/worlds/aetheris-spires.webp', 'aetheris_spires', 'attached')`,
-      [campaignId, dockId, obsId]
+         ($1, 'Mirelle Vance', 'Phantom Courier', $2, 'Cinder-Lantern Sky-Dock', '["Smuggles sealed ledgers between spires","Owes a debt to the Charter Vaults"]'::jsonb, 'Moves across tether-lines before dawn without leaving a manifest.', 'cautious', 0, FALSE, 'none', 'organic_npc', '/worlds/aetheris-spires.webp', 'aetheris_spires', 'attached'),
+         ($1, 'Archivist Solenne Krell', 'Keeper of the Accord', $4, 'Sunken Charter Vaults', '["Guards the Meridian resonance keys","Distrusts sky-rail magnates"]'::jsonb, 'Speaks in riddles tied to pre-skyfall treaties.', 'cautious', 0, FALSE, 'none', 'organic_npc', '/worlds/aetheris-spires.webp', 'aetheris_spires', 'attached'),
+         ($1, 'Bram Copper-Tide', 'Master Bellwright', $5, 'Bellwrights Foundry', '["Forged the Seventh Gear gimbal locks","Trades favors for storm-glass"]'::jsonb, 'Gruff artisan whose bells warn of incoming squalls.', 'friendly', 1, FALSE, 'none', 'organic_npc', '/worlds/aetheris-spires.webp', 'aetheris_spires', 'attached')`,
+      [campaignId, dockId, obsId, vaultId, forgeId]
     );
 
     await db.query(
       `INSERT INTO shops (campaign_id, shop_name, location_id, location_name, stock_json, notes, hours_or_notes, image_url, image_key, image_status)
        VALUES
          ($1, 'Gilded Tether & Rigging', $2, 'Cinder-Lantern Sky-Dock', '[{"name":"Silk Grapnel Line","cost_gp":12},{"name":"Storm-Signal Lantern","cost_gp":8},{"name":"Brass Piton Set","cost_gp":4}]'::jsonb, 'Sky-rail hardware, harnesses, and counterweight gear.', 'Open until the last sky-bell', '/worlds/aetheris-spires.webp', 'aetheris_spires', 'attached'),
-         ($1, 'Resonance & Cipher Apothecary', $3, 'Observatory of the Seventh Gear', '[{"name":"Healing Draught","cost_gp":50},{"name":"Ward-Chalk Stick","cost_gp":6},{"name":"Tuning Fork Vial","cost_gp":15}]'::jsonb, 'Distilled vials, ward-inks, and astrolabe lubricants.', 'By chime or sealed token', '/worlds/aetheris-spires.webp', 'aetheris_spires', 'attached')`,
-      [campaignId, dockId, obsId]
+         ($1, 'Resonance & Cipher Apothecary', $3, 'Observatory of the Seventh Gear', '[{"name":"Healing Draught","cost_gp":50},{"name":"Ward-Chalk Stick","cost_gp":6},{"name":"Tuning Fork Vial","cost_gp":15}]'::jsonb, 'Distilled vials, ward-inks, and astrolabe lubricants.', 'By chime or sealed token', '/worlds/aetheris-spires.webp', 'aetheris_spires', 'attached'),
+         ($1, 'Cloud-Tea & Charter Exchange', $4, 'Glass-Harbor Promenade', '[{"name":"Sky-Leaf Infusion","cost_sp":4},{"name":"Waxed Courier Tube","cost_gp":2},{"name":"Brass Tally Token","cost_cp":50}]'::jsonb, 'Diplomatic refreshments, dead-drop seals, and copper-to-gold ledger notes.', 'Mid-chime through twilight', '/worlds/aetheris-spires.webp', 'aetheris_spires', 'attached')`,
+      [campaignId, dockId, obsId, promId]
     );
 
     await db.query(
@@ -457,6 +466,7 @@ export default async function (req, res) {
        VALUES
          ($1, 'clock', 'world', 'Patent-House Truce Fracture', 'active', 1, 6, 'Escalates as rival consortia contest the Meridian Charter.'),
          ($1, 'clock', 'world', 'Ley-Spire Ward Drift', 'active', 0, 4, 'Tracks harmonic instability across the upper sky-rail spans.'),
+         ($1, 'clock', 'world', 'Black-Market Conduit Smuggling', 'active', 1, 5, 'Phantom couriers siphon residuum beneath the viaduct bells.'),
          ($1, 'quest', 'campaign', 'Manifest on the Midnight Span', 'active', 0, 3, 'Recover the missing courier seal before dawn bell at Cinder-Lantern Sky-Dock.')`,
       [campaignId]
     );
