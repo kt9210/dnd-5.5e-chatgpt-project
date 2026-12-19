@@ -3135,7 +3135,7 @@ function renderApReaderOverlay() {
             </div>
           ` : ""}
           <div class="row" style="justify-content:space-between; align-items:center; gap:10px; margin-top:22px; padding-top:14px; border-top:1px solid rgba(148,163,184,0.18); flex-wrap:wrap;">
-            <button type="button" onclick="closeApReader();">Keep Reading Worlds</button>
+            <button type="button" onclick="closeApReader();">${esc(backLabel)}</button>
             <button type="button" class="primary" onclick="onNewApChange('${esc(ap.ap_key)}'); closeApReader();">${isSelected ? "Selected for Campaign ✓" : "Select This Adventure Path"}</button>
           </div>
         </div>
