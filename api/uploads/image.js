@@ -72,10 +72,11 @@ export default async function (req, res) {
                character_image_url = $2,
                image_status = 'attached',
                updated_at = NOW()
-           WHERE campaign_id = $3`,
+           WHERE campaign_id = $3
+           RETURNING id`,
           [key, permanentUrl, campaignId]
         );
-        attached = (result?.changes ?? 0) > 0;
+        attached = Boolean(result?.rows?.length || result?.rowCount || result?.changes);
       } catch (_err) {
         // Ignore if character row does not exist yet
       }
@@ -87,10 +88,11 @@ export default async function (req, res) {
                image_url = $2,
                image_status = 'attached',
                updated_at = NOW()
-           WHERE campaign_id = $3`,
+           WHERE campaign_id = $3
+           RETURNING id`,
           [key, permanentUrl, campaignId]
         );
-        attached = (result?.changes ?? 0) > 0;
+        attached = Boolean(result?.rows?.length || result?.rowCount || result?.changes);
       } catch (_err) {
         // Ignore if world_state row does not exist yet
       }
@@ -109,10 +111,11 @@ export default async function (req, res) {
                  image_url = $2,
                  image_status = 'attached',
                  updated_at = NOW()
-             WHERE campaign_id = $3 AND id = $4`,
+             WHERE campaign_id = $3 AND id = $4
+             RETURNING id`,
             [key, permanentUrl, campaignId, entityId]
           );
-          attached = (result?.changes ?? 0) > 0;
+          attached = Boolean(result?.rows?.length || result?.rowCount || result?.changes);
         } catch (_err) {
           // Ignore if entity row does not exist
         }
