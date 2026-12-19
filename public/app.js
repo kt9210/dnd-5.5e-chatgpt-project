@@ -125,7 +125,7 @@ function esc(str) {
 }
 
 function renderIcon(url, label) {
-  return renderArtThumb(url, label, "world", "");
+  return renderArtThumb(url, label, "entity", "");
 }
 
 function getThemePalette(key) {
