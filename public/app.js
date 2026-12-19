@@ -2456,70 +2456,19 @@ function renderDashboard() {
       </div>
     `;
   } else if (state.activeTab === "rules") {
-    const editingField = state.editingRuleField || "";
     const formatCombatMode = (v) => v === "tactical" ? "Turn-by-Turn Combat" : "Narrative Combat";
     const formatProgressionMode = (v) => v === "xp" ? "XP Tracking" : "Milestone";
     const formatDiceRollMode = (v) => v === "dm_rolls" ? "DM Rolls" : "Player Rolls";
 
-    const renderRuleRow = (label, valueHtml, blurb = "", editSpec = null) => {
-      const isEditing = editSpec && editingField === editSpec.key;
-      let controlHtml = "";
-      if (isEditing && editSpec.type === "select") {
-        controlHtml = `
-          <div class="row" style="align-items:center; gap:8px;">
-            <select id="rule-edit-input" style="background:var(--surface-2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:6px 10px;">
-              ${editSpec.options.map((opt) => `<option value="${esc(opt.value)}" ${String(editSpec.value) === opt.value ? "selected" : ""}>${esc(opt.label)}</option>`).join("")}
-            </select>
-            <button type="button" class="primary" onclick="saveRuleField('${esc(editSpec.key)}', 'select');">Save</button>
-            <button type="button" onclick="state.editingRuleField=''; render();">Cancel</button>
-          </div>
-        `;
-      } else if (isEditing && editSpec.type === "toggle") {
-        const nextVal = !Boolean(editSpec.value);
-        controlHtml = `
-          <div class="row" style="align-items:center; gap:8px;">
-            <button type="button" class="primary" onclick="saveRuleField('${esc(editSpec.key)}', 'toggle', ${nextVal});">Set ${nextVal ? "Enabled" : "Disabled"}</button>
-            <button type="button" onclick="state.editingRuleField=''; render();">Cancel</button>
-          </div>
-        `;
-      } else if (editSpec) {
-        controlHtml = `<button type="button" onclick="state.editingRuleField='${esc(editSpec.key)}'; render();">Edit</button>`;
-      }
-      return `
-        <div class="row" style="align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
-          <div style="min-width:0; flex:1;">
-            <div class="tile-sub">${esc(label)}</div>
-            <div style="font-weight:600; margin-top:2px;">${valueHtml}</div>
-            ${blurb ? `<div class="tile-sub" style="margin-top:3px;">${esc(blurb)}</div>` : ""}
-          </div>
-          ${controlHtml}
+    const renderRuleRow = (label, valueHtml, blurb = "") => `
+      <div class="row" style="align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
+        <div style="min-width:0; flex:1;">
+          <div class="tile-sub">${esc(label)}</div>
+          <div style="font-weight:600; margin-top:2px;">${valueHtml}</div>
+          ${blurb ? `<div class="tile-sub" style="margin-top:3px;">${esc(blurb)}</div>` : ""}
         </div>
-      `;
-    };
-
-    window.saveRuleField = async function(key, kind, toggleVal) {
-      const el = document.getElementById("rule-edit-input");
-      const payload = { source: "dm" };
-      if (kind === "toggle") {
-        payload[key] = Boolean(toggleVal);
-      } else if (el) {
-        payload[key] = el.value;
-      }
-      const res = await fetch(`/api/campaigns/${encodeURIComponent(state.selectedCampaignId)}/world`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        state.notice = err.error || "Could not update rule setting.";
-        render();
-        return;
-      }
-      state.editingRuleField = "";
-      state.notice = "Updated campaign rule.";
-      await openCampaign(state.selectedCampaignId);
-    };
+      </div>
+    `;
 
     bodyHtml = `
       <div class="card">
@@ -2535,62 +2484,32 @@ function renderDashboard() {
         ${renderRuleRow(
           "Combat Mode",
           esc(formatCombatMode(ws.combat_mode || "narrative")),
-          "Story-paced scenes vs. strict turn-by-turn initiative order.",
-          {
-            key: "combat_mode",
-            type: "select",
-            value: ws.combat_mode || "narrative",
-            options: [
-              { value: "narrative", label: "Narrative Combat" },
-              { value: "tactical", label: "Turn-by-Turn Combat" }
-            ]
-          }
+          "Story-paced scenes vs. strict turn-by-turn initiative order."
         )}
         ${renderRuleRow(
           "Progression Mode",
           esc(formatProgressionMode(ws.progression_mode || "milestone")),
-          "Level up at major story beats or by tracking experience points.",
-          {
-            key: "progression_mode",
-            type: "select",
-            value: ws.progression_mode || "milestone",
-            options: [
-              { value: "milestone", label: "Milestone" },
-              { value: "xp", label: "XP Tracking" }
-            ]
-          }
+          "Level up at major story beats or by tracking experience points."
         )}
         ${renderRuleRow(
           "Dice Roll Mode",
           esc(formatDiceRollMode(ws.dice_roll_mode || "player_rolls")),
-          "Whether the DM rolls for you in chat or you roll your own dice.",
-          {
-            key: "dice_roll_mode",
-            type: "select",
-            value: ws.dice_roll_mode || "player_rolls",
-            options: [
-              { value: "player_rolls", label: "Player Rolls" },
-              { value: "dm_rolls", label: "DM Rolls" }
-            ]
-          }
+          "Whether the DM rolls for you in chat or you roll your own dice."
         )}
         ${renderRuleRow(
           "Abstract Ammo & Minor Components",
           ws.abstract_ammo_and_minor_components === false ? "Disabled" : "Enabled",
-          "Skip counting arrows and cheap spell parts under 10 gold.",
-          { key: "abstract_ammo_and_minor_components", type: "toggle", value: ws.abstract_ammo_and_minor_components !== false }
+          "Skip counting arrows and cheap spell parts under 10 gold."
         )}
         ${renderRuleRow(
           "Track Encumbrance",
           ws.track_encumbrance ? "Enabled" : "Disabled",
-          "Enforce carrying weight on gear and packs.",
-          { key: "track_encumbrance", type: "toggle", value: Boolean(ws.track_encumbrance) }
+          "Enforce carrying weight on gear and packs."
         )}
         ${renderRuleRow(
           "Track Everyday Junk",
           ws.track_everyday_junk ? "Enabled" : "Disabled",
-          "Keep minor trinkets and odds-and-ends in your inventory.",
-          { key: "track_everyday_junk", type: "toggle", value: Boolean(ws.track_everyday_junk) }
+          "Keep minor trinkets and odds-and-ends in your inventory."
         )}
       </div>
     `;
