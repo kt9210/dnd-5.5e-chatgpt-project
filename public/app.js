@@ -2751,7 +2751,7 @@ function renderDashboard() {
           const clean = match[0].trim().replace(/\.$/, "");
           return clean.charAt(0).toUpperCase() + clean.slice(1);
         }
-        return "DM-triggered (see notes)";
+        return "";
       };
 
       const renderClockRows = (items, emptyText, clickable = false) => items.length
@@ -2768,7 +2768,7 @@ function renderDashboard() {
                 <div>${clickable
                   ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`
                   : `<strong>${esc(q.title)}</strong>`} <span class="badge">${esc(q.status || "active")}</span></div>
-                <div class="tile-sub" style="margin-top:3px;"><strong>${cur} / ${max} ticks</strong> (${remaining} left) · <span>Changes: ${esc(cadence)}</span></div>
+                <div class="tile-sub" style="margin-top:3px;"><strong>${cur} / ${max} ticks</strong> (${remaining} left)${cadence ? ` · <span>Changes: ${esc(cadence)}</span>` : ""}</div>
                 ${q.notes ? `<div class="tile-sub" style="margin-top:3px; line-height:1.45;">${esc(q.notes)}</div>` : ""}
               </div>
             </div>
