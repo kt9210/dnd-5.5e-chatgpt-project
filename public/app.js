@@ -2062,6 +2062,7 @@ function renderDashboard() {
 
   const tabList = [
     ["main", "Main Campaign"],
+    ["character", "Character"],
     ["world", "World"],
     ["locations", "Locations"],
     ["npcs", "NPCs"],
@@ -2080,6 +2081,10 @@ function renderDashboard() {
     const totalSp = invItems.reduce((sum, it) => sum + (Number(it.value_sp) || 0) * (Number(it.quantity) || 1), 0);
     const totalCp = invItems.reduce((sum, it) => sum + (Number(it.value_cp) || 0) * (Number(it.quantity) || 1), 0);
     const companions = (d.npcs || []).filter((n) => n.is_companion);
+    const npcById = new Map((d.npcs || []).map((n) => [n.id, n]));
+    const locList = d.locations || [];
+    const npcList = d.npcs || [];
+    const shopList = d.shops || [];
 
     bodyHtml = `
       <div class="card">
@@ -2089,16 +2094,39 @@ function renderDashboard() {
             <h3 style="margin:0;">${esc(c.campaign_name)} <span class="badge">${esc(c.status || "active")}</span> ${c.is_locked ? '<span class="badge ok">Locked</span>' : '<span class="badge warn">Draft</span>'}</h3>
             <div class="tile-sub" style="margin-top:4px;">Setting: <strong>${esc(c.setting_name || "Unset")}</strong> · AP: ${esc(c.adventure_path_title || "None")} · Save: <strong>${esc(c.active_save_id || "none")}</strong></div>
             ${c.adventure_hook ? `<div class="tile-sub" style="margin-top:4px;">Hook: ${esc(c.adventure_hook)}</div>` : ""}
-            <div style="margin-top:8px;">PC: <strong>${esc(ch.character_name || "None")}</strong> (${esc(ch.species_or_lineage || "")} ${esc(ch.class_name || "")}${ch.subclass_name ? ` — ${esc(ch.subclass_name)}` : ""} Lv.${esc(ch.level || 1)}) · HP ${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)} (Temp ${esc(ch.temp_hp ?? 0)})</div>
+            <div style="margin-top:8px;">
+              PC: <button type="button" class="link-btn" onclick="state.activeTab='character'; render();"><strong>${esc(ch.character_name || "None")}</strong> → Character Sheet</button>
+              (${esc(ch.species_or_lineage || "")} ${esc(ch.class_name || "")}${ch.subclass_name ? ` — ${esc(ch.subclass_name)}` : ""} Lv.${esc(ch.level || 1)}) · HP ${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)} (Temp ${esc(ch.temp_hp ?? 0)})
+            </div>
             <div class="tile-sub" style="margin-top:6px;">
-              Atlas:
-              <button type="button" class="link-btn" onclick="state.activeTab='world'; render();">World</button> ·
-              <button type="button" class="link-btn" onclick="state.activeTab='locations'; render();">${(d.locations || []).length} Locations</button> ·
-              <button type="button" class="link-btn" onclick="state.activeTab='npcs'; render();">${(d.npcs || []).length} NPCs</button> ·
-              <button type="button" class="link-btn" onclick="state.activeTab='shops'; render();">${(d.shops || []).length} Shops</button>
-              · Coinage (No Weight): <strong>${esc(totalGp.toFixed(0))} gp</strong> / <strong>${esc(totalSp)} sp</strong> / <strong>${esc(totalCp)} cp</strong>
+              Coinage (No Weight): <strong>${esc(totalGp.toFixed(0))} gp</strong> / <strong>${esc(totalSp)} sp</strong> / <strong>${esc(totalCp)} cp</strong>
             </div>
             ${companions.length ? `<div class="tile-sub" style="margin-top:4px;">Companions: ${companions.map((n) => `<button type="button" class="link-btn" onclick="state.focusNpcId='${esc(n.id)}'; state.activeTab='npcs'; render();">${esc(n.name)}</button>`).join(", ")}</div>` : ""}
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Campaign Atlas</h3>
+        <div class="tile-sub" style="margin-bottom:10px;">
+          Current World: <button type="button" class="link-btn" onclick="state.activeTab='world'; render();"><strong>${esc(c.setting_name || "World State")}</strong></button>
+          · Current Location: <strong>${esc(ws.current_location_name || "Unknown")}</strong>
+        </div>
+        <div class="row" style="align-items:flex-start; gap:14px;">
+          <div style="min-width:0; flex:1;">
+            <div style="font-weight:700; margin-bottom:4px;">Locations (${locList.length})</div>
+            ${locList.map((loc) => `<div style="margin-bottom:4px;"><button type="button" class="link-btn" onclick="state.focusLocationId='${esc(loc.id)}'; state.activeTab='locations'; render();">${esc(loc.name)}</button> <span class="badge">${esc(loc.location_type || "location")}</span></div>`).join("") || '<div class="empty">No locations yet</div>'}
+          </div>
+          <div style="min-width:0; flex:1;">
+            <div style="font-weight:700; margin-bottom:4px;">NPCs (${npcList.length})</div>
+            ${npcList.map((npc) => `<div style="margin-bottom:4px;"><button type="button" class="link-btn" onclick="state.focusNpcId='${esc(npc.id)}'; state.activeTab='npcs'; render();">${esc(npc.name)}</button> ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""}</div>`).join("") || '<div class="empty">No NPCs yet</div>'}
+          </div>
+          <div style="min-width:0; flex:1;">
+            <div style="font-weight:700; margin-bottom:4px;">Shops (${shopList.length})</div>
+            ${shopList.map((sh) => {
+              const owner = sh.owner_npc_id ? npcById.get(sh.owner_npc_id) : null;
+              const ownerName = owner?.name || sh.owner_name || "";
+              return `<div style="margin-bottom:4px;"><button type="button" class="link-btn" onclick="state.focusShopId='${esc(sh.id)}'; state.activeTab='shops'; render();">${esc(sh.shop_name)}</button>${ownerName ? ` <span class="tile-sub">(${esc(ownerName)})</span>` : ""}</div>`;
+            }).join("") || '<div class="empty">No shops yet</div>'}
           </div>
         </div>
       </div>
@@ -2116,6 +2144,54 @@ function renderDashboard() {
           Latest: <strong>${esc(latestSave?.save_id || c.active_save_id || "none")}</strong> (${esc(latestSave?.save_status || "unknown")})
           · Unresolved failures: <strong>${unresolvedSaves.length}</strong>
         </div>
+      </div>
+    `;
+  } else if (state.activeTab === "character") {
+    const res = (ch.class_resources_json && typeof ch.class_resources_json === "object") ? ch.class_resources_json : {};
+    const invItems = d.inventory_items || [];
+    const conditions = Array.isArray(ch.conditions_json) ? ch.conditions_json : [];
+    const abilities = [
+      ["STR", ch.str_score ?? ch.base_str ?? 10],
+      ["DEX", ch.dex_score ?? ch.base_dex ?? 10],
+      ["CON", ch.con_score ?? ch.base_con ?? 10],
+      ["INT", ch.int_score ?? ch.base_int ?? 10],
+      ["WIS", ch.wis_score ?? ch.base_wis ?? 10],
+      ["CHA", ch.cha_score ?? ch.base_cha ?? 10]
+    ];
+    const fmtMod = (score) => {
+      const mod = Math.floor((Number(score || 10) - 10) / 2);
+      return mod >= 0 ? `+${mod}` : `${mod}`;
+    };
+    bodyHtml = `
+      <div class="card">
+        <div class="row" style="align-items:flex-start; gap:14px;">
+          ${renderArtThumb(ch.character_image_url, ch.character_name || "PC", "pc", "lg", ch.character_image_key || "")}
+          <div style="min-width:0; flex:1;">
+            <h3 style="margin:0;">${esc(ch.character_name || "Unnamed Adventurer")} <span class="badge">Lv.${esc(ch.level || 1)}</span> <span class="badge">Prof +${esc(ch.proficiency_bonus || 2)}</span> ${ch.is_locked ? '<span class="badge ok">Locked</span>' : '<span class="badge warn">Draft</span>'}</h3>
+            <div class="tile-sub" style="margin-top:4px;">${esc(ch.species_or_lineage || "Unknown")} · ${esc(ch.class_name || "Adventurer")}${ch.subclass_name ? ` (${esc(ch.subclass_name)})` : ""}${res.background_name ? ` · Background: ${esc(res.background_name)}` : ""}</div>
+            <div style="margin-top:8px;">HP: <strong>${esc(ch.current_hp ?? 0)} / ${esc(ch.max_hp ?? 0)}</strong> (Temp ${esc(ch.temp_hp ?? 0)}) · XP: <strong>${esc(ch.xp ?? 0)}</strong> · Starting Gold Left: <strong>${esc(ch.remaining_starting_gold_gp ?? 0)} gp</strong></div>
+            ${ch.backstory ? `<div class="tile-sub" style="margin-top:6px;">${esc(ch.backstory)}</div>` : ""}
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Ability Scores</h3>
+        <div class="row" style="flex-wrap:wrap; gap:10px;">
+          ${abilities.map(([abbr, val]) => `<div class="tile" style="min-width:92px;"><div class="tile-sub">${abbr}</div><div style="font-weight:700;">${esc(val)} (${fmtMod(val)})</div></div>`).join("")}
+        </div>
+        ${conditions.length ? `<div class="tile-sub" style="margin-top:8px;">Conditions: ${conditions.map((cd) => `<span class="badge warn">${esc(typeof cd === "string" ? cd : cd.name || "Condition")}</span>`).join(" ")}</div>` : ""}
+      </div>
+      <div class="card">
+        <h3>Inventory &amp; Coinage (No Coin Weight · CP/SP/GP Only)</h3>
+        ${invItems.length
+          ? invItems.map((it) => {
+              const parts = [];
+              if (Number(it.value_gp) > 0) parts.push(`${esc(it.value_gp)} gp`);
+              if (Number(it.value_sp) > 0) parts.push(`${esc(it.value_sp)} sp`);
+              if (Number(it.value_cp) > 0) parts.push(`${esc(it.value_cp)} cp`);
+              return `<div style="margin-bottom:4px;"><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity || 1)} <span class="badge">${esc(it.item_category || "gear")}</span>${parts.length ? ` — ${parts.join(", ")}` : ""}${it.notes ? `<div class="tile-sub">${esc(it.notes)}</div>` : ""}</div>`;
+            }).join("")
+          : '<div class="empty">No inventory items recorded yet</div>'}
       </div>
     `;
   } else if (state.activeTab === "world") {
