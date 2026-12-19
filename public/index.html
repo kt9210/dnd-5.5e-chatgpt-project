@@ -54,6 +54,26 @@
       border-color: var(--accent);
     }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .link-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      min-height: 0;
+      color: var(--accent);
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+    }
+    .link-btn:hover { color: #f6c964; }
+    button.card {
+      transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+    }
+    button.card:hover {
+      border-color: var(--accent);
+      background: #1d212b;
+      transform: translateY(-1px);
+    }
     main { max-width: 1180px; margin: 0 auto; padding: 24px; }
     h2 { font-size: 1.05rem; margin: 24px 0 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
     h3 { margin: 0 0 10px; font-size: 1rem; }
@@ -399,8 +419,8 @@
       h2 { font-size: 1.15rem; }
       h3 { font-size: 1.12rem; }
       .tile-sub { font-size: 0.96rem; }
-      .tabs { flex-wrap: wrap; overflow-x: visible; }
-      .tabs button { font-size: 1rem; padding: 9px 15px; }
+      .tabs { flex-wrap: wrap; overflow-x: visible; gap: 6px; }
+      .tabs button { font-size: 0.92rem; padding: 8px 11px; }
       button { font-size: 0.98rem; }
       .badge { font-size: 0.8rem; }
       .gear-table { font-size: 0.95rem; }
