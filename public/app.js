@@ -2714,15 +2714,49 @@ function renderDashboard() {
         </div>
       `;
     } else {
+      const renderClockDialSvg = (curRaw, maxRaw, accentColor = "#c99b4e") => {
+        const max = Math.max(1, Number(maxRaw) || 4);
+        const cur = Math.max(0, Math.min(max, Number(curRaw) || 0));
+        const r = 17;
+        const cx = 21;
+        const cy = 21;
+        const segments = [];
+        for (let i = 0; i < max; i++) {
+          const a0 = (i / max) * Math.PI * 2 - Math.PI / 2;
+          const a1 = ((i + 1) / max) * Math.PI * 2 - Math.PI / 2;
+          const x0 = cx + r * Math.cos(a0);
+          const y0 = cy + r * Math.sin(a0);
+          const x1 = cx + r * Math.cos(a1);
+          const y1 = cy + r * Math.sin(a1);
+          const largeArc = (a1 - a0) > Math.PI ? 1 : 0;
+          const filled = i < cur;
+          const d = `M ${cx} ${cy} L ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x1.toFixed(2)} ${y1.toFixed(2)} Z`;
+          segments.push(`<path d="${d}" fill="${filled ? accentColor : "rgba(148,163,184,0.14)"}" stroke="rgba(15,23,42,0.85)" stroke-width="1.25" />`);
+        }
+        return `
+          <svg width="42" height="42" viewBox="0 0 42 42" aria-label="${cur} of ${max} clock segments" style="flex-shrink:0;">
+            ${segments.join("")}
+            <circle cx="${cx}" cy="${cy}" r="17" fill="none" stroke="rgba(226,232,240,0.45)" stroke-width="1.2" />
+            <circle cx="${cx}" cy="${cy}" r="2.2" fill="#f8fafc" />
+          </svg>
+        `;
+      };
+
       const renderClockRows = (items, emptyText, clickable = false) => items.length
-        ? items.map((q) => `
-            <div style="padding:8px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
-              <div>${clickable
-                ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`
-                : `<strong>${esc(q.title)}</strong>`} <span class="badge">${esc(q.status || "active")}</span></div>
-              <div class="tile-sub" style="margin-top:2px;">${esc(q.progress_current ?? 0)} / ${esc(q.progress_max ?? 1)}${q.notes ? ` · ${esc(q.notes)}` : ""}</div>
+        ? items.map((q) => {
+            const accent = clickable ? "#7dd3fc" : "var(--accent, #c99b4e)";
+            return `
+            <div class="row" style="align-items:center; gap:12px; padding:9px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
+              ${renderClockDialSvg(q.progress_current ?? 0, q.progress_max ?? 1, accent)}
+              <div style="min-width:0; flex:1;">
+                <div>${clickable
+                  ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`
+                  : `<strong>${esc(q.title)}</strong>`} <span class="badge">${esc(q.status || "active")}</span></div>
+                <div class="tile-sub" style="margin-top:2px;">${esc(q.progress_current ?? 0)} / ${esc(q.progress_max ?? 1)}${q.notes ? ` · ${esc(q.notes)}` : ""}</div>
+              </div>
             </div>
-          `).join("")
+          `;
+          }).join("")
         : `<div class="empty">${emptyText}</div>`;
 
       bodyHtml = `
