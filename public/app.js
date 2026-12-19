@@ -2537,15 +2537,17 @@ function renderDashboard() {
       const locShops = (d.shops || []).filter((s) => s.location_id === loc.id || (s.location_name && loc.name && s.location_name.toLowerCase() === loc.name.toLowerCase()));
       const locNpcs = (d.npcs || []).filter((n) => n.location_id === loc.id || (n.current_location_name && loc.name && n.current_location_name.toLowerCase() === loc.name.toLowerCase()));
       return `
-      <div class="card row" style="align-items:center; justify-content:space-between; gap:14px;">
-        <div class="row" style="align-items:center; gap:12px; min-width:0; flex:1;">
-          ${renderArtThumb(loc.image_url, loc.name, "pc", "", loc.image_key || "")}
-          <div style="min-width:0; flex:1;">
-            <div style="font-weight:700;">${esc(loc.name)} <span class="badge">${esc(loc.location_type || "location")}</span></div>
-            <div class="tile-sub" style="margin-top:3px;">${locNpcs.length} NPC${locNpcs.length === 1 ? "" : "s"} · ${locShops.length} Shop${locShops.length === 1 ? "" : "s"}</div>
+      <div class="card" style="cursor:pointer;" onclick="state.popupEntity={type:'location',id:'${esc(loc.id)}',returnTo:null}; render();">
+        <div class="row" style="align-items:center; justify-content:space-between; gap:14px;">
+          <div class="row" style="align-items:center; gap:12px; min-width:0; flex:1;">
+            ${renderArtThumb(loc.image_url, loc.name, "pc", "", loc.image_key || "")}
+            <div style="min-width:0; flex:1;">
+              <div style="font-weight:700;">${esc(loc.name)} <span class="badge">${esc(loc.location_type || "location")}</span></div>
+              <div class="tile-sub" style="margin-top:3px;">${locNpcs.length} NPC${locNpcs.length === 1 ? "" : "s"} · ${locShops.length} Shop${locShops.length === 1 ? "" : "s"}</div>
+            </div>
           </div>
+          <span class="tile-sub" style="font-size:0.82rem; color:var(--accent);">View Details →</span>
         </div>
-        <button type="button" class="btn secondary" onclick="state.popupEntity={type:'location',id:'${esc(loc.id)}'}; render();">Open Pop-Up →</button>
       </div>
     `;
     }).join("") || '<div class="empty">No locations discovered yet</div>';
@@ -2554,15 +2556,17 @@ function renderDashboard() {
     bodyHtml = npcList.map((npc) => {
       const isFocused = state.focusNpcId && state.focusNpcId === npc.id;
       return `
-      <div class="card row" style="align-items:center; justify-content:space-between; gap:14px; ${isFocused ? "border:1px solid var(--accent, #c99b4e);" : ""}">
-        <div class="row" style="align-items:center; gap:12px; min-width:0; flex:1;">
-          ${renderArtThumb(npc.image_url, npc.name, "pc", "", npc.image_key || "")}
-          <div style="min-width:0; flex:1;">
-            <div style="font-weight:700;">${esc(npc.name)} ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""} <span class="badge">${esc(npc.relationship_status)}</span></div>
-            <div class="tile-sub" style="margin-top:3px;">${esc(npc.current_location_name || "Unknown")} · Trust ${esc(npc.trust_score ?? 0)}${npc.is_companion ? ` · Companion (${esc(npc.companion_status || "traveling")})` : ""}</div>
+      <div class="card" style="cursor:pointer; ${isFocused ? "border:1px solid var(--accent, #c99b4e);" : ""}" onclick="state.popupEntity={type:'npc',id:'${esc(npc.id)}',returnTo:null}; render();">
+        <div class="row" style="align-items:center; justify-content:space-between; gap:14px;">
+          <div class="row" style="align-items:center; gap:12px; min-width:0; flex:1;">
+            ${renderArtThumb(npc.image_url, npc.name, "pc", "", npc.image_key || "")}
+            <div style="min-width:0; flex:1;">
+              <div style="font-weight:700;">${esc(npc.name)} ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""} <span class="badge">${esc(npc.relationship_status)}</span></div>
+              <div class="tile-sub" style="margin-top:3px;">${esc(npc.current_location_name || "Unknown")} · Trust ${esc(npc.trust_score ?? 0)}${npc.is_companion ? ` · Companion (${esc(npc.companion_status || "traveling")})` : ""}</div>
+            </div>
           </div>
+          <span class="tile-sub" style="font-size:0.82rem; color:var(--accent);">View Details →</span>
         </div>
-        <button type="button" class="btn secondary" onclick="state.popupEntity={type:'npc',id:'${esc(npc.id)}'}; render();">Open Pop-Up →</button>
       </div>
     `;
     }).join("") || '<div class="empty">No NPCs met yet</div>';
@@ -2572,15 +2576,17 @@ function renderDashboard() {
       const stock = Array.isArray(sh.stock_json) ? sh.stock_json : [];
       const isFocused = state.focusShopId && state.focusShopId === sh.id;
       return `
-      <div class="card row" style="align-items:center; justify-content:space-between; gap:14px; ${isFocused ? "border:1px solid var(--accent, #c99b4e);" : ""}">
-        <div class="row" style="align-items:center; gap:12px; min-width:0; flex:1;">
-          ${renderArtThumb(sh.image_url, sh.shop_name, "pc", "", sh.image_key || "")}
-          <div style="min-width:0; flex:1;">
-            <div style="font-weight:700;">${esc(sh.shop_name)} <span class="badge">${stock.length} items</span></div>
-            <div class="tile-sub" style="margin-top:3px;">${esc(sh.location_name || "Unknown")}${sh.hours_or_notes ? ` · ${esc(sh.hours_or_notes)}` : ""}</div>
+      <div class="card" style="cursor:pointer; ${isFocused ? "border:1px solid var(--accent, #c99b4e);" : ""}" onclick="state.popupEntity={type:'shop',id:'${esc(sh.id)}',returnTo:null}; render();">
+        <div class="row" style="align-items:center; justify-content:space-between; gap:14px;">
+          <div class="row" style="align-items:center; gap:12px; min-width:0; flex:1;">
+            ${renderArtThumb(sh.image_url, sh.shop_name, "pc", "", sh.image_key || "")}
+            <div style="min-width:0; flex:1;">
+              <div style="font-weight:700;">${esc(sh.shop_name)} <span class="badge">${stock.length} items</span></div>
+              <div class="tile-sub" style="margin-top:3px;">${esc(sh.location_name || "Unknown")}${sh.hours_or_notes ? ` · ${esc(sh.hours_or_notes)}` : ""}</div>
+            </div>
           </div>
+          <span class="tile-sub" style="font-size:0.82rem; color:var(--accent);">View Details →</span>
         </div>
-        <button type="button" class="btn secondary" onclick="state.popupEntity={type:'shop',id:'${esc(sh.id)}'}; render();">Open Pop-Up →</button>
       </div>
     `;
     }).join("") || '<div class="empty">No shops discovered yet</div>';
@@ -3198,11 +3204,19 @@ function renderEntityPopup() {
   if (!pop || !d) return "";
   const closeFn = "state.popupEntity=null; render();";
 
+  const backBtn = (returnTo) => {
+    if (!returnTo) return "";
+    const retLabel = returnTo.label || "Back";
+    const retObj = JSON.stringify({ type: returnTo.type, id: returnTo.id, returnTo: null }).replace(/"/g, "&quot;");
+    return `<button type="button" class="filter-chip active" onclick="state.popupEntity=${retObj}; render();">← Back to ${esc(retLabel)}</button>`;
+  };
+
   if (pop.type === "location") {
     const loc = (d.locations || []).find((l) => l.id === pop.id);
     if (!loc) return "";
     const locShops = (d.shops || []).filter((s) => s.location_id === loc.id || (s.location_name && loc.name && s.location_name.toLowerCase() === loc.name.toLowerCase()));
     const locNpcs = (d.npcs || []).filter((n) => n.location_id === loc.id || (n.current_location_name && loc.name && n.current_location_name.toLowerCase() === loc.name.toLowerCase()));
+    const locReturn = JSON.stringify({ type: "location", id: loc.id, label: loc.name }).replace(/"/g, "&quot;");
     return `
       <div style="position:fixed; inset:0; z-index:997; background:rgba(7,9,14,0.82); backdrop-filter:blur(6px); overflow-y:auto; padding:24px 16px;" onclick="${closeFn}">
         <div class="card" style="max-width:680px; margin:24px auto; border:1px solid var(--accent, #c99b4e); background:#111622;" onclick="event.stopPropagation();">
@@ -3217,12 +3231,39 @@ function renderEntityPopup() {
                 </div>
               </div>
             </div>
-            <button type="button" class="link-btn" onclick="${closeFn}">✕ Close</button>
+            <div class="row" style="gap:8px; align-items:center;">
+              ${backBtn(pop.returnTo)}
+              <button type="button" class="link-btn" onclick="${closeFn}">✕ Close</button>
+            </div>
           </div>
           <div class="tile-sub" style="margin-top:14px; line-height:1.6;">${esc(loc.summary || loc.notes || "No summary recorded yet.")}</div>
           ${loc.notes && loc.summary ? `<div class="tile-sub" style="margin-top:8px;">Notes: ${esc(loc.notes)}</div>` : ""}
-          ${locNpcs.length ? `<div class="tile-sub" style="margin-top:12px;">NPCs here: ${locNpcs.map((n) => `<button type="button" class="link-btn" onclick="state.activeTab='npcs'; state.focusNpcId='${esc(n.id)}'; state.popupEntity={type:'npc',id:'${esc(n.id)}'}; render();">${esc(n.name)} →</button>`).join(" ")}</div>` : ""}
-          ${locShops.length ? `<div class="tile-sub" style="margin-top:8px;">Shops here: ${locShops.map((s) => `<button type="button" class="link-btn" onclick="state.activeTab='shops'; state.focusShopId='${esc(s.id)}'; state.popupEntity={type:'shop',id:'${esc(s.id)}'}; render();">${esc(s.shop_name)} →</button>`).join(", ")}</div>` : ""}
+          ${locNpcs.length ? `
+            <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.18);">
+              <div class="tile-sub" style="font-weight:700; margin-bottom:6px; color:var(--accent);">NPCs Here (${locNpcs.length})</div>
+              <div class="row" style="gap:8px; flex-wrap:wrap;">
+                ${locNpcs.map((n) => `
+                  <div class="card" style="padding:8px 12px; cursor:pointer; margin:0; flex:1; min-width:200px;" onclick="state.popupEntity={type:'npc',id:'${esc(n.id)}',returnTo:${locReturn}}; render();">
+                    <div style="font-weight:700; font-size:0.9rem;">${esc(n.name)}</div>
+                    <div class="tile-sub" style="font-size:0.78rem;">${esc(n.role_or_title || n.relationship_status || "NPC")} · Trust ${esc(n.trust_score ?? 0)}</div>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          ` : ""}
+          ${locShops.length ? `
+            <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.18);">
+              <div class="tile-sub" style="font-weight:700; margin-bottom:6px; color:var(--accent);">Shops Here (${locShops.length})</div>
+              <div class="row" style="gap:8px; flex-wrap:wrap;">
+                ${locShops.map((s) => `
+                  <div class="card" style="padding:8px 12px; cursor:pointer; margin:0; flex:1; min-width:200px;" onclick="state.popupEntity={type:'shop',id:'${esc(s.id)}',returnTo:${locReturn}}; render();">
+                    <div style="font-weight:700; font-size:0.9rem;">${esc(s.shop_name)}</div>
+                    <div class="tile-sub" style="font-size:0.78rem;">${Array.isArray(s.stock_json) ? s.stock_json.length : 0} items${s.hours_or_notes ? ` · ${esc(s.hours_or_notes)}` : ""}</div>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          ` : ""}
         </div>
       </div>
     `;
@@ -3233,6 +3274,8 @@ function renderEntityPopup() {
     if (!npc) return "";
     const details = Array.isArray(npc.learned_details_json) ? npc.learned_details_json : [];
     const ownedShops = (d.shops || []).filter((s) => s.owner_npc_id === npc.id);
+    const homeLoc = (d.locations || []).find((l) => l.id === npc.location_id || (l.name && npc.current_location_name && l.name.toLowerCase() === npc.current_location_name.toLowerCase()));
+    const npcReturn = JSON.stringify({ type: "npc", id: npc.id, label: npc.name }).replace(/"/g, "&quot;");
     return `
       <div style="position:fixed; inset:0; z-index:997; background:rgba(7,9,14,0.82); backdrop-filter:blur(6px); overflow-y:auto; padding:24px 16px;" onclick="${closeFn}">
         <div class="card" style="max-width:680px; margin:24px auto; border:1px solid var(--accent, #c99b4e); background:#111622;" onclick="event.stopPropagation();">
@@ -3248,12 +3291,27 @@ function renderEntityPopup() {
                 </div>
               </div>
             </div>
-            <button type="button" class="link-btn" onclick="${closeFn}">✕ Close</button>
+            <div class="row" style="gap:8px; align-items:center;">
+              ${backBtn(pop.returnTo)}
+              <button type="button" class="link-btn" onclick="${closeFn}">✕ Close</button>
+            </div>
           </div>
-          <div class="tile-sub" style="margin-top:12px;">Location: ${esc(npc.current_location_name || "Unknown")} · Companion: ${npc.is_companion ? `Yes (${esc(npc.companion_status || "traveling")})` : "No"}</div>
+          <div class="tile-sub" style="margin-top:12px;">Location: ${homeLoc ? `<button type="button" class="link-btn" onclick="state.popupEntity={type:'location',id:'${esc(homeLoc.id)}',returnTo:${npcReturn}}; render();">${esc(homeLoc.name)} →</button>` : esc(npc.current_location_name || "Unknown")} · Companion: ${npc.is_companion ? `Yes (${esc(npc.companion_status || "traveling")})` : "No"}</div>
           ${details.length ? `<ul style="margin:8px 0 0 18px; padding:0;">${details.map((item) => `<li class="tile-sub">${esc(item)}</li>`).join("")}</ul>` : ""}
           ${npc.notes ? `<div class="tile-sub" style="margin-top:10px;">Notes: ${esc(npc.notes)}</div>` : ""}
-          ${ownedShops.length ? `<div class="tile-sub" style="margin-top:10px;">Owns: ${ownedShops.map((s) => `<button type="button" class="link-btn" onclick="state.activeTab='shops'; state.focusShopId='${esc(s.id)}'; state.popupEntity={type:'shop',id:'${esc(s.id)}'}; render();">${esc(s.shop_name)} →</button>`).join(", ")}</div>` : ""}
+          ${ownedShops.length ? `
+            <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.18);">
+              <div class="tile-sub" style="font-weight:700; margin-bottom:6px; color:var(--accent);">Shops Owned (${ownedShops.length})</div>
+              <div class="row" style="gap:8px; flex-wrap:wrap;">
+                ${ownedShops.map((s) => `
+                  <div class="card" style="padding:8px 12px; cursor:pointer; margin:0; flex:1; min-width:200px;" onclick="state.popupEntity={type:'shop',id:'${esc(s.id)}',returnTo:${npcReturn}}; render();">
+                    <div style="font-weight:700; font-size:0.9rem;">${esc(s.shop_name)}</div>
+                    <div class="tile-sub" style="font-size:0.78rem;">${Array.isArray(s.stock_json) ? s.stock_json.length : 0} items</div>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          ` : ""}
         </div>
       </div>
     `;
@@ -3267,6 +3325,8 @@ function renderEntityPopup() {
     const ownerLabel = owner?.name || sh.owner_name || "Unassigned";
     const ownerRole = owner?.role_or_title || sh.owner_role || "";
     const stock = Array.isArray(sh.stock_json) ? sh.stock_json : [];
+    const shopLoc = (d.locations || []).find((l) => l.id === sh.location_id || (l.name && sh.location_name && l.name.toLowerCase() === sh.location_name.toLowerCase()));
+    const shopReturn = JSON.stringify({ type: "shop", id: sh.id, label: sh.shop_name }).replace(/"/g, "&quot;");
     return `
       <div style="position:fixed; inset:0; z-index:997; background:rgba(7,9,14,0.82); backdrop-filter:blur(6px); overflow-y:auto; padding:24px 16px;" onclick="${closeFn}">
         <div class="card" style="max-width:680px; margin:24px auto; border:1px solid var(--accent, #c99b4e); background:#111622;" onclick="event.stopPropagation();">
@@ -3281,11 +3341,14 @@ function renderEntityPopup() {
                 </div>
               </div>
             </div>
-            <button type="button" class="link-btn" onclick="${closeFn}">✕ Close</button>
+            <div class="row" style="gap:8px; align-items:center;">
+              ${backBtn(pop.returnTo)}
+              <button type="button" class="link-btn" onclick="${closeFn}">✕ Close</button>
+            </div>
           </div>
-          <div class="tile-sub" style="margin-top:12px;">Location: ${esc(sh.location_name || "Unknown")}${sh.hours_or_notes ? ` · ${esc(sh.hours_or_notes)}` : ""}</div>
+          <div class="tile-sub" style="margin-top:12px;">Location: ${shopLoc ? `<button type="button" class="link-btn" onclick="state.popupEntity={type:'location',id:'${esc(shopLoc.id)}',returnTo:${shopReturn}}; render();">${esc(shopLoc.name)} →</button>` : esc(sh.location_name || "Unknown")}${sh.hours_or_notes ? ` · ${esc(sh.hours_or_notes)}` : ""}</div>
           <div class="tile-sub" style="margin-top:6px;">Shop Owner: ${owner
-            ? `<button type="button" class="link-btn" onclick="state.activeTab='npcs'; state.focusNpcId='${esc(owner.id)}'; state.popupEntity={type:'npc',id:'${esc(owner.id)}'}; render();"><strong>${esc(ownerLabel)}</strong>${ownerRole ? ` (${esc(ownerRole)})` : ""} →</button>`
+            ? `<button type="button" class="link-btn" onclick="state.popupEntity={type:'npc',id:'${esc(owner.id)}',returnTo:${shopReturn}}; render();"><strong>${esc(ownerLabel)}</strong>${ownerRole ? ` (${esc(ownerRole)})` : ""} →</button>`
             : `<strong>${esc(ownerLabel)}</strong>${ownerRole ? ` (${esc(ownerRole)})` : ""}`}</div>
           ${stock.length ? `
             <div style="margin-top:10px;">
