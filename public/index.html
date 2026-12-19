@@ -20,10 +20,12 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      font-family: Arial, Helvetica, "Liberation Sans", sans-serif;
+      font-size: 17px;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.5;
+      line-height: 1.58;
+      -webkit-text-size-adjust: 100%;
     }
     header {
       display: flex;
@@ -88,15 +90,19 @@
     }
     .icon-box img { width: 100%; height: 100%; object-fit: cover; }
     .tile-title { font-weight: 700; font-size: 0.98rem; }
-    .tile-sub { color: var(--muted); font-size: 0.85rem; }
+    .tile-sub { color: var(--muted); font-size: 0.92rem; }
     .tabs {
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
       gap: 8px;
       margin-bottom: 18px;
       border-bottom: 1px solid var(--border);
       padding-bottom: 10px;
     }
+    .tabs button { flex-shrink: 0; min-height: 44px; font-size: 0.95rem; }
     .tabs button.active {
       background: var(--accent-soft);
       border-color: var(--accent);
