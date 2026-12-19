@@ -595,16 +595,14 @@ function selectWorldCardByIndex(idx) {
   const worlds = Array.isArray(state.presets?.preset_worlds) ? state.presets.preset_worlds : [];
   const w = worlds[Number(idx)];
   if (!w) return;
-  const alreadyPicked = !state.draftNew.isHomebrew && state.draftNew.worldSelection === w.world_name;
   state.draftNew.worldSelection = w.world_name;
   state.draftNew.isHomebrew = false;
-  state.worldBannerExpanded = alreadyPicked ? !state.worldBannerExpanded : true;
   const aps = getFilteredAps(w.world_name);
   if (state.draftNew.adventurePathKey && !aps.some((a) => a.ap_key === state.draftNew.adventurePathKey)) {
     state.draftNew.adventurePathKey = "";
     state.draftNew.hookMode = "random_hook";
   }
-  render();
+  openWorldReader(w.world_key || w.world_name, w.world_name);
 }
 
 function onNewWorldChange(val) {
@@ -940,13 +938,12 @@ function renderNewCampaignPanel() {
             </div>
             <div class="world-card-h-meta">
               <span class="badge info">${esc(primaryTheme)}</span>
-              <span class="badge">${picked && state.worldBannerExpanded ? "Open ▲" : "Lore ▼"}</span>
+              <span class="badge">Lore ↗</span>
             </div>
           </button>
-          ${showDrawer ? renderWorldDrawer(w.world_name, w.summary || descriptor.summary, tags, w.world_key || w.world_name) : ""}
         `;
       }).join("")}
-      <button type="button" class="world-card-h ${d.isHomebrew ? "selected" : ""}" onclick="onNewWorldChange('__homebrew__'); state.worldBannerExpanded = ${d.isHomebrew ? "!state.worldBannerExpanded" : "true"}; render();">
+      <button type="button" class="world-card-h ${d.isHomebrew ? "selected" : ""}" onclick="state.draftNew.worldSelection='__homebrew__'; state.draftNew.isHomebrew=true; state.draftNew.adventurePathKey=''; state.draftNew.hookMode='random_hook'; openWorldReader('homebrew', d.homebrewName || 'Homebrew World');">
         ${renderArtThumb("", "Homebrew", "homebrew", "sm")}
         <div class="world-card-h-body">
           <div class="world-card-h-title">Homebrew World</div>
@@ -955,10 +952,9 @@ function renderNewCampaignPanel() {
         </div>
         <div class="world-card-h-meta">
           <span class="badge warn">Homebrew</span>
-          <span class="badge">${d.isHomebrew && state.worldBannerExpanded ? "Open ▲" : "Lore ▼"}</span>
+          <span class="badge">Lore ↗</span>
         </div>
       </button>
-      ${d.isHomebrew && state.worldBannerExpanded ? renderWorldDrawer(d.homebrewName || "Homebrew Setting", descriptor.summary, descriptor.tags, "homebrew") : ""}
     </div>
 
     ${d.isHomebrew ? `
