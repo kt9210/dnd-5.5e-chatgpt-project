@@ -711,6 +711,13 @@ function renderNewCampaignPanel() {
 
   const apTabHtml = `
     ${linkedApCardsHtml}
+    <div class="row" style="justify-content:space-between;">
+      <button onclick="state.newCampaignTab='world'; render();">← Back to World</button>
+      <button class="primary" onclick="state.newCampaignTab='hook'; render();">Next: Hook &amp; Tone →</button>
+    </div>
+  `;
+
+  const hookTabHtml = `
     <div class="field">
       <label>Hook Mode (No manual custom hook typing)</label>
       <div class="visual-card-grid">
@@ -735,13 +742,7 @@ function renderNewCampaignPanel() {
         </div>
       ` : `<div class="tile-sub">Using the selected Adventure Path hook. Switch to Random Hook above to pick flavor checkboxes.</div>`}
     </div>
-    <div class="row" style="justify-content:space-between;">
-      <button onclick="state.newCampaignTab='world'; render();">← Back to World</button>
-      <button class="primary" onclick="state.newCampaignTab='rules'; render();">Next: Tone &amp; Rules →</button>
-    </div>
-  `;
 
-  const rulesTabHtml = `
     <div class="field">
       <label>Adventure Style / Power Tone</label>
       <div class="visual-card-grid">
@@ -758,6 +759,13 @@ function renderNewCampaignPanel() {
       </div>
     </div>
 
+    <div class="row" style="justify-content:space-between;">
+      <button onclick="state.newCampaignTab='ap'; render();">← Back to Adventure Path</button>
+      <button class="primary" onclick="state.newCampaignTab='rules'; render();">Next: Roll Mode &amp; Create →</button>
+    </div>
+  `;
+
+  const rulesTabHtml = `
     <div class="field">
       <label>DM Prompt &amp; Roll Mode (Defaults to DM Prompt)</label>
       <div class="visual-card-grid">
@@ -773,7 +781,7 @@ function renderNewCampaignPanel() {
     </div>
 
     <div class="row" style="justify-content:space-between; align-items:center; margin-top:12px;">
-      <button onclick="state.newCampaignTab='ap'; render();">← Back to AP &amp; Hook</button>
+      <button onclick="state.newCampaignTab='hook'; render();">← Back to Hook &amp; Tone</button>
       <button class="primary" onclick="submitNewCampaign()">Create Campaign &amp; Open Builder</button>
     </div>
   `;
@@ -782,19 +790,20 @@ function renderNewCampaignPanel() {
     <div class="card" style="border-color: var(--accent);">
       <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:10px;">
         <div>
-          <h3>Campaign Builder — Visual Card Tabs</h3>
+          <h3>Campaign Builder — Step-by-Step Cards</h3>
           <div class="tile-sub">World: <strong>${esc(d.isHomebrew ? (d.homebrewName || "Homebrew") : d.worldSelection)}</strong> · AP: <strong>${esc(d.adventurePathKey ? (aps.find((a) => a.ap_key === d.adventurePathKey)?.ap_title || d.adventurePathKey) : "Sandbox")}</strong></div>
         </div>
         <button onclick="closeNewCampaignModal()">Close</button>
       </div>
 
       <div class="subtabs">
-        <button type="button" class="subtab-btn ${activeTab === "world" ? "active" : ""}" onclick="state.newCampaignTab='world'; render();">1. World &amp; Setting</button>
-        <button type="button" class="subtab-btn ${activeTab === "ap" ? "active" : ""}" onclick="state.newCampaignTab='ap'; render();">2. Adventure Path &amp; Hook</button>
-        <button type="button" class="subtab-btn ${activeTab === "rules" ? "active" : ""}" onclick="state.newCampaignTab='rules'; render();">3. Tone &amp; Rules</button>
+        <button type="button" class="subtab-btn ${activeTab === "world" ? "active" : ""}" onclick="state.newCampaignTab='world'; render();">1. World</button>
+        <button type="button" class="subtab-btn ${activeTab === "ap" ? "active" : ""}" onclick="state.newCampaignTab='ap'; render();">2. Adventure Path</button>
+        <button type="button" class="subtab-btn ${activeTab === "hook" ? "active" : ""}" onclick="state.newCampaignTab='hook'; render();">3. Hook &amp; Tone</button>
+        <button type="button" class="subtab-btn ${activeTab === "rules" ? "active" : ""}" onclick="state.newCampaignTab='rules'; render();">4. Roll Mode &amp; Create</button>
       </div>
 
-      ${activeTab === "world" ? worldTabHtml : (activeTab === "ap" ? apTabHtml : rulesTabHtml)}
+      ${activeTab === "world" ? worldTabHtml : (activeTab === "ap" ? apTabHtml : (activeTab === "hook" ? hookTabHtml : rulesTabHtml))}
     </div>
   `;
 }
@@ -1124,11 +1133,12 @@ function renderSetup() {
     return true;
   });
 
-  const setupTab = state.setupTab || "identity";
+  const setupTab = state.setupTab || "world";
 
-  const identityTabHtml = `
+  const worldStepHtml = `
     <div class="card">
-      <h3>Campaign Name &amp; Title Mode</h3>
+      <h3>Step 1 — Campaign Title, World &amp; Adventure Path</h3>
+      <label>Campaign Title Mode</label>
       <div class="pill-group">
         <button type="button" class="pill-option ${!f.isCustomName ? "selected" : ""}" onclick="state.setupForm.isCustomName=false; render();">
           <span class="pill-dot"></span>Auto Title (Level — Name — Subclass Class)
@@ -1143,10 +1153,8 @@ function renderSetup() {
           <input id="f-camp-name" value="${esc(f.campaignName)}" oninput="state.setupForm.campaignName=this.value" placeholder="Enter campaign title..." />
         </div>
       ` : ""}
-    </div>
 
-    <div class="card">
-      <h3>World &amp; Adventure Path</h3>
+      <label>World / Setting</label>
       <div class="visual-card-grid">
         ${worlds.map((w) => {
           const picked = f.worldName === w.world_name;
@@ -1234,9 +1242,14 @@ function renderSetup() {
         </div>
       ` : ""}
     </div>
+    <div class="row" style="justify-content:flex-end;">
+      <button class="primary" onclick="state.setupTab='identity'; render();">Next: Identity &amp; Art →</button>
+    </div>
+  `;
 
+  const identityStepHtml = `
     <div class="card">
-      <h3>Character Identity &amp; Origins</h3>
+      <h3>Step 2 — Identity, Portrait &amp; Backstory</h3>
       <div class="row">
         <div class="field">
           <label>Character Name *</label>
@@ -1271,7 +1284,43 @@ function renderSetup() {
         </div>
       </div>
 
-      <label>Species / Lineage *</label>
+      <div class="field">
+        <label>Character Artwork (Optional — Paste URL or Browse Device / Phone)</label>
+        <div class="pill-group">
+          <button type="button" class="pill-option ${f.imageSourceMode !== "browse" ? "selected" : ""}" onclick="state.setupForm.imageSourceMode='url'; render();">
+            <span class="pill-dot"></span>Use Image URL
+          </button>
+          <button type="button" class="pill-option ${f.imageSourceMode === "browse" ? "selected" : ""}" onclick="state.setupForm.imageSourceMode='browse'; render();">
+            <span class="pill-dot"></span>Browse Device / Phone
+          </button>
+        </div>
+        ${f.imageSourceMode === "browse" ? `
+          <div class="row" style="align-items:center;">
+            <input id="f-img-file" type="file" accept="image/*" onchange="handleImageBrowseChange(this)" />
+            ${f.characterImageUrl ? renderArtThumb(f.characterImageUrl, f.characterName || "PC", "pc", "") : ""}
+          </div>
+        ` : `
+          <div class="row" style="align-items:center;">
+            <input id="f-img-url" value="${esc(f.characterImageUrl)}" oninput="state.setupForm.characterImageUrl=this.value; state.setupForm.characterImageKey='';" placeholder="https://example.com/portrait.png" />
+            ${f.characterImageUrl ? renderArtThumb(f.characterImageUrl, f.characterName || "PC", "pc", "") : ""}
+          </div>
+        `}
+      </div>
+
+      <div class="field">
+        <label>Backstory Notes (Optional)</label>
+        <textarea id="f-backstory" rows="3" oninput="state.setupForm.backstory=this.value" placeholder="Optional background story...">${esc(f.backstory)}</textarea>
+      </div>
+    </div>
+    <div class="row" style="justify-content:space-between;">
+      <button onclick="state.setupTab='world'; render();">← Back to World &amp; AP</button>
+      <button class="primary" onclick="state.setupTab='species'; render();">Next: Species →</button>
+    </div>
+  `;
+
+  const speciesStepHtml = `
+    <div class="card">
+      <h3>Step 3 — Species / Lineage *</h3>
       <div class="visual-card-grid">
         ${speciesList.map((sp) => {
           const selected = f.speciesName === sp.display_name;
@@ -1292,7 +1341,16 @@ function renderSetup() {
           `;
         }).join("")}
       </div>
+    </div>
+    <div class="row" style="justify-content:space-between;">
+      <button onclick="state.setupTab='identity'; render();">← Back to Identity &amp; Art</button>
+      <button class="primary" onclick="state.setupTab='class'; render();">Next: Class &amp; Subclass →</button>
+    </div>
+  `;
 
+  const classStepHtml = `
+    <div class="card">
+      <h3>Step 4 — Class &amp; Subclass</h3>
       <label>Class *</label>
       <div class="visual-card-grid">
         ${classesList.map((cls) => {
@@ -1329,7 +1387,16 @@ function renderSetup() {
           `;
         }).join("")}
       </div>
+    </div>
+    <div class="row" style="justify-content:space-between;">
+      <button onclick="state.setupTab='species'; render();">← Back to Species</button>
+      <button class="primary" onclick="state.setupTab='background'; render();">Next: Background &amp; Feat →</button>
+    </div>
+  `;
 
+  const backgroundStepHtml = `
+    <div class="card">
+      <h3>Step 5 — Background &amp; Origin Feat</h3>
       ${backgroundsList.length ? `
         <label>Background (Setting &amp; AP Subsystems Included)</label>
         <div class="visual-card-grid">
@@ -1367,44 +1434,16 @@ function renderSetup() {
           }).join("")}
         </div>
       ` : ""}
-
-      <div class="field">
-        <label>Character Artwork (Optional — Paste URL or Browse Device / Phone)</label>
-        <div class="pill-group">
-          <button type="button" class="pill-option ${f.imageSourceMode !== "browse" ? "selected" : ""}" onclick="state.setupForm.imageSourceMode='url'; render();">
-            <span class="pill-dot"></span>Use Image URL
-          </button>
-          <button type="button" class="pill-option ${f.imageSourceMode === "browse" ? "selected" : ""}" onclick="state.setupForm.imageSourceMode='browse'; render();">
-            <span class="pill-dot"></span>Browse Device / Phone
-          </button>
-        </div>
-        ${f.imageSourceMode === "browse" ? `
-          <div class="row" style="align-items:center;">
-            <input id="f-img-file" type="file" accept="image/*" onchange="handleImageBrowseChange(this)" />
-            ${f.characterImageUrl ? renderArtThumb(f.characterImageUrl, f.characterName || "PC", "pc", "") : ""}
-          </div>
-        ` : `
-          <div class="row" style="align-items:center;">
-            <input id="f-img-url" value="${esc(f.characterImageUrl)}" oninput="state.setupForm.characterImageUrl=this.value; state.setupForm.characterImageKey='';" placeholder="https://example.com/portrait.png" />
-            ${f.characterImageUrl ? renderArtThumb(f.characterImageUrl, f.characterName || "PC", "pc", "") : ""}
-          </div>
-        `}
-      </div>
-
-      <div class="field">
-        <label>Backstory Notes (Optional)</label>
-        <textarea id="f-backstory" rows="2" oninput="state.setupForm.backstory=this.value" placeholder="Optional background story...">${esc(f.backstory)}</textarea>
-      </div>
     </div>
-
-    <div class="row" style="justify-content:flex-end;">
+    <div class="row" style="justify-content:space-between;">
+      <button onclick="state.setupTab='class'; render();">← Back to Class &amp; Subclass</button>
       <button class="primary" onclick="state.setupTab='stats'; render();">Next: Stats &amp; Level →</button>
     </div>
   `;
 
   const statsTabHtml = `
     <div class="card">
-      <h3>Starting Level, Gear Path &amp; Ability Scores</h3>
+      <h3>Step 6 — Starting Level, Gear Path &amp; Ability Scores</h3>
       <label>Starting Level *</label>
       <div class="visual-card-grid">
         <button type="button" class="visual-card ${Number(f.startingLevel) === 1 ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.startingLevel=1; state.setupForm.maxHp=12; render();">
@@ -1480,19 +1519,20 @@ function renderSetup() {
       </div>
     </div>
     <div class="row" style="justify-content:space-between;">
-      <button onclick="state.setupTab='identity'; render();">← Back to Identity &amp; Origins</button>
+      <button onclick="state.setupTab='background'; render();">← Back to Background &amp; Feat</button>
       <button class="primary" onclick="state.setupTab='gear'; render();">Next: Gear &amp; Spells →</button>
     </div>
   `;
 
   const gearTabHtml = `
     <div class="card">
+      <h3>Step 7 — Starter Gear, Armor, Weapons &amp; Spells</h3>
       ${spellsAndGearList.length ? (() => {
         const gearInfo = getAffordableGearItems(f);
         const activeCat = f.gearCategory || "all";
         return `
           <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <label>Starter Gear, Armor, Weapons &amp; Spells (Remaining: ${gearInfo.remaining} gp / ${gearInfo.budget} gp)</label>
+            <label>Remaining Starting Gold: ${gearInfo.remaining} gp / ${gearInfo.budget} gp</label>
             <div class="filter-bar" style="margin:0;">
               ${[["all", "All"], ["armor", "Armor"], ["weapon", "Weapons"], ["gear", "Gear"], ["component", "Components"], ["spell", "Spells"]].map(([catKey, lbl]) => `
                 <button type="button" class="filter-chip ${activeCat === catKey ? "active" : ""}" onclick="state.setupForm.gearCategory='${catKey}'; render();">${lbl}</button>
@@ -1548,13 +1588,13 @@ function renderSetup() {
     </div>
     <div class="row" style="justify-content:space-between;">
       <button onclick="state.setupTab='stats'; render();">← Back to Stats &amp; Level</button>
-      <button class="primary" onclick="state.setupTab='rules'; render();">Next: House Rules &amp; Launch →</button>
+      <button class="primary" onclick="state.setupTab='rules'; render();">Next: Rules &amp; Launch →</button>
     </div>
   `;
 
   const rulesTabHtml = `
     <div class="card">
-      <h3>Combat, Progression, DM Roll Mode &amp; House Toggles</h3>
+      <h3>Step 8 — Combat, Progression, DM Roll Mode &amp; House Toggles</h3>
       <div class="tile-sub" style="margin-bottom:10px;">Always-On: <strong>No Coin Weight</strong> · <strong>CP / SP / GP Only</strong> (never EP or PP).</div>
 
       <label>Combat Mode</label>
@@ -1610,6 +1650,17 @@ function renderSetup() {
     </div>
   `;
 
+  const stepMap = {
+    world: worldStepHtml,
+    identity: identityStepHtml,
+    species: speciesStepHtml,
+    class: classStepHtml,
+    background: backgroundStepHtml,
+    stats: statsTabHtml,
+    gear: gearTabHtml,
+    rules: rulesTabHtml
+  };
+
   document.getElementById("app").innerHTML = `
     <div class="sticky-hud">
       <div>
@@ -1628,13 +1679,17 @@ function renderSetup() {
     ${state.notice ? `<div class="ok-box">${esc(state.notice)}</div>` : ""}
 
     <div class="subtabs">
-      <button type="button" class="subtab-btn ${setupTab === "identity" ? "active" : ""}" onclick="state.setupTab='identity'; render();">1. World, AP &amp; Origins</button>
-      <button type="button" class="subtab-btn ${setupTab === "stats" ? "active" : ""}" onclick="state.setupTab='stats'; render();">2. Stats &amp; Level</button>
-      <button type="button" class="subtab-btn ${setupTab === "gear" ? "active" : ""}" onclick="state.setupTab='gear'; render();">3. Gear &amp; Spells (${(f.selectedGearAndSpells || []).length})</button>
-      <button type="button" class="subtab-btn ${setupTab === "rules" ? "active" : ""}" onclick="state.setupTab='rules'; render();">4. Rules &amp; Launch</button>
+      <button type="button" class="subtab-btn ${setupTab === "world" ? "active" : ""}" onclick="state.setupTab='world'; render();">1. World &amp; AP</button>
+      <button type="button" class="subtab-btn ${setupTab === "identity" ? "active" : ""}" onclick="state.setupTab='identity'; render();">2. Identity &amp; Art</button>
+      <button type="button" class="subtab-btn ${setupTab === "species" ? "active" : ""}" onclick="state.setupTab='species'; render();">3. Species</button>
+      <button type="button" class="subtab-btn ${setupTab === "class" ? "active" : ""}" onclick="state.setupTab='class'; render();">4. Class</button>
+      <button type="button" class="subtab-btn ${setupTab === "background" ? "active" : ""}" onclick="state.setupTab='background'; render();">5. Background</button>
+      <button type="button" class="subtab-btn ${setupTab === "stats" ? "active" : ""}" onclick="state.setupTab='stats'; render();">6. Stats</button>
+      <button type="button" class="subtab-btn ${setupTab === "gear" ? "active" : ""}" onclick="state.setupTab='gear'; render();">7. Gear (${(f.selectedGearAndSpells || []).length})</button>
+      <button type="button" class="subtab-btn ${setupTab === "rules" ? "active" : ""}" onclick="state.setupTab='rules'; render();">8. Rules</button>
     </div>
 
-    ${setupTab === "identity" ? identityTabHtml : (setupTab === "stats" ? statsTabHtml : (setupTab === "gear" ? gearTabHtml : rulesTabHtml))}
+    ${stepMap[setupTab] || worldStepHtml}
   `;
 }
 
