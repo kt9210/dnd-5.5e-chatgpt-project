@@ -2715,14 +2715,20 @@ function renderDashboard() {
       const isFactionFocused = focusedQuest.scope === "faction" || focusedQuest.scope === "world";
       const isClock = focusedQuest.entry_type === "clock";
       const returnTab = state.questReturnTab || "quests";
-      const backLabel = returnTab === "factions"
-        ? "← Back to Factions & Standings"
-        : (returnTab === "main" ? "← Back to Main Campaign" : "← All Quests");
-      const backOnClick = returnTab === "factions"
-        ? "state.focusQuestId=''; state.questReturnTab='quests'; state.activeTab='factions'; render();"
-        : (returnTab === "main"
-          ? "state.focusQuestId=''; state.questReturnTab='quests'; state.activeTab='main'; render();"
-          : "state.focusQuestId=''; state.questReturnTab='quests'; render();");
+      const returnFaction = state.questReturnFaction || "";
+      const backLabel = returnFaction
+        ? `← Back to ${returnFaction}`
+        : (returnTab === "factions"
+          ? "← Back to Factions & Standings"
+          : (returnTab === "main" ? "← Back to Main Campaign" : "← All Quests"));
+      const safeReturnFaction = esc(returnFaction).replace(/'/g, "\\'");
+      const backOnClick = returnFaction
+        ? `state.focusQuestId=''; state.questReturnFaction=''; state.questReturnTab='quests'; state.activeTab='${esc(returnTab)}'; state.popupEntity={type:'faction',name:'${safeReturnFaction}',returnTo:null,returnTab:'${esc(returnTab)}'}; render();`
+        : (returnTab === "factions"
+          ? "state.focusQuestId=''; state.questReturnFaction=''; state.questReturnTab='quests'; state.activeTab='factions'; render();"
+          : (returnTab === "main"
+            ? "state.focusQuestId=''; state.questReturnFaction=''; state.questReturnTab='quests'; state.activeTab='main'; render();"
+            : "state.focusQuestId=''; state.questReturnFaction=''; state.questReturnTab='quests'; render();"));
       const cur = Number(focusedQuest.progress_current ?? 0);
       const max = Math.max(1, Number(focusedQuest.progress_max ?? 1));
       const remaining = Math.max(0, max - cur);
@@ -3806,12 +3812,16 @@ function renderEntityPopup() {
           ${relatedClocks.length ? `
             <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.18);">
               <div class="tile-sub" style="font-weight:700; margin-bottom:6px; color:#7dd3fc;">Related Quests &amp; Clocks (${relatedClocks.length})</div>
-              ${relatedClocks.map((q) => `
+              ${relatedClocks.map((q) => {
+                const safeFactionRet = esc(fName).replace(/'/g, "\\'");
+                const retTab = esc(pop.returnTab || "factions");
+                return `
                 <div class="row" style="justify-content:space-between; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid rgba(148,163,184,0.1);">
-                  <button type="button" class="link-btn" style="color:#7dd3fc;" onclick="state.popupEntity=null; state.questReturnTab='factions'; state.activeTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>
+                  <button type="button" class="link-btn" style="color:#7dd3fc;" onclick="state.popupEntity=null; state.questReturnTab='${retTab}'; state.questReturnFaction='${safeFactionRet}'; state.activeTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>
                   <span class="badge">${esc(q.progress_current ?? 0)}/${esc(q.progress_max ?? 1)} · ${esc(q.status || "active")}</span>
                 </div>
-              `).join("")}
+              `;
+              }).join("")}
             </div>
           ` : ""}
 
