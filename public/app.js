@@ -2592,11 +2592,6 @@ function renderDashboard() {
           "Keep minor trinkets and odds-and-ends in your inventory.",
           { key: "track_everyday_junk", type: "toggle", value: Boolean(ws.track_everyday_junk) }
         )}
-        ${renderRuleRow(
-          "Always-On Currency & Weight",
-          "No Coin Weight · Gold, Silver & Copper Only",
-          "Coins never add weight, and campaigns stick to GP, SP, and CP."
-        )}
       </div>
     `;
   }
