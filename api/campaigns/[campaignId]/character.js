@@ -1,4 +1,4 @@
-import { db } from "hatchable";
+import { db, storage } from "hatchable";
 
 export const access = "public";
 export const methods = ["GET", "PUT"];
@@ -96,7 +96,15 @@ export default async function (req, res) {
       "SELECT * FROM characters WHERE campaign_id = $1",
       [campaignId]
     );
-    return res.json({ character: rows[0] || null });
+    const character = rows[0] || null;
+    if (character?.character_image_key && String(character.character_image_key).startsWith("campaigns/")) {
+      try {
+        character.character_image_url = await storage.url(character.character_image_key, { ttl: 3600 });
+      } catch (_err) {
+        // Keep stored URL if signing fails
+      }
+    }
+    return res.json({ character });
   }
 
   const body = req.body || {};

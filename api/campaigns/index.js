@@ -1,4 +1,4 @@
-import { db } from "hatchable";
+import { db, storage } from "hatchable";
 
 export const access = "public";
 export const methods = ["GET", "POST"];
@@ -60,6 +60,13 @@ export default async function (req, res) {
     };
 
     for (const row of rows) {
+      if (row.character_image_key && String(row.character_image_key).startsWith("campaigns/")) {
+        try {
+          row.character_image_url = await storage.url(row.character_image_key, { ttl: 3600 });
+        } catch (_err) {
+          // Keep stored URL if signing fails
+        }
+      }
       if (row.status === "active") grouped.active.push(row);
       else if (row.status === "paused") grouped.paused.push(row);
       else grouped.archived_and_completed.push(row);

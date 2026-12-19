@@ -1,4 +1,4 @@
-import { db } from "hatchable";
+import { db, storage } from "hatchable";
 
 export const access = "public";
 export const methods = ["GET", "PATCH", "DELETE"];
@@ -67,10 +67,19 @@ export default async function (req, res) {
       db.query("SELECT * FROM save_logs WHERE campaign_id = $1 ORDER BY created_at DESC LIMIT 25", [campaignId])
     ]);
 
+    const character = charRes.rows[0] || null;
+    if (character?.character_image_key && String(character.character_image_key).startsWith("campaigns/")) {
+      try {
+        character.character_image_url = await storage.url(character.character_image_key, { ttl: 3600 });
+      } catch (_err) {
+        // Keep stored URL if signing fails
+      }
+    }
+
     return res.json({
       campaign: campRows[0],
       world_state: worldRes.rows[0] || null,
-      character: charRes.rows[0] || null,
+      character,
       npcs: npcsRes.rows,
       inventory_items: invRes.rows,
       locations: locRes.rows,
