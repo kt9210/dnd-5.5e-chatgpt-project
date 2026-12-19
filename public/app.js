@@ -2383,6 +2383,21 @@ function renderDashboard() {
       ? invItems
       : invItems.filter((it) => String(it.item_category || "gear").toLowerCase() === activeInvTab);
 
+    const isMilestone = String(ws.progression_mode || "milestone").toLowerCase() === "milestone";
+    const slotsObj = (ch.spell_slots_json && typeof ch.spell_slots_json === "object") ? ch.spell_slots_json : {};
+    const slotRows = Object.entries(slotsObj)
+      .map(([k, v]) => {
+        const lvlLabel = String(k).replace(/^level_?/i, "Level ").replace(/^l(\d+)$/i, "Level $1");
+        if (v && typeof v === "object") {
+          const max = Math.max(0, Number(v.max ?? v.total ?? v.current ?? v.remaining ?? 0));
+          const cur = Math.max(0, Math.min(max, Number(v.current ?? v.remaining ?? v.left ?? max)));
+          return { label: lvlLabel, cur, max };
+        }
+        const max = Math.max(0, Number(v) || 0);
+        return max > 0 ? { label: lvlLabel, cur: max, max } : null;
+      })
+      .filter(Boolean);
+
     bodyHtml = `
       <div class="card">
         <div class="row" style="align-items:center; gap:18px; flex-wrap:wrap;">
@@ -2393,7 +2408,7 @@ function renderDashboard() {
             <div style="margin-top:10px; font-size:0.98rem;">
               HP <strong>${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)}</strong> (Temp ${esc(ch.temp_hp ?? 0)})
               · Prof <strong>+${esc(ch.proficiency_bonus || 2)}</strong>
-              · XP <strong>${esc(ch.xp ?? 0)}</strong>
+              ${isMilestone ? "" : `· XP <strong>${esc(ch.xp ?? 0)}</strong>`}
               · Current Gold: <strong>${esc(ch.remaining_starting_gold_gp ?? 0)} gp</strong>
             </div>
             ${ch.backstory ? `<div class="tile-sub" style="margin-top:8px; line-height:1.5;">${esc(ch.backstory)}</div>` : ""}
@@ -2418,10 +2433,33 @@ function renderDashboard() {
         </div>
       </div>
 
+      ${slotRows.length ? `
+        <div class="card" style="padding:12px 14px;">
+          <h3 style="margin:0 0 10px; font-size:0.95rem;">Spell Slots</h3>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:8px;">
+            ${slotRows.map((sl) => {
+              const pips = Array.from({ length: sl.max }, (_, idx) => {
+                const filled = idx < sl.cur;
+                return `<span style="width:12px; height:12px; border-radius:999px; display:inline-block; border:1.5px solid ${filled ? "#7dd3fc" : "rgba(148,163,184,0.35)"}; background:${filled ? "radial-gradient(circle at 35% 35%, #e0f2fe, #38bdf8 65%, #0284c7)" : "transparent"}; box-shadow:${filled ? "0 0 8px rgba(56,189,248,0.45)" : "none"};"></span>`;
+              }).join("");
+              return `
+                <div style="padding:8px 10px; border-radius:8px; border:1px solid rgba(125,211,252,0.22); background:rgba(15,23,42,0.55);">
+                  <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <span style="font-weight:700; font-size:0.82rem; color:#e2e8f0;">${esc(sl.label)}</span>
+                    <span class="tile-sub" style="font-size:0.76rem;">${sl.cur}/${sl.max}</span>
+                  </div>
+                  <div class="row" style="gap:6px; align-items:center; flex-wrap:wrap;">${pips}</div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      ` : ""}
+
       <div class="card">
         <h3>Gear</h3>
         <div class="tile-sub" style="margin-bottom:10px;">
-          <strong style="color:#d4a017;">${esc(totalGp.toFixed(0))} GP</strong> · <strong style="color:#94a3b8;">${esc(totalSp)} SP</strong> · <strong style="color:#b45309;">${esc(totalCp)} CP</strong> (No Coin Weight)
+          <strong style="color:#d4a017;">${esc(totalGp.toFixed(0))} GP</strong> · <strong style="color:#94a3b8;">${esc(totalSp)} SP</strong> · <strong style="color:#b45309;">${esc(totalCp)} CP</strong>
         </div>
         <div class="row" style="gap:6px; flex-wrap:wrap; margin-bottom:12px;">
           ${invCategoryTabs.map(([key, label]) => {
@@ -2439,8 +2477,8 @@ function renderDashboard() {
               if (Number(it.value_sp) > 0) parts.push(`${esc(it.value_sp)} sp`);
               if (Number(it.value_cp) > 0) parts.push(`${esc(it.value_cp)} cp`);
               const rawNotes = String(it.notes || "").trim();
-              const isSourceNote = /^(?:from|source|looted from|bought at|purchased at|acquired from|found at|received from)\b/i.test(rawNotes);
-              const desc = (it.description || it.summary || (!isSourceNote ? rawNotes : "") || "").trim() || "Adventuring item (no description recorded yet).";
+              const isSourceNote = /^(?:from|source|looted from|bought at|purchased at|acquired from|found at|received from|starter build selection)\b/i.test(rawNotes) || /\bduring session\b/i.test(rawNotes);
+              const desc = (it.description || it.summary || (!isSourceNote ? rawNotes : "") || "").trim() || "Adventuring item.";
               return `<div style="margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid rgba(148,163,184,0.12);"><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity || 1)} <span class="badge">${esc(it.item_category || "gear")}</span>${parts.length ? ` · ${parts.join(", ")}` : ""}<div class="tile-sub" style="margin-top:2px;">${esc(desc)}</div></div>`;
             }).join("")
           : `<div class="empty">${activeInvTab === "all" ? "No inventory items recorded yet" : "No items in this category"}</div>`}
