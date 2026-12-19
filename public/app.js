@@ -2163,7 +2163,7 @@ function renderDashboard() {
         <div class="row" style="align-items:center; gap:14px;">
           ${renderArtThumb(ch.character_image_url, ch.character_name || "PC", "pc", "lg", ch.character_image_key || "")}
           <div style="min-width:0; flex:1;">
-            <h3 style="margin:0;">${esc(ch.character_name || "Unnamed Adventurer")} <span class="badge">Lv.${esc(ch.level || 1)}</span> ${ch.is_locked ? '<span class="badge ok">Locked</span>' : '<span class="badge warn">Draft</span>'}</h3>
+            <h3 style="margin:0;">${esc(ch.character_name || "Unnamed Adventurer")} - ${esc([ch.subclass_name, ch.class_name].filter(Boolean).join(" ") || "Adventurer")} - Lv.${esc(ch.level || 1)} ${ch.is_locked ? '<span class="badge ok">Locked</span>' : '<span class="badge warn">Draft</span>'}</h3>
             <div class="tile-sub" style="margin-top:4px;">${esc(ch.species_or_lineage || "Unknown")} · ${esc(ch.class_name || "Adventurer")}${ch.subclass_name ? ` (${esc(ch.subclass_name)})` : ""}${res.background_name ? ` · ${esc(res.background_name)}` : ""}</div>
             <div class="tile-sub" style="margin-top:8px;">
               HP <strong>${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)}</strong> (Temp ${esc(ch.temp_hp ?? 0)})
