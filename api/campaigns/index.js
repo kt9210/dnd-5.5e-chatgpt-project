@@ -259,22 +259,45 @@ export default async function (req, res) {
       .replace(/^_+|_+$/g, "") || `homebrew_${crypto.randomUUID().slice(0, 6)}`;
     const flavorList = worldFlavors.length ? worldFlavors : ["homebrew", "dm-generated"];
     const flavorPhrase = flavorList.join(", ");
+    const lowerFlavors = flavorList.map((f) => String(f || "").toLowerCase());
+
+    const pickThemeMotif = () => {
+      if (lowerFlavors.some((f) => f.includes("arcane") || f.includes("magitech") || f.includes("intrigue"))) {
+        return {
+          landmark: "Lantern-lit sky-docks, clockwork observatories, and treaty-bound vaults suspended over whispering clouds.",
+          faction: "Scholars' syndicates, gilded patent-houses, and phantom couriers trade secrets worth more than crowns.",
+          arc: "Every heist, salon rumor, and misfired ward spirals into DM-generated arcs shaped by who you double-cross."
+        };
+      }
+      if (lowerFlavors.some((f) => f.includes("horror") || f.includes("grim") || f.includes("gothic"))) {
+        return {
+          landmark: "Ossuary lighthouses, ash-choked toll roads, and manor estates that remember every oath broken inside them.",
+          faction: "Relic-hunters, toll-barons, and quiet debt-collectors bargain in candlelight where names carry power.",
+          arc: "Curses, bargains, and escalating omens unfold organically from your table's choices—never a rigid rail."
+        };
+      }
+      if (lowerFlavors.some((f) => f.includes("frontier") || f.includes("survival") || f.includes("wild"))) {
+        return {
+          landmark: "Sun-bleached caravan cairns, living Leviathan ribs, and storm-carved passes beyond the last map line.",
+          faction: "Trail-wardens, salvage clans, and sky-pilots carve territory out of sheer nerve and local favors.",
+          arc: "Weather shifts, scarce supplies, and sudden ruins turn every detour into a DM-crafted story beat."
+        };
+      }
+      return {
+        landmark: "Sunken reliquaries, star-crossed border towns, and crooked bridges humming with unfinished magic.",
+        faction: "Eccentric patrons, folk-heroes, and rival guilds tug at the same volatile crossroads.",
+        arc: "Dynamic DM-generated hooks twist your triumphs and blunders into living campaign legends."
+      };
+    };
+
+    const motif = pickThemeMotif();
     const summaryText = body.homebrew_summary
       ? String(body.homebrew_summary).trim()
-      : `${settingName} is a custom 5.5e homebrew setting built around ${flavorPhrase}, where shifting alliances, ancient ruins, and rival factions shape every frontier. Because it uses DM-generated arcs instead of a fixed adventure path, rumors, escalations, and discoveries adapt directly to your table's choices. Every landmark and NPC carries living stakes from session one.`;
+      : `${settingName} is a vivid 5.5e homebrew realm where ${flavorPhrase} collide across ${motif.landmark.toLowerCase()} Instead of locking your party onto a pre-written rail, the DM spins rivalries, omens, and wild detours straight from your chosen themes. Every tavern toast and ruined threshold can ignite a fresh arc.`;
     const loreBlocksJson = [
-      {
-        label: "Landmarks & Frontiers",
-        text: `${settingName} blends border settlements, ruined sanctuaries, and contested trade routes shaped by ${flavorPhrase} themes.`
-      },
-      {
-        label: "Factions & Power",
-        text: `Rival guilds, local councils, and secret orders compete for leverage without a predetermined adventure-path rail.`
-      },
-      {
-        label: "DM-Generated Arcs",
-        text: `Hooks, mysteries, and escalating threats are woven dynamically from your chosen themes and player actions.`
-      }
+      { label: "Landmarks & Frontiers", text: motif.landmark },
+      { label: "Factions & Power", text: motif.faction },
+      { label: "DM-Generated Arcs", text: motif.arc }
     ];
     try {
       await db.query(
