@@ -2072,46 +2072,93 @@ function renderDashboard() {
   if (state.activeTab === "main") {
     const quests = (d.quests_or_clocks || []).filter((q) => q.scope !== "world");
     const logs = d.session_logs || [];
+    const saves = d.save_logs || [];
+    const latestSave = saves[0] || null;
+    const unresolvedSaves = saves.filter((s) => s.resolved === false);
+    const invItems = d.inventory_items || [];
+    const totalGp = invItems.reduce((sum, it) => sum + (Number(it.value_gp) || 0) * (Number(it.quantity) || 1), 0);
+    const totalSp = invItems.reduce((sum, it) => sum + (Number(it.value_sp) || 0) * (Number(it.quantity) || 1), 0);
+    const totalCp = invItems.reduce((sum, it) => sum + (Number(it.value_cp) || 0) * (Number(it.quantity) || 1), 0);
+    const companions = (d.npcs || []).filter((n) => n.is_companion);
+
     bodyHtml = `
       <div class="card">
-        <div class="row" style="align-items:center; gap:14px;">
+        <div class="row" style="align-items:flex-start; gap:14px;">
           ${renderArtThumb(ch.character_image_url, ch.character_name || "PC", "pc", "lg", ch.character_image_key || "")}
           <div style="min-width:0; flex:1;">
-            <h3 style="margin:0;">${esc(c.campaign_name)}</h3>
-            <div class="tile-sub">Setting: ${esc(c.setting_name || "Unset")} · AP: ${esc(c.adventure_path_title || "None")} · Hook: ${esc(c.adventure_hook || "Pending")} · Save: ${esc(c.active_save_id || "none")}</div>
-            <div style="margin-top:8px;">PC: <strong>${esc(ch.character_name || "None")}</strong> (${esc(ch.class_name || "")} Lv.${esc(ch.level || 1)}) · HP ${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)} (Temp ${esc(ch.temp_hp ?? 0)})</div>
+            <h3 style="margin:0;">${esc(c.campaign_name)} <span class="badge">${esc(c.status || "active")}</span> ${c.is_locked ? '<span class="badge ok">Locked</span>' : '<span class="badge warn">Draft</span>'}</h3>
+            <div class="tile-sub" style="margin-top:4px;">Setting: <strong>${esc(c.setting_name || "Unset")}</strong> · AP: ${esc(c.adventure_path_title || "None")} · Save: <strong>${esc(c.active_save_id || "none")}</strong></div>
+            ${c.adventure_hook ? `<div class="tile-sub" style="margin-top:4px;">Hook: ${esc(c.adventure_hook)}</div>` : ""}
+            <div style="margin-top:8px;">PC: <strong>${esc(ch.character_name || "None")}</strong> (${esc(ch.species_or_lineage || "")} ${esc(ch.class_name || "")}${ch.subclass_name ? ` — ${esc(ch.subclass_name)}` : ""} Lv.${esc(ch.level || 1)}) · HP ${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)} (Temp ${esc(ch.temp_hp ?? 0)})</div>
+            <div class="tile-sub" style="margin-top:6px;">
+              Atlas:
+              <button type="button" class="link-btn" onclick="state.activeTab='world'; render();">World</button> ·
+              <button type="button" class="link-btn" onclick="state.activeTab='locations'; render();">${(d.locations || []).length} Locations</button> ·
+              <button type="button" class="link-btn" onclick="state.activeTab='npcs'; render();">${(d.npcs || []).length} NPCs</button> ·
+              <button type="button" class="link-btn" onclick="state.activeTab='shops'; render();">${(d.shops || []).length} Shops</button>
+              · Coinage (No Weight): <strong>${esc(totalGp.toFixed(0))} gp</strong> / <strong>${esc(totalSp)} sp</strong> / <strong>${esc(totalCp)} cp</strong>
+            </div>
+            ${companions.length ? `<div class="tile-sub" style="margin-top:4px;">Companions: ${companions.map((n) => `<button type="button" class="link-btn" onclick="state.focusNpcId='${esc(n.id)}'; state.activeTab='npcs'; render();">${esc(n.name)}</button>`).join(", ")}</div>` : ""}
           </div>
         </div>
       </div>
       <div class="card">
         <h3>Quests &amp; Campaign Clocks</h3>
-        ${quests.map((q) => `<div><strong>[${esc(q.entry_type)}]</strong> ${esc(q.title)} (${esc(q.progress_current)}/${esc(q.progress_max)}) — ${esc(q.status)}</div>`).join("") || '<div class="empty">No campaign quests or clocks yet</div>'}
+        ${quests.map((q) => `<div style="margin-bottom:4px;"><strong>[${esc(q.entry_type)}]</strong> ${esc(q.title)} (${esc(q.progress_current)}/${esc(q.progress_max)}) — <span class="badge">${esc(q.status)}</span>${q.notes ? `<div class="tile-sub">${esc(q.notes)}</div>` : ""}</div>`).join("") || '<div class="empty">No campaign quests or clocks yet</div>'}
       </div>
       <div class="card">
         <h3>Recent Session Logs</h3>
-        ${logs.map((l) => `<div><strong>[${esc(l.event_type)}]</strong> ${esc(l.summary)}</div>`).join("") || '<div class="empty">No session logs yet</div>'}
+        ${logs.map((l) => `<div style="margin-bottom:4px;"><strong>[${esc(l.event_type)}]</strong> ${esc(l.summary)}</div>`).join("") || '<div class="empty">No session logs yet</div>'}
+      </div>
+      <div class="card">
+        <h3>Save Continuity</h3>
+        <div class="tile-sub">
+          Latest: <strong>${esc(latestSave?.save_id || c.active_save_id || "none")}</strong> (${esc(latestSave?.save_status || "unknown")})
+          · Unresolved failures: <strong>${unresolvedSaves.length}</strong>
+        </div>
       </div>
     `;
   } else if (state.activeTab === "world") {
     const worldClocks = (d.quests_or_clocks || []).filter((q) => q.scope === "world");
+    const factions = Array.isArray(ws.faction_state_json) ? ws.faction_state_json : [];
     const worldArt = (ws.image_status === "attached" && ws.image_url)
       ? renderArtThumb(ws.image_url, c.setting_name || "World", "pc", "lg", ws.image_key || "")
       : renderArtThumb("", c.setting_name || "World", "world", "lg", "");
+    const curLocObj = (d.locations || []).find((l) => l.id === ws.current_location_id || (ws.current_location_name && l.name && l.name.toLowerCase() === ws.current_location_name.toLowerCase()));
+    const rules = (ws.house_rules_json && typeof ws.house_rules_json === "object") ? ws.house_rules_json : {};
+    const activeSystems = Array.isArray(rules.active_setting_and_ap_systems) ? rules.active_setting_and_ap_systems : [];
+
     bodyHtml = `
       <div class="card">
-        <div class="row" style="align-items:center; gap:14px;">
+        <div class="row" style="align-items:flex-start; gap:14px;">
           ${worldArt}
           <div style="min-width:0; flex:1;">
             <h3 style="margin:0;">World State <span class="badge">${esc(ws.image_status || "pending")}</span></h3>
-            <div>Location: <strong>${esc(ws.current_location_name || "Unknown")}</strong> · Day ${esc(ws.in_game_day || 1)} (${esc(ws.in_game_time || "Morning")}) · Weather: ${esc(ws.weather || "Clear")}</div>
-            <div style="margin-top:8px;">Always-On: <strong>No Coin Weight</strong> · <strong>CP/SP/GP Only</strong> · Combat: <strong>${esc(ws.combat_mode)}</strong> · Leveling: <strong>${esc(ws.progression_mode)}</strong></div>
+            <div style="margin-top:4px;">
+              Location:
+              ${curLocObj
+                ? `<button type="button" class="link-btn" onclick="state.activeTab='locations'; render();"><strong>${esc(ws.current_location_name || curLocObj.name)}</strong> → Location Card</button>`
+                : `<strong>${esc(ws.current_location_name || "Unknown")}</strong>`}
+              · Day ${esc(ws.in_game_day || 1)} (${esc(ws.in_game_time || "Morning")}) · Weather: ${esc(ws.weather || "Clear")}
+            </div>
+            <div style="margin-top:8px;">Always-On: <strong>No Coin Weight</strong> · <strong>CP/SP/GP Only</strong> · Minor Component Cap: <strong>${esc(ws.minor_component_threshold_gp ?? 10)} gp</strong> · Combat: <strong>${esc(ws.combat_mode)}</strong> · Leveling: <strong>${esc(ws.progression_mode)}</strong> · Dice: <strong>${esc(ws.dice_roll_mode || "player_rolls")}</strong></div>
+            ${activeSystems.length ? `<div class="tile-sub" style="margin-top:6px;">Active Systems: ${activeSystems.map((s) => `<span class="badge">${esc(s)}</span>`).join(" ")}</div>` : ""}
             <div class="tile-sub" style="margin-top:8px;">DM artwork auto-attaches via Gemini uploads.</div>
           </div>
         </div>
       </div>
       <div class="card">
+        <h3>Factions &amp; Standing</h3>
+        ${factions.length
+          ? factions.map((f) => typeof f === "string"
+              ? `<div class="tile-sub">${esc(f)}</div>`
+              : `<div style="margin-bottom:4px;"><strong>${esc(f.name || f.faction || "Faction")}</strong>${f.standing || f.status ? ` <span class="badge">${esc(f.standing || f.status)}</span>` : ""}${f.notes ? `<div class="tile-sub">${esc(f.notes)}</div>` : ""}</div>`
+            ).join("")
+          : '<div class="empty">No faction shifts recorded yet</div>'}
+      </div>
+      <div class="card">
         <h3>World &amp; Faction Clocks</h3>
-        ${worldClocks.map((q) => `<div>${esc(q.title)} (${esc(q.progress_current)}/${esc(q.progress_max)}) — ${esc(q.status)}</div>`).join("") || '<div class="empty">No world clocks yet</div>'}
+        ${worldClocks.map((q) => `<div style="margin-bottom:4px;">${esc(q.title)} (${esc(q.progress_current)}/${esc(q.progress_max)}) — <span class="badge">${esc(q.status)}</span>${q.notes ? `<div class="tile-sub">${esc(q.notes)}</div>` : ""}</div>`).join("") || '<div class="empty">No world clocks yet</div>'}
       </div>
     `;
   } else if (state.activeTab === "locations") {
