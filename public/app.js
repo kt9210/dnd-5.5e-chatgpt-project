@@ -2503,14 +2503,14 @@ function renderDashboard() {
         color = "#f97316";
       }
       return `
-        <div style="display:flex; flex-direction:column; gap:2px; width:132px; flex-shrink:0;">
-          <div style="position:relative; height:6px; border-radius:999px; background:rgba(148,163,184,0.22); overflow:hidden;">
+        <div style="display:flex; flex-direction:column; gap:3px; width:210px; flex-shrink:0;">
+          <div style="position:relative; height:9px; border-radius:999px; background:rgba(148,163,184,0.22); overflow:hidden;">
             <div style="position:absolute; left:0; top:0; bottom:0; width:${pos}%; background:${color}; border-radius:999px;"></div>
           </div>
-          <div style="display:flex; justify-content:space-between; font-size:9px; line-height:1; color:var(--muted);">
-            <span style="${pos <= 20 ? "color:#fca5a5; font-weight:700;" : ""}" title="Hostile">H</span>
-            <span style="${pos > 20 && pos < 70 ? "color:#fde047; font-weight:700;" : ""}" title="Neutral">N</span>
-            <span style="${pos >= 70 ? "color:#86efac; font-weight:700;" : ""}" title="Friendly">F</span>
+          <div style="display:flex; justify-content:space-between; font-size:10px; line-height:1.1; color:var(--muted);">
+            <span style="${pos <= 20 ? "color:#fca5a5; font-weight:700;" : ""}">Hostile</span>
+            <span style="${pos > 20 && pos < 70 ? "color:#fde047; font-weight:700;" : ""}">Neutral</span>
+            <span style="${pos >= 70 ? "color:#86efac; font-weight:700;" : ""}">Friendly</span>
           </div>
         </div>
       `;
