@@ -843,6 +843,46 @@ function renderNewCampaignPanel() {
           `
           : ""));
 
+    const expandToDustJacketBlurb = (rawText, worldKeyVal, titleVal, isHb) => {
+      const base = String(rawText || "").trim();
+      const key = String(worldKeyVal || titleVal || "").toLowerCase();
+      if (isHb || key.includes("homebrew")) {
+        const prefix = base || "A bespoke setting shaped by your table's alliances, ruins, and factions.";
+        return `${prefix} Because this world is homebrew, there are no fixed adventure-path rails—the DM weaves arcs, NPC rivalries, and escalating threats directly from your chosen themes. Every tavern rumor, frontier border, and relic hunt stays adaptable to your party's decisions.`;
+      }
+      if (key.includes("tal_dorei") || key.includes("tal'dorei")) {
+        return "Verdant valleys, republic politics, and lingering draconic scars stretch across Emon, Whitestone, and the Ashkeeper Peaks. Years after the Chroma Conclave's fall, fragile treaties, old noble debts, and resurgent cults turn every road into a political or monster-hunting gamble. Arcane academies and Vestige rumors keep ambitions high from quiet border towns to the highest councils.";
+      }
+      if (key.includes("exandria")) {
+        return "Character-driven high fantasy shaped by ancient calamities, shifting borders, arcane academies, and living pantheons. Across continents like Tal'Dorei, Wildemount, Issylra, and Marquet, mortal ambitions collide with lingering titan scars, residuum sites, and contested relics. Prime Deities and Betrayer whispers still tug at both kings and outcasts.";
+      }
+      if (key.includes("wildemount")) {
+        return "Cold-war tension between the Dwendalian Empire and the Kryn Dynasty hangs over frozen crags, border fortresses, and bustling ports. Spies, Luxon beacons, and dunamancy experiments blur the line between peacekeepers and saboteurs. Out on the Menagerie Coast and Greying Wildlands, privateers and ruin-seekers carve out fortunes between empires.";
+      }
+      if (key.includes("dark_sun") || key.includes("athas")) {
+        return "Brutal desert survival on a sun-scorched world where metal is rarer than blood and every drop of water is contested. Sorcerer-kings rule city-states from obsidian ziggurats while defilers ash the soil and psionics fill the silence left by dead gods. Survival here demands grit, rationing, and uneasy alliances.";
+      }
+      if (key.includes("ravenloft") || key.includes("barovia")) {
+        return "Gothic horror domains ruled by tragic, monstrous darklords where mist seals the borders and escapes rarely stay permanent. Every lantern-lit village hides old bloodlines, paranoia, and bargains that cost more than gold. Hope survives as flickering candles pushed back by encroaching dread.";
+      }
+      if (key.includes("eberron")) {
+        return "Magitech noir and post-war intrigue where lightning rails, airships, and dragonmarked houses power everyday civilization. Beneath the brass-and-lantern sheen of Sharn and Breland, treaty-breakers, warforged veterans, and espionage syndicates fight a quieter Second War. Cleverness and leverage often beat brute force.";
+      }
+      if (key.includes("greyhawk")) {
+        return "Classic sword-and-sorcery fantasy across the Flanaess, where rival duchies, mercenaries, and independent city-states guard uneasy borders. Ancient tombs, archmage towers, and forgotten temples sit just beyond the trade lanes. Politics and dungeon-delving stay tightly braided from the Free City outward.";
+      }
+      if (key.includes("grim_hollow") || key.includes("etharis")) {
+        return "Grim-dark survival across haunted moorlands and fractured principalities where transformations, curses, and moral compromises define the road. Institutions are brittle or corrupt, leaving ordinary folk to rely on hard-won steel and desperate oaths. Every victory leaves a mark on the people who survive it.";
+      }
+      if (key.includes("drakkenheim")) {
+        return "A ruined gothic cathedral city haunted by haze, delerium mutations, and rival factions scrambling for control of the crater. Five major powers—from monastic orders to royal claimants—turn every street into a three-way standoff. Fortune and madness share the exact same fallout zone.";
+      }
+      const fallbackSentence = base || "An established 5.5e campaign world rich with regional factions, ancient ruins, and competing agendas.";
+      return `${fallbackSentence} Rival powers, shifting borders, and whispered prophecies give your table immediate stakes from session one. Whether you chase vault secrets or broker alliances, every choice echoes across the map.`;
+    };
+
+    const jacketBlurb = expandToDustJacketBlurb(summary, worldKey, title, isCustomHomebrew);
+
     return `
       <div class="world-inline-drawer" style="border-left:3px solid var(--accent); background:linear-gradient(180deg, rgba(26,30,41,0.98), rgba(13,16,23,0.99)); box-shadow:0 16px 36px rgba(0,0,0,0.44);">
         ${renderWorldHeroArt(worldKey || title, title)}
@@ -854,7 +894,7 @@ function renderNewCampaignPanel() {
             </div>
             <button type="button" class="filter-chip active" onclick="event.stopPropagation(); state.worldBannerExpanded=false; render();">Collapse ▲</button>
           </div>
-          <div class="tile-sub" style="color:var(--text); margin-top:10px; font-style:italic; line-height:1.6;">“${esc(summary)}”</div>
+          <div class="tile-sub" style="color:var(--text); margin-top:10px; font-style:italic; line-height:1.6;">“${esc(jacketBlurb)}”</div>
           <div class="row" style="gap:6px; margin-top:10px; flex-wrap:wrap;">
             ${worldHighlights.map((t) => `<span class="badge info">${esc(t)}</span>`).join("")}
           </div>
