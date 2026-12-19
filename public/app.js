@@ -2742,15 +2742,25 @@ function renderDashboard() {
         `;
       };
 
+      const deriveClockCadence = (q) => {
+        if (q?.advance_on) return String(q.advance_on).trim();
+        if (q?.cadence_days) return `Every ${Number(q.cadence_days)} day(s)`;
+        const notes = String(q?.notes || "");
+        const match = notes.match(/(?:advance(?:s|d)?\s+(?:by\s+\d+\s+)?(?:on|every|each)\s+[^.;]+|every\s+\d+\s+days?|each\s+(?:storm\s+night|day|dusk|dawn|session|rest))/i);
+        if (match) {
+          const clean = match[0].trim().replace(/\.$/, "");
+          return clean.charAt(0).toUpperCase() + clean.slice(1);
+        }
+        return "DM-triggered (see notes)";
+      };
+
       const renderClockRows = (items, emptyText, clickable = false) => items.length
         ? items.map((q) => {
             const accent = clickable ? "#7dd3fc" : "var(--accent, #c99b4e)";
             const cur = Number(q.progress_current ?? 0);
             const max = Math.max(1, Number(q.progress_max ?? 1));
             const remaining = Math.max(0, max - cur);
-            const scopeHint = clickable
-              ? "Faction clock: advances on rival moves, charter audits, or ignored faction hooks; filling it triggers the faction payoff/lockdown in notes."
-              : "Quest clock: advances on storm nights, missed windows, or failed leads; filling it triggers the local hazard/twist in notes.";
+            const cadence = deriveClockCadence(q);
             return `
             <div class="row" style="align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
               ${renderClockDialSvg(cur, max, accent)}
@@ -2758,9 +2768,8 @@ function renderDashboard() {
                 <div>${clickable
                   ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`
                   : `<strong>${esc(q.title)}</strong>`} <span class="badge">${esc(q.status || "active")}</span></div>
-                <div class="tile-sub" style="margin-top:3px;"><strong>${cur} / ${max} ticks</strong> (${remaining} left until full)</div>
+                <div class="tile-sub" style="margin-top:3px;"><strong>${cur} / ${max} ticks</strong> (${remaining} left) · <span>Changes: ${esc(cadence)}</span></div>
                 ${q.notes ? `<div class="tile-sub" style="margin-top:3px; line-height:1.45;">${esc(q.notes)}</div>` : ""}
-                <div class="tile-sub" style="margin-top:3px; font-size:0.78rem; color:var(--muted);">${esc(scopeHint)}</div>
               </div>
             </div>
           `;
@@ -2768,22 +2777,13 @@ function renderDashboard() {
         : `<div class="empty">${emptyText}</div>`;
 
       bodyHtml = `
-        <div class="card" style="margin-bottom:14px; padding:12px 16px; border-left:3px solid var(--accent, #c99b4e); background:rgba(15,23,42,0.5);">
-          <div style="font-weight:700; font-size:0.95rem; margin-bottom:4px;">How Clocks Work</div>
-          <div class="tile-sub" style="line-height:1.55;">
-            Progress clocks are DM-tracked countdowns that fill clockwise (filled slices ÷ total slices). Each tick marks a storm night, failed lead, or faction move—when a clock fills, the threat or twist described in its notes triggers.
-            <strong>Quest Clocks</strong> track local objectives or hazards; <strong>Faction Clocks</strong> track political pressure and open in <strong>Factions &amp; Standings</strong>.
-          </div>
-        </div>
         <div class="row" style="align-items:stretch; gap:14px;">
           <div class="card" style="flex:1; min-width:260px; margin-bottom:14px;">
             <h3>Quest Clocks (${campaignClocks.length})</h3>
-            <div class="tile-sub" style="margin-bottom:8px;">Campaign countdowns &amp; local pressures.</div>
             ${renderClockRows(campaignClocks, "No quest clocks active", false)}
           </div>
           <div class="card" style="flex:1; min-width:260px; margin-bottom:14px;">
             <h3>Faction Clocks (${factionClocks.length})</h3>
-            <div class="tile-sub" style="margin-bottom:8px;">Rival agendas &amp; charter shifts (click a title to inspect).</div>
             ${renderClockRows(factionClocks, "No faction clocks active", true)}
           </div>
         </div>
