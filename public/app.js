@@ -91,6 +91,7 @@ let state = {
     preset_spells_and_gear: []
   },
   detail: null,
+  apDetailKey: null,
   validationError: "",
   notice: "",
   newCampaignOpen: false,
@@ -768,7 +769,7 @@ function renderNewCampaignPanel() {
                 return `
                   <div style="padding:10px 12px; border-radius:10px; background:rgba(255,255,255,0.03); border:1px solid rgba(212,175,55,0.18);">
                     <div class="row" style="justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                      <button type="button" class="link-btn" style="font-weight:700; text-align:left;" onclick="event.stopPropagation(); onNewApChange('${esc(ap.ap_key)}'); state.newCampaignTab='ap'; render();">
+                      <button type="button" class="link-btn" style="font-weight:700; text-align:left;" onclick="event.stopPropagation(); openApReader('${esc(ap.ap_key)}');">
                         ${esc(ap.ap_title)} →
                       </button>
                       <div class="row" style="gap:6px;">
@@ -2665,10 +2666,85 @@ function renderDashboard() {
   `;
 }
 
+function openApReader(apKey) {
+  state.apDetailKey = apKey || null;
+  try {
+    if (apKey) {
+      window.history.replaceState(null, "", `#ap=${encodeURIComponent(apKey)}`);
+    }
+  } catch (_err) {}
+  render();
+}
+
+function closeApReader() {
+  state.apDetailKey = null;
+  try {
+    if (window.location.hash && window.location.hash.startsWith("#ap=")) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+  } catch (_err) {}
+  render();
+}
+
+function renderApReaderOverlay() {
+  if (!state.apDetailKey) return "";
+  const aps = state.presets?.preset_adventure_paths || [];
+  const ap = aps.find((a) => a.ap_key === state.apDetailKey);
+  if (!ap) return "";
+  const tags = Array.isArray(ap.theme_tags_json) ? ap.theme_tags_json : [];
+  const lvlText = ap.level_range || (ap.min_level && ap.max_level ? `Lv ${ap.min_level}–${ap.max_level}` : "5.5e Campaign");
+  const worldLabel = ap.world_name || (ap.world_key ? ap.world_key.replace(/_/g, " ") : "Multi-World");
+  const isSelected = state.draftNew?.adventurePathKey === ap.ap_key;
+
+  return `
+    <div style="position:fixed; inset:0; z-index:999; background:rgba(7,9,14,0.82); backdrop-filter:blur(6px); overflow-y:auto; padding:24px 16px;" onclick="closeApReader();">
+      <div class="card" style="max-width:760px; margin:24px auto; padding:0; overflow:hidden; border-left:4px solid var(--accent); background:linear-gradient(180deg, rgba(26,30,41,0.99), rgba(13,16,23,1)); box-shadow:0 24px 60px rgba(0,0,0,0.65);" onclick="event.stopPropagation();">
+        ${renderWorldHeroArt(ap.world_key || ap.ap_title, ap.ap_title)}
+        <div style="padding:22px 24px;">
+          <div class="row" style="justify-content:space-between; align-items:flex-start; gap:12px;">
+            <div>
+              <div class="tile-sub" style="letter-spacing:0.14em; text-transform:uppercase; font-size:0.72rem; color:var(--accent);">Adventure Path Dossier · ${esc(worldLabel)}</div>
+              <h2 style="font-family:'Cinzel',Georgia,serif; margin:4px 0 0; font-size:1.45rem;">${esc(ap.ap_title)}</h2>
+            </div>
+            <button type="button" class="filter-chip active" onclick="closeApReader();">← Back to World</button>
+          </div>
+          <div class="row" style="gap:6px; margin-top:12px; flex-wrap:wrap;">
+            <span class="badge info">${esc(lvlText)}</span>
+            <span class="badge ${ap.is_legacy_upscaled ? "warn" : "ok"}">${ap.is_legacy_upscaled ? "5.5e Upscaled" : "5.5e Ready"}</span>
+            ${tags.map((t) => `<span class="badge">${esc(t)}</span>`).join("")}
+          </div>
+          ${ap.summary ? `<div style="margin-top:14px; font-style:italic; line-height:1.65; color:var(--text);">“${esc(ap.summary)}”</div>` : ""}
+          ${ap.default_hook ? `
+            <div style="margin-top:16px; padding-top:14px; border-top:1px solid rgba(212,175,55,0.22);">
+              <div class="tile-sub" style="letter-spacing:0.1em; text-transform:uppercase; font-size:0.72rem; color:var(--accent);">Opening Hook</div>
+              <div style="margin-top:6px; line-height:1.6;">${esc(ap.default_hook)}</div>
+            </div>
+          ` : ""}
+          <div class="row" style="justify-content:space-between; align-items:center; gap:10px; margin-top:22px; padding-top:14px; border-top:1px solid rgba(148,163,184,0.18); flex-wrap:wrap;">
+            <button type="button" onclick="closeApReader();">Keep Reading Worlds</button>
+            <button type="button" class="primary" onclick="onNewApChange('${esc(ap.ap_key)}'); closeApReader();">${isSelected ? "Selected for Campaign ✓" : "Select This Adventure Path"}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function render() {
-  if (state.view === "overview") return renderOverview();
-  if (state.view === "setup") return renderSetup();
-  return renderDashboard();
+  if (!state.apDetailKey && typeof window !== "undefined" && window.location.hash.startsWith("#ap=")) {
+    const hashKey = decodeURIComponent(window.location.hash.slice(4)).trim();
+    if (hashKey && (state.presets?.preset_adventure_paths || []).some((a) => a.ap_key === hashKey)) {
+      state.apDetailKey = hashKey;
+    }
+  }
+  if (state.view === "overview") renderOverview();
+  else if (state.view === "setup") renderSetup();
+  else renderDashboard();
+  const overlay = renderApReaderOverlay();
+  if (overlay) {
+    const host = document.getElementById("app");
+    if (host) host.insertAdjacentHTML("beforeend", overlay);
+  }
 }
 
 loadInitial();
