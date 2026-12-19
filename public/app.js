@@ -773,15 +773,19 @@ function renderNewCampaignPanel() {
     const isCustomHomebrew = Boolean(isHomebrewDrawer || worldMeta?.is_custom_homebrew);
     const isTalDorei = String(worldKey || title || "").toLowerCase().includes("tal_dorei")
       || String(title || "").toLowerCase().includes("tal'dorei");
+    const isExandria = String(worldKey || title || "").toLowerCase().includes("exandria")
+      || String(title || "").toLowerCase().includes("exandria");
+    const isWildemount = String(worldKey || title || "").toLowerCase().includes("wildemount")
+      || String(title || "").toLowerCase().includes("wildemount");
     const editionLabel = isCustomHomebrew
       ? "Homebrew Edition · Dust Jacket"
       : "5.5e World Atlas · Dust Jacket";
 
-    const drawerAps = isTalDorei
+    const drawerAps = (isTalDorei || isExandria || isWildemount)
       ? (state.presets?.preset_adventure_paths || []).filter((ap) => {
           const wk = String(ap.world_key || "").toLowerCase();
           const slug = String(ap.ap_key || "").toLowerCase();
-          return wk === "exandria" || wk === "tal_dorei" || slug.includes("netherdeep") || slug.includes("wildemount") || slug.includes("tal_dorei");
+          return wk === "exandria" || wk === "tal_dorei" || wk === "wildemount" || slug.includes("netherdeep") || slug.includes("wildemount") || slug.includes("tal_dorei");
         })
       : aps;
 
@@ -822,7 +826,22 @@ function renderNewCampaignPanel() {
           <div><strong style="color:var(--text);">Magic &amp; Faith:</strong> High fantasy with active arcane orders, residuum/vestige lore, and the Prime Deities alongside Betrayer whispers.</div>
         </div>
       `
-      : "";
+      : (isExandria
+        ? `
+          <div class="world-banner-lore" style="margin-top:12px; padding-bottom:12px; border-bottom:1px solid rgba(212,175,55,0.22); display:flex; flex-direction:column; gap:6px;">
+            <div><strong style="color:var(--text);">Continents &amp; Realms:</strong> Tal'Dorei, Wildemount, Issylra, and Marquet—spanning republic councils, Dwendalian/Kryn borders, and ancient ruins.</div>
+            <div><strong style="color:var(--text);">Calamity Legacy:</strong> Ages of titan warfare and arcane fallout left Vestiges of Divergence, residuum sites, and contested histories.</div>
+            <div><strong style="color:var(--text);">Pantheon &amp; Tone:</strong> Character-driven high fantasy where Prime Deities, Betrayer Gods, and mortal factions collide.</div>
+          </div>
+        `
+        : (isWildemount
+          ? `
+            <div class="world-banner-lore" style="margin-top:12px; padding-bottom:12px; border-bottom:1px solid rgba(212,175,55,0.22); display:flex; flex-direction:column; gap:6px;">
+              <div><strong style="color:var(--text);">Regions &amp; Powers:</strong> The Dwendalian Empire, Kryn Dynasty of Xhorhas, Menagerie Coast, and the Greying Wildlands.</div>
+              <div><strong style="color:var(--text);">Cold War &amp; Dunamis:</strong> Fragile truces, espionage, and Luxon beacon magic fuel cross-border intrigue.</div>
+            </div>
+          `
+          : ""));
 
     return `
       <div class="world-inline-drawer" style="border-left:3px solid var(--accent); background:linear-gradient(180deg, rgba(26,30,41,0.98), rgba(13,16,23,0.99)); box-shadow:0 16px 36px rgba(0,0,0,0.44);">
