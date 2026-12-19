@@ -94,6 +94,8 @@ let state = {
   validationError: "",
   notice: "",
   newCampaignOpen: false,
+  newCampaignTab: "world",
+  setupTab: "identity",
   autoOpenedFirstCampaign: false,
   draftNew: {
     worldSelection: "",
@@ -598,20 +600,34 @@ function renderNewCampaignPanel() {
 
   const hasAp = Boolean(d.adventurePathKey);
   const showHookFlavors = !hasAp || d.hookMode === "random_hook";
+  const activeTab = state.newCampaignTab || "world";
 
   const linkedApCardsHtml = aps.length ? `
     <div class="field" style="margin-top:4px;">
       <label>Adventure Paths in This World (Click a card to select it)</label>
-      <div class="choice-grid">
+      <div class="visual-card-grid">
+        <button type="button" class="visual-card ${!d.adventurePathKey ? "selected" : ""}" onclick="onNewApChange('')">
+          <div class="visual-card-head">
+            ${renderArtThumb("", "Sandbox", "world", "sm")}
+            <div>
+              <div class="visual-card-title">None (Open World / Sandbox)</div>
+              <div class="visual-card-sub">Freeform exploration driven by DM hooks.</div>
+            </div>
+          </div>
+          <div class="visual-card-meta"><span class="badge ok">Sandbox</span></div>
+        </button>
         ${aps.map((ap) => {
           const isPicked = d.adventurePathKey === ap.ap_key;
           const tags = Array.isArray(ap.theme_tags_json) ? ap.theme_tags_json : [];
           return `
-            <button type="button" class="choice-card ${isPicked ? "selected" : ""}" onclick="onNewApChange('${esc(ap.ap_key)}')">
-              <div class="choice-top"><span class="pill-dot"></span>${esc(ap.ap_title)}</div>
-              <div class="choice-summary">${esc(ap.summary || "")}</div>
-              <div class="choice-tags">
-                ${ap.is_legacy_upscaled ? `<span class="badge">5.5e Upscaled</span>` : `<span class="badge">5.5e Ready</span>`}
+            <button type="button" class="visual-card ${isPicked ? "selected" : ""}" onclick="onNewApChange('${esc(ap.ap_key)}')">
+              <div class="visual-card-head">
+                ${renderArtThumb("", ap.ap_title, "ap", "sm")}
+                <div class="visual-card-title">${esc(ap.ap_title)}</div>
+              </div>
+              <div class="visual-card-sub">${esc(ap.summary || "")}</div>
+              <div class="visual-card-meta">
+                ${ap.is_legacy_upscaled ? `<span class="badge warn">5.5e Upscaled</span>` : `<span class="badge ok">5.5e Ready</span>`}
                 ${tags.slice(0, 2).map((tg) => `<span class="badge">${esc(tg)}</span>`).join("")}
               </div>
             </button>
@@ -621,113 +637,164 @@ function renderNewCampaignPanel() {
     </div>
   ` : `<div class="tile-sub" style="margin-bottom:10px;">No preset Adventure Paths are tied to this world yet—use Open World / Sandbox or Random Hook to start right away.</div>`;
 
+  const worldTabHtml = `
+    <div class="visual-card-grid">
+      ${worlds.map((w) => {
+        const picked = !d.isHomebrew && d.worldSelection === w.world_name;
+        const tags = Array.isArray(w.tone_tags_json) ? w.tone_tags_json : [];
+        return `
+          <button type="button" class="visual-card ${picked ? "selected" : ""}" onclick="onNewWorldChange('${esc(w.world_name)}')">
+            <div class="visual-card-head">
+              ${renderArtThumb("", w.world_name, "world", "")}
+              <div>
+                <div class="visual-card-title">${esc(w.world_name)}</div>
+                <div class="visual-card-sub">${w.is_custom_homebrew ? "Saved Homebrew" : esc(w.world_category || "5.5e Setting")}</div>
+              </div>
+            </div>
+            <div class="visual-card-sub">${esc(w.summary || "")}</div>
+            <div class="visual-card-meta">
+              ${tags.slice(0, 2).map((t) => `<span class="badge info">${esc(t)}</span>`).join("")}
+            </div>
+          </button>
+        `;
+      }).join("")}
+      <button type="button" class="visual-card ${d.isHomebrew ? "selected" : ""}" onclick="onNewWorldChange('__homebrew__')">
+        <div class="visual-card-head">
+          ${renderArtThumb("", "Homebrew", "homebrew", "")}
+          <div>
+            <div class="visual-card-title">Homebrew World</div>
+            <div class="visual-card-sub">Create &amp; save a new setting</div>
+          </div>
+        </div>
+        <div class="visual-card-sub">Pitch a custom setting and add it permanently to your established worlds list.</div>
+        <div class="visual-card-meta"><span class="badge warn">Custom</span></div>
+      </button>
+    </div>
+
+    <div class="world-banner">
+      ${renderArtThumb("", d.isHomebrew ? (d.homebrewName || "Homebrew") : d.worldSelection, "world", "lg")}
+      <div style="flex:1; min-width:0;">
+        <div style="font-weight:700; font-size:1rem; margin-bottom:2px;">${esc(d.isHomebrew ? (d.homebrewName || "Homebrew Setting") : d.worldSelection)}</div>
+        <div class="tile-sub" style="color:var(--text);">${esc(descriptor.summary)}</div>
+        <div class="row" style="gap:6px; margin-top:8px;">
+          ${descriptor.tags.map((t) => `<span class="badge info">${esc(t)}</span>`).join("")}
+        </div>
+      </div>
+    </div>
+
+    ${d.isHomebrew ? `
+      <div class="card" style="background:var(--surface-2);">
+        <h3>Homebrew World Details &amp; Theme Checkboxes</h3>
+        <div class="row">
+          <div class="field">
+            <label>Homebrew World Name</label>
+            <input id="nw-hb-name" value="${esc(d.homebrewName)}" placeholder="e.g. Shattered Spires of Aetheria" />
+          </div>
+          <div class="field">
+            <label>Short Setting Note (1–2 sentences)</label>
+            <input id="nw-hb-summary" value="${esc(d.homebrewSummary)}" placeholder="Sky-bound city-states and clockwork skyships..." />
+          </div>
+        </div>
+        <label>Select Homebrew Themes (Check all that fit)</label>
+        <div class="checkbox-grid">
+          ${HOMEBREW_THEME_OPTIONS.map((theme) => {
+            const checked = d.worldFlavors.includes(theme);
+            return `<label class="check-chip"><input type="checkbox" ${checked ? "checked" : ""} onchange="toggleArrayItem(state.draftNew.worldFlavors, '${esc(theme)}')" /> ${esc(theme)}</label>`;
+          }).join("")}
+        </div>
+      </div>
+    ` : ""}
+    <div class="row" style="justify-content:flex-end;">
+      <button class="primary" onclick="state.newCampaignTab='ap'; render();">Next: Adventure Path &amp; Hook →</button>
+    </div>
+  `;
+
+  const apTabHtml = `
+    ${linkedApCardsHtml}
+    <div class="field">
+      <label>Hook Mode (No manual custom hook typing)</label>
+      <div class="visual-card-grid">
+        ${hasAp ? `
+          <button type="button" class="visual-card ${d.hookMode === "ap_hook" ? "selected" : ""}" onclick="setNewHookMode('ap_hook')">
+            <div class="visual-card-title">AP Hook</div>
+            <div class="visual-card-sub">Launch straight into the selected Adventure Path's opening premise.</div>
+          </button>
+        ` : ""}
+        <button type="button" class="visual-card ${(!hasAp || d.hookMode === "random_hook") ? "selected" : ""}" onclick="setNewHookMode('random_hook')">
+          <div class="visual-card-title">Random Hook</div>
+          <div class="visual-card-sub">Generate a dynamic opening hook blended with your selected flavors.</div>
+        </button>
+      </div>
+      ${showHookFlavors ? `
+        <label>Random Hook Flavor Options (Check one or more)</label>
+        <div class="checkbox-grid">
+          ${FLAVOR_OPTIONS.map((flavor) => {
+            const checked = d.hookFlavors.includes(flavor);
+            return `<label class="check-chip"><input type="checkbox" ${checked ? "checked" : ""} onchange="toggleArrayItem(state.draftNew.hookFlavors, '${esc(flavor)}')" /> ${esc(flavor)}</label>`;
+          }).join("")}
+        </div>
+      ` : `<div class="tile-sub">Using the selected Adventure Path hook. Switch to Random Hook above to pick flavor checkboxes.</div>`}
+    </div>
+    <div class="row" style="justify-content:space-between;">
+      <button onclick="state.newCampaignTab='world'; render();">← Back to World</button>
+      <button class="primary" onclick="state.newCampaignTab='rules'; render();">Next: Tone &amp; Rules →</button>
+    </div>
+  `;
+
+  const rulesTabHtml = `
+    <div class="field">
+      <label>Adventure Style / Power Tone</label>
+      <div class="visual-card-grid">
+        ${[
+          ["standard_fantasy", "Standard Fantasy", "Balanced 5.5e point-buy and core hero progression."],
+          ["high_fantasy", "High Fantasy", "Elevated baseline stats and heroic set-piece scale."],
+          ["epic_fantasy", "Epic Fantasy", "Mythic power budgets and larger-than-life stakes."]
+        ].map(([k, title, sub]) => `
+          <button type="button" class="visual-card ${d.adventureTier === k ? "selected" : ""}" onclick="state.draftNew.adventureTier='${k}'; render();">
+            <div class="visual-card-title">${title}</div>
+            <div class="visual-card-sub">${sub}</div>
+          </button>
+        `).join("")}
+      </div>
+    </div>
+
+    <div class="field">
+      <label>DM Prompt &amp; Roll Mode (Defaults to DM Prompt)</label>
+      <div class="visual-card-grid">
+        <button type="button" class="visual-card ${d.diceRollMode !== "player_rolls" ? "selected" : ""}" onclick="setNewDiceMode('dm_rolls')">
+          <div class="visual-card-title">DM Prompt &amp; Roll Assist</div>
+          <div class="visual-card-sub">DM handles routine prompts and roll cadence smoothly.</div>
+        </button>
+        <button type="button" class="visual-card ${d.diceRollMode === "player_rolls" ? "selected" : ""}" onclick="setNewDiceMode('player_rolls')">
+          <div class="visual-card-title">Player Rolls &amp; Reports</div>
+          <div class="visual-card-sub">You roll physical/digital dice and report results in chat.</div>
+        </button>
+      </div>
+    </div>
+
+    <div class="row" style="justify-content:space-between; align-items:center; margin-top:12px;">
+      <button onclick="state.newCampaignTab='ap'; render();">← Back to AP &amp; Hook</button>
+      <button class="primary" onclick="submitNewCampaign()">Create Campaign &amp; Open Builder</button>
+    </div>
+  `;
+
   return `
     <div class="card" style="border-color: var(--accent);">
       <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:10px;">
         <div>
-          <h3>Start New Campaign — World, Adventure Path &amp; Hook</h3>
-          <div class="tile-sub">Select a world and optional Adventure Path first, then choose your hook and DM roll preference.</div>
+          <h3>Campaign Builder — Visual Card Tabs</h3>
+          <div class="tile-sub">World: <strong>${esc(d.isHomebrew ? (d.homebrewName || "Homebrew") : d.worldSelection)}</strong> · AP: <strong>${esc(d.adventurePathKey ? (aps.find((a) => a.ap_key === d.adventurePathKey)?.ap_title || d.adventurePathKey) : "Sandbox")}</strong></div>
         </div>
         <button onclick="closeNewCampaignModal()">Close</button>
       </div>
 
-      <div class="row">
-        <div class="field">
-          <label>1. World / Setting</label>
-          <select id="nw-world" onchange="onNewWorldChange(this.value)">${worldOptionsHtml}</select>
-        </div>
-        <div class="field">
-          <label>2. Adventure Path (Optional)</label>
-          <select id="nw-ap" onchange="onNewApChange(this.value)">${apOptionsHtml}</select>
-        </div>
+      <div class="subtabs">
+        <button type="button" class="subtab-btn ${activeTab === "world" ? "active" : ""}" onclick="state.newCampaignTab='world'; render();">1. World &amp; Setting</button>
+        <button type="button" class="subtab-btn ${activeTab === "ap" ? "active" : ""}" onclick="state.newCampaignTab='ap'; render();">2. Adventure Path &amp; Hook</button>
+        <button type="button" class="subtab-btn ${activeTab === "rules" ? "active" : ""}" onclick="state.newCampaignTab='rules'; render();">3. Tone &amp; Rules</button>
       </div>
 
-      ${linkedApCardsHtml}
-
-      <div class="descriptor-box">
-        <div style="font-weight:700; margin-bottom:4px;">${esc(d.isHomebrew ? (d.homebrewName || "Homebrew Setting") : d.worldSelection)}</div>
-        <div class="tile-sub" style="color:var(--text);">${esc(descriptor.summary)}</div>
-        <div class="row" style="gap:6px; margin-top:8px;">
-          ${descriptor.tags.map((t) => `<span class="badge">${esc(t)}</span>`).join("")}
-        </div>
-      </div>
-
-      ${d.isHomebrew ? `
-        <div class="card" style="background:var(--surface-2);">
-          <h3>Homebrew World Details &amp; Theme Checkboxes</h3>
-          <div class="row">
-            <div class="field">
-              <label>Homebrew World Name</label>
-              <input id="nw-hb-name" value="${esc(d.homebrewName)}" placeholder="e.g. Shattered Spires of Aetheria" />
-            </div>
-            <div class="field">
-              <label>Short Setting Note (1–2 sentences)</label>
-              <input id="nw-hb-summary" value="${esc(d.homebrewSummary)}" placeholder="Sky-bound city-states and clockwork skyships..." />
-            </div>
-          </div>
-          <label>Select Homebrew Themes (Check all that fit)</label>
-          <div class="checkbox-grid">
-            ${HOMEBREW_THEME_OPTIONS.map((theme) => {
-              const checked = d.worldFlavors.includes(theme);
-              return `<label class="check-chip"><input type="checkbox" ${checked ? "checked" : ""} onchange="toggleArrayItem(state.draftNew.worldFlavors, '${esc(theme)}')" /> ${esc(theme)}</label>`;
-            }).join("")}
-          </div>
-        </div>
-      ` : ""}
-
-      <div class="field">
-        <label>3. Adventure Style / Power Tone</label>
-        <div class="pill-group">
-          <button type="button" class="pill-option ${d.adventureTier === "standard_fantasy" ? "selected" : ""}" onclick="state.draftNew.adventureTier='standard_fantasy'; render();">
-            <span class="pill-dot"></span>Standard Fantasy
-          </button>
-          <button type="button" class="pill-option ${d.adventureTier === "high_fantasy" ? "selected" : ""}" onclick="state.draftNew.adventureTier='high_fantasy'; render();">
-            <span class="pill-dot"></span>High Fantasy
-          </button>
-          <button type="button" class="pill-option ${d.adventureTier === "epic_fantasy" ? "selected" : ""}" onclick="state.draftNew.adventureTier='epic_fantasy'; render();">
-            <span class="pill-dot"></span>Epic Fantasy
-          </button>
-        </div>
-      </div>
-
-      <div class="field">
-        <label>4. Adventure Hook Mode (No manual custom hook typing)</label>
-        <div class="pill-group">
-          ${hasAp ? `
-            <button type="button" class="pill-option ${d.hookMode === "ap_hook" ? "selected" : ""}" onclick="setNewHookMode('ap_hook')">
-              <span class="pill-dot"></span>AP Hook
-            </button>
-          ` : ""}
-          <button type="button" class="pill-option ${(!hasAp || d.hookMode === "random_hook") ? "selected" : ""}" onclick="setNewHookMode('random_hook')">
-            <span class="pill-dot"></span>Random Hook
-          </button>
-        </div>
-        ${showHookFlavors ? `
-          <label>Random Hook Flavor Options (Check one or more)</label>
-          <div class="checkbox-grid">
-            ${FLAVOR_OPTIONS.map((flavor) => {
-              const checked = d.hookFlavors.includes(flavor);
-              return `<label class="check-chip"><input type="checkbox" ${checked ? "checked" : ""} onchange="toggleArrayItem(state.draftNew.hookFlavors, '${esc(flavor)}')" /> ${esc(flavor)}</label>`;
-            }).join("")}
-          </div>
-        ` : `<div class="tile-sub">Using the selected Adventure Path hook. Switch to Random Hook above to pick flavor checkboxes.</div>`}
-      </div>
-
-      <div class="field">
-        <label>4. DM Prompt &amp; Roll Mode (Defaults to DM Prompt)</label>
-        <div class="pill-group">
-          <button type="button" class="pill-option ${d.diceRollMode !== "player_rolls" ? "selected" : ""}" onclick="setNewDiceMode('dm_rolls')">
-            <span class="pill-dot"></span>DM Prompt &amp; Roll Assist (Default)
-          </button>
-          <button type="button" class="pill-option ${d.diceRollMode === "player_rolls" ? "selected" : ""}" onclick="setNewDiceMode('player_rolls')">
-            <span class="pill-dot"></span>Player Rolls &amp; Reports
-          </button>
-        </div>
-      </div>
-
-      <div class="row" style="justify-content:flex-end;">
-        <button class="primary" onclick="submitNewCampaign()">Create Campaign &amp; Open Builder</button>
-      </div>
+      ${activeTab === "world" ? worldTabHtml : (activeTab === "ap" ? apTabHtml : rulesTabHtml)}
     </div>
   `;
 }
@@ -1057,23 +1124,9 @@ function renderSetup() {
     return true;
   });
 
-  document.getElementById("app").innerHTML = `
-    <div class="sticky-hud">
-      <div>
-        <strong>${esc(c.campaign_name || f.campaignName || "New Campaign")}</strong>
-        <span class="badge ${isLocked ? "info" : "warn"}" style="margin-left:8px;">${isLocked ? "Scene 1 Locked" : "Draft Setup"}</span>
-      </div>
-      <div class="hud-metrics">
-        <span class="hud-metric">Lv <strong>${esc(f.startingLevel)}</strong></span>
-        <span class="hud-metric">HP <strong>${esc(f.maxHp)}</strong></span>
-        <span class="hud-metric">Gold Left <strong>${esc(gearBudgetInfo.remaining)} gp</strong></span>
-        <span class="hud-metric">Save <strong>${esc(c.active_save_id || "unsaved")}</strong></span>
-      </div>
-    </div>
+  const setupTab = state.setupTab || "identity";
 
-    ${state.validationError ? `<div class="error-box">${esc(state.validationError)}</div>` : ""}
-    ${state.notice ? `<div class="ok-box">${esc(state.notice)}</div>` : ""}
-
+  const identityTabHtml = `
     <div class="card">
       <h3>Campaign Name &amp; Title Mode</h3>
       <div class="pill-group">
@@ -1093,13 +1146,22 @@ function renderSetup() {
     </div>
 
     <div class="card">
-      <h3>1. World &amp; Adventure Path</h3>
-      <div class="pill-group">
-        ${worlds.map((w) => `
-          <button type="button" class="pill-option ${f.worldName === w.world_name ? "selected" : ""}" onclick="state.setupForm.worldName='${esc(w.world_name)}'; state.setupForm.adventurePathKey=''; state.setupForm.hookMode='random_hook'; render();">
-            <span class="pill-dot"></span>${esc(w.world_name)}
-          </button>
-        `).join("")}
+      <h3>World &amp; Adventure Path</h3>
+      <div class="visual-card-grid">
+        ${worlds.map((w) => {
+          const picked = f.worldName === w.world_name;
+          const tags = Array.isArray(w.tone_tags_json) ? w.tone_tags_json : [];
+          return `
+            <button type="button" class="visual-card ${picked ? "selected" : ""}" onclick="state.setupForm.worldName='${esc(w.world_name)}'; state.setupForm.adventurePathKey=''; state.setupForm.hookMode='random_hook'; render();">
+              <div class="visual-card-head">
+                ${renderArtThumb("", w.world_name, "world", "sm")}
+                <div class="visual-card-title">${esc(w.world_name)}</div>
+              </div>
+              <div class="visual-card-sub">${esc(w.summary || "")}</div>
+              <div class="visual-card-meta">${tags.slice(0, 2).map((t) => `<span class="badge info">${esc(t)}</span>`).join("")}</div>
+            </button>
+          `;
+        }).join("")}
       </div>
 
       <div class="world-banner">
@@ -1121,40 +1183,36 @@ function renderSetup() {
           <button type="button" class="filter-chip ${apFilter === "native" ? "active" : ""}" onclick="state.setupForm.apFilter='native'; render();">5.5e Ready</button>
         </div>
       </div>
-      <div class="pill-group">
-        <button type="button" class="pill-option ${!f.adventurePathKey ? "selected" : ""}" onclick="state.setupForm.adventurePathKey=''; state.setupForm.hookMode='random_hook'; render();">
-          <span class="pill-dot"></span>None (Sandbox)
-        </button>
-        ${visibleAps.map((ap) => `
-          <button type="button" class="pill-option ${f.adventurePathKey === ap.ap_key ? "selected" : ""}" onclick="state.setupForm.adventurePathKey='${esc(ap.ap_key)}'; state.setupForm.hookMode='ap_hook'; render();">
-            <span class="pill-dot"></span>${esc(ap.ap_title)}
-          </button>
-        `).join("")}
-      </div>
 
-      ${visibleAps.length ? `
-        <div class="choice-grid" style="margin-bottom:12px;">
-          ${visibleAps.map((ap) => {
-            const isPicked = f.adventurePathKey === ap.ap_key;
-            const tags = Array.isArray(ap.theme_tags_json) ? ap.theme_tags_json : [];
-            const lvlText = ap.level_range || (ap.min_level && ap.max_level ? `Lv ${ap.min_level}–${ap.max_level}` : "");
-            return `
-              <button type="button" class="choice-card ${isPicked ? "selected" : ""}" onclick="state.setupForm.adventurePathKey='${esc(ap.ap_key)}'; state.setupForm.hookMode='ap_hook'; render();">
-                <div class="choice-top">
-                  ${renderArtThumb("", ap.ap_title, "ap", "sm")}
-                  <span>${esc(ap.ap_title)}</span>
-                </div>
-                <div class="choice-summary">${esc(ap.summary || "")}</div>
-                <div class="choice-tags">
-                  ${lvlText ? `<span class="badge info">${esc(lvlText)}</span>` : ""}
-                  ${ap.is_legacy_upscaled ? `<span class="badge warn">5.5e Upscaled</span>` : `<span class="badge ok">5.5e Ready</span>`}
-                  ${tags.slice(0, 2).map((tg) => `<span class="badge">${esc(tg)}</span>`).join("")}
-                </div>
-              </button>
-            `;
-          }).join("")}
-        </div>
-      ` : ""}
+      <div class="visual-card-grid" style="margin-bottom:12px;">
+        <button type="button" class="visual-card ${!f.adventurePathKey ? "selected" : ""}" onclick="state.setupForm.adventurePathKey=''; state.setupForm.hookMode='random_hook'; render();">
+          <div class="visual-card-head">
+            ${renderArtThumb("", "Sandbox", "world", "sm")}
+            <div class="visual-card-title">None (Sandbox)</div>
+          </div>
+          <div class="visual-card-sub">Open-world hooks with no fixed Adventure Path rail.</div>
+          <div class="visual-card-meta"><span class="badge ok">Sandbox</span></div>
+        </button>
+        ${visibleAps.map((ap) => {
+          const isPicked = f.adventurePathKey === ap.ap_key;
+          const tags = Array.isArray(ap.theme_tags_json) ? ap.theme_tags_json : [];
+          const lvlText = ap.level_range || (ap.min_level && ap.max_level ? `Lv ${ap.min_level}–${ap.max_level}` : "");
+          return `
+            <button type="button" class="visual-card ${isPicked ? "selected" : ""}" onclick="state.setupForm.adventurePathKey='${esc(ap.ap_key)}'; state.setupForm.hookMode='ap_hook'; render();">
+              <div class="visual-card-head">
+                ${renderArtThumb("", ap.ap_title, "ap", "sm")}
+                <div class="visual-card-title">${esc(ap.ap_title)}</div>
+              </div>
+              <div class="visual-card-sub">${esc(ap.summary || "")}</div>
+              <div class="visual-card-meta">
+                ${lvlText ? `<span class="badge info">${esc(lvlText)}</span>` : ""}
+                ${ap.is_legacy_upscaled ? `<span class="badge warn">5.5e Upscaled</span>` : `<span class="badge ok">5.5e Ready</span>`}
+                ${tags.slice(0, 2).map((tg) => `<span class="badge">${esc(tg)}</span>`).join("")}
+              </div>
+            </button>
+          `;
+        }).join("")}
+      </div>
 
       <label>Hook Mode (No Freeform Custom Hook Box)</label>
       <div class="pill-group">
@@ -1167,9 +1225,7 @@ function renderSetup() {
           <span class="pill-dot"></span>Random Hook
         </button>
       </div>
-
       ${showHookFlavors ? `
-        <label>Random Hook Flavor Options (Check all that fit)</label>
         <div class="checkbox-grid">
           ${FLAVOR_OPTIONS.map((flavor) => {
             const checked = f.hookFlavors.includes(flavor);
@@ -1180,7 +1236,7 @@ function renderSetup() {
     </div>
 
     <div class="card">
-      <h3>2. Character Identity &amp; Personal Details</h3>
+      <h3>Character Identity &amp; Origins</h3>
       <div class="row">
         <div class="field">
           <label>Character Name *</label>
@@ -1192,34 +1248,42 @@ function renderSetup() {
         </div>
       </div>
 
-      <label>Gender (Optional)</label>
-      <div class="pill-group">
-        ${["Male", "Female", "Non-Binary"].map((g) => `
-          <button type="button" class="pill-option ${f.genderIdentity === g ? "selected" : ""}" onclick="state.setupForm.genderIdentity=state.setupForm.genderIdentity==='${g}' ? '' : '${g}'; render();">
-            <span class="pill-dot"></span>${g}
-          </button>
-        `).join("")}
-      </div>
-
-      <label>Pronouns (Optional)</label>
-      <div class="pill-group">
-        ${["He / Him", "She / Her", "They / Them"].map((p) => `
-          <button type="button" class="pill-option ${f.pronouns === p ? "selected" : ""}" onclick="state.setupForm.pronouns=state.setupForm.pronouns==='${p}' ? '' : '${p}'; render();">
-            <span class="pill-dot"></span>${p}
-          </button>
-        `).join("")}
+      <div class="row">
+        <div class="field">
+          <label>Gender (Optional)</label>
+          <div class="pill-group">
+            ${["Male", "Female", "Non-Binary"].map((g) => `
+              <button type="button" class="pill-option ${f.genderIdentity === g ? "selected" : ""}" onclick="state.setupForm.genderIdentity=state.setupForm.genderIdentity==='${g}' ? '' : '${g}'; render();">
+                <span class="pill-dot"></span>${g}
+              </button>
+            `).join("")}
+          </div>
+        </div>
+        <div class="field">
+          <label>Pronouns (Optional)</label>
+          <div class="pill-group">
+            ${["He / Him", "She / Her", "They / Them"].map((p) => `
+              <button type="button" class="pill-option ${f.pronouns === p ? "selected" : ""}" onclick="state.setupForm.pronouns=state.setupForm.pronouns==='${p}' ? '' : '${p}'; render();">
+                <span class="pill-dot"></span>${p}
+              </button>
+            `).join("")}
+          </div>
+        </div>
       </div>
 
       <label>Species / Lineage *</label>
-      <div class="choice-grid" style="margin-bottom:12px;">
+      <div class="visual-card-grid">
         ${speciesList.map((sp) => {
           const selected = f.speciesName === sp.display_name;
           const traits = Array.isArray(sp.traits_json) ? sp.traits_json : [];
           return `
-            <button type="button" class="choice-card ${selected ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.speciesName='${esc(sp.display_name)}'; render();">
-              <div class="choice-top"><span class="pill-dot"></span>${esc(sp.display_name)}</div>
-              <div class="choice-summary">${esc(sp.summary || "")}</div>
-              <div class="choice-tags">
+            <button type="button" class="visual-card ${selected ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.speciesName='${esc(sp.display_name)}'; render();">
+              <div class="visual-card-head">
+                ${renderArtThumb("", sp.display_name, "species", "sm")}
+                <div class="visual-card-title">${esc(sp.display_name)}</div>
+              </div>
+              <div class="visual-card-sub">${esc(sp.summary || "")}</div>
+              <div class="visual-card-meta">
                 <span class="badge">${esc(sp.size_category || "Medium")}</span>
                 <span class="badge">${esc(sp.speed_ft || 30)} ft</span>
                 ${traits.slice(0, 2).map((t) => `<span class="badge">${esc(t)}</span>`).join("")}
@@ -1230,16 +1294,19 @@ function renderSetup() {
       </div>
 
       <label>Class *</label>
-      <div class="choice-grid" style="margin-bottom:12px;">
+      <div class="visual-card-grid">
         ${classesList.map((cls) => {
           const selected = f.className === cls.display_name;
           const prim = Array.isArray(cls.primary_abilities_json) ? cls.primary_abilities_json : [];
           return `
-            <button type="button" class="choice-card ${selected ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.className='${esc(cls.display_name)}'; state.setupForm.subclassName=''; render();">
-              <div class="choice-top"><span class="pill-dot"></span>${esc(cls.display_name)}</div>
-              <div class="choice-summary">${esc(cls.summary || "")}</div>
-              <div class="choice-tags">
-                <span class="badge">d${esc(cls.hit_die || 8)}</span>
+            <button type="button" class="visual-card ${selected ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.className='${esc(cls.display_name)}'; state.setupForm.subclassName=''; render();">
+              <div class="visual-card-head">
+                ${renderArtThumb("", cls.display_name, "class", "sm")}
+                <div class="visual-card-title">${esc(cls.display_name)}</div>
+              </div>
+              <div class="visual-card-sub">${esc(cls.summary || "")}</div>
+              <div class="visual-card-meta">
+                <span class="badge info">d${esc(cls.hit_die || 8)}</span>
                 ${prim.map((p) => `<span class="badge">${esc(p)}</span>`).join("")}
               </div>
             </button>
@@ -1248,41 +1315,56 @@ function renderSetup() {
       </div>
 
       <label>Subclass (Required at Level 3, Optional at Level 1)</label>
-      <div class="choice-grid" style="margin-bottom:12px;">
+      <div class="visual-card-grid">
         ${subclassesList.map((sub) => {
           const selected = f.subclassName === sub.display_name;
           return `
-            <button type="button" class="choice-card ${selected ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.subclassName=state.setupForm.subclassName==='${esc(sub.display_name)}' ? '' : '${esc(sub.display_name)}'; render();">
-              <div class="choice-top"><span class="pill-dot"></span>${esc(sub.display_name)}</div>
-              <div class="choice-summary">${esc(sub.summary || "")}</div>
+            <button type="button" class="visual-card ${selected ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.subclassName=state.setupForm.subclassName==='${esc(sub.display_name)}' ? '' : '${esc(sub.display_name)}'; render();">
+              <div class="visual-card-head">
+                ${renderArtThumb("", sub.display_name, "subclass", "sm")}
+                <div class="visual-card-title">${esc(sub.display_name)}</div>
+              </div>
+              <div class="visual-card-sub">${esc(sub.summary || "")}</div>
             </button>
           `;
         }).join("")}
       </div>
 
       ${backgroundsList.length ? `
-        <label>Background</label>
-        <div class="pill-group">
+        <label>Background (Setting &amp; AP Subsystems Included)</label>
+        <div class="visual-card-grid">
           ${backgroundsList.map((bg) => {
+            const selected = f.backgroundName === bg.display_name;
             const sysList = Array.isArray(bg.systems_json) ? bg.systems_json : [];
-            const sysNote = sysList.length ? ` · Systems: ${sysList.join(", ")}` : "";
             return `
-            <button type="button" class="pill-option ${f.backgroundName === bg.display_name ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.backgroundName=state.setupForm.backgroundName==='${esc(bg.display_name)}' ? '' : '${esc(bg.display_name)}'; render();">
-              <span class="pill-dot"></span>${esc(bg.display_name)}${bg.perk_label ? ` · ${esc(bg.perk_label)}` : ""}${esc(sysNote)}
-            </button>
-          `;
+              <button type="button" class="visual-card ${selected ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.backgroundName=state.setupForm.backgroundName==='${esc(bg.display_name)}' ? '' : '${esc(bg.display_name)}'; render();">
+                <div class="visual-card-head">
+                  ${renderArtThumb("", bg.display_name, "background", "sm")}
+                  <div class="visual-card-title">${esc(bg.display_name)}</div>
+                </div>
+                <div class="visual-card-sub">${esc(bg.summary || "")}</div>
+                <div class="visual-card-meta">
+                  ${bg.perk_label ? `<span class="badge ok">${esc(bg.perk_label)}</span>` : ""}
+                  ${sysList.slice(0, 2).map((s) => `<span class="badge info">${esc(s)}</span>`).join("")}
+                </div>
+              </button>
+            `;
           }).join("")}
         </div>
       ` : ""}
 
       ${featsList.length ? `
         <label>Origin Feat</label>
-        <div class="pill-group">
-          ${featsList.map((ft) => `
-            <button type="button" class="pill-option ${f.originFeatName === ft.display_name ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.originFeatName=state.setupForm.originFeatName==='${esc(ft.display_name)}' ? '' : '${esc(ft.display_name)}'; render();">
-              <span class="pill-dot"></span>${esc(ft.display_name)}
-            </button>
-          `).join("")}
+        <div class="visual-card-grid">
+          ${featsList.map((ft) => {
+            const selected = f.originFeatName === ft.display_name;
+            return `
+              <button type="button" class="visual-card ${selected ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.originFeatName=state.setupForm.originFeatName==='${esc(ft.display_name)}' ? '' : '${esc(ft.display_name)}'; render();">
+                <div class="visual-card-title">${esc(ft.display_name)}</div>
+                <div class="visual-card-sub">${esc(ft.summary || ft.perk_label || "")}</div>
+              </button>
+            `;
+          }).join("")}
         </div>
       ` : ""}
 
@@ -1299,13 +1381,12 @@ function renderSetup() {
         ${f.imageSourceMode === "browse" ? `
           <div class="row" style="align-items:center;">
             <input id="f-img-file" type="file" accept="image/*" onchange="handleImageBrowseChange(this)" />
-            ${f.characterImageUrl ? renderIcon(f.characterImageUrl, f.characterName || "PC") : ""}
+            ${f.characterImageUrl ? renderArtThumb(f.characterImageUrl, f.characterName || "PC", "pc", "") : ""}
           </div>
-          <div class="tile-sub">Select a photo or portrait from your phone or computer; it automatically compresses and saves to campaign storage.</div>
         ` : `
           <div class="row" style="align-items:center;">
             <input id="f-img-url" value="${esc(f.characterImageUrl)}" oninput="state.setupForm.characterImageUrl=this.value; state.setupForm.characterImageKey='';" placeholder="https://example.com/portrait.png" />
-            ${f.characterImageUrl ? renderIcon(f.characterImageUrl, f.characterName || "PC") : ""}
+            ${f.characterImageUrl ? renderArtThumb(f.characterImageUrl, f.characterName || "PC", "pc", "") : ""}
           </div>
         `}
       </div>
@@ -1316,49 +1397,60 @@ function renderSetup() {
       </div>
     </div>
 
+    <div class="row" style="justify-content:flex-end;">
+      <button class="primary" onclick="state.setupTab='stats'; render();">Next: Stats &amp; Level →</button>
+    </div>
+  `;
+
+  const statsTabHtml = `
     <div class="card">
-      <h3>3. Starting Level, Gear Path &amp; Ability Scores</h3>
+      <h3>Starting Level, Gear Path &amp; Ability Scores</h3>
       <label>Starting Level *</label>
-      <div class="pill-group">
-        <button type="button" class="pill-option ${Number(f.startingLevel) === 1 ? "selected" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.startingLevel=1; state.setupForm.maxHp=12; render();">
-          <span class="pill-dot"></span>Level 1
+      <div class="visual-card-grid">
+        <button type="button" class="visual-card ${Number(f.startingLevel) === 1 ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.startingLevel=1; state.setupForm.maxHp=12; render();">
+          <div class="visual-card-title">Level 1</div>
+          <div class="visual-card-sub">Grounded 5.5e opener with core origin features.</div>
         </button>
-        <button type="button" class="pill-option ${Number(f.startingLevel) === 3 ? "selected" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.startingLevel=3; state.setupForm.maxHp=22; render();">
-          <span class="pill-dot"></span>Level 3
+        <button type="button" class="visual-card ${Number(f.startingLevel) === 3 ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.startingLevel=3; state.setupForm.maxHp=22; render();">
+          <div class="visual-card-title">Level 3</div>
+          <div class="visual-card-sub">Subclass unlocked from Scene 1 with higher HP &amp; gold.</div>
         </button>
       </div>
 
       <label>Starting Gear Path *</label>
-      <div class="pill-group">
-        <button type="button" class="pill-option ${f.startingGearMode === "pack_plus_gold" ? "selected" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.startingGearMode='pack_plus_gold'; render();">
-          <span class="pill-dot"></span>Gear Pack + Starting Gold
+      <div class="visual-card-grid">
+        <button type="button" class="visual-card ${f.startingGearMode === "pack_plus_gold" ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.startingGearMode='pack_plus_gold'; render();">
+          <div class="visual-card-title">Gear Pack + Starting Gold</div>
+          <div class="visual-card-sub">Standard starting allowance with pack &amp; gold deductions/refunds.</div>
         </button>
-        <button type="button" class="pill-option ${f.startingGearMode === "gold_only" ? "selected" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.startingGearMode='gold_only'; render();">
-          <span class="pill-dot"></span>Gold-Only Self-Outfitting
+        <button type="button" class="visual-card ${f.startingGearMode === "gold_only" ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.startingGearMode='gold_only'; render();">
+          <div class="visual-card-title">Gold-Only Self-Outfitting</div>
+          <div class="visual-card-sub">Extra starting gold allowance to hand-pick every item.</div>
         </button>
       </div>
 
       <label>Adventure Style / Power Tone</label>
-      <div class="pill-group">
-        <button type="button" class="pill-option ${f.adventureTier === "standard_fantasy" ? "selected" : ""}" onclick="state.setupForm.adventureTier='standard_fantasy'; render();">
-          <span class="pill-dot"></span>Standard Fantasy
-        </button>
-        <button type="button" class="pill-option ${f.adventureTier === "high_fantasy" ? "selected" : ""}" onclick="state.setupForm.adventureTier='high_fantasy'; render();">
-          <span class="pill-dot"></span>High Fantasy
-        </button>
-        <button type="button" class="pill-option ${f.adventureTier === "epic_fantasy" ? "selected" : ""}" onclick="state.setupForm.adventureTier='epic_fantasy'; render();">
-          <span class="pill-dot"></span>Epic Fantasy
-        </button>
+      <div class="visual-card-grid">
+        ${[
+          ["standard_fantasy", "Standard Fantasy", "27-pt buy & core 5.5e progression."],
+          ["high_fantasy", "High Fantasy", "35-pt buy & elevated baseline stats."],
+          ["epic_fantasy", "Epic Fantasy", "44-pt buy & heroic epic arrays."]
+        ].map(([tierKey, title, sub]) => `
+          <button type="button" class="visual-card ${f.adventureTier === tierKey ? "selected" : ""}" onclick="state.setupForm.adventureTier='${tierKey}'; render();">
+            <div class="visual-card-title">${title}</div>
+            <div class="visual-card-sub">${sub}</div>
+          </button>
+        `).join("")}
       </div>
 
       <label>Stat Generation Method</label>
-      <div class="choice-grid" style="margin-bottom:12px;">
+      <div class="visual-card-grid">
         ${statMethodsList.map((m) => {
           const selected = f.statMethod === m.method_key;
           return `
-            <button type="button" class="choice-card ${selected ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="applyStatMethodPreset('${esc(m.method_key)}', ${isLocked})">
-              <div class="choice-top"><span class="pill-dot"></span>${esc(m.display_name)}</div>
-              <div class="choice-summary">${esc(m.summary || "")}</div>
+            <button type="button" class="visual-card ${selected ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="applyStatMethodPreset('${esc(m.method_key)}', ${isLocked})">
+              <div class="visual-card-title">${esc(m.display_name)}</div>
+              <div class="visual-card-sub">${esc(m.summary || "")}</div>
             </button>
           `;
         }).join("")}
@@ -1368,7 +1460,6 @@ function renderSetup() {
         <label>Ability Scores (Total: ${statTotal}${pbBudget ? ` · Points: ${pbSpent}/${pbBudget.pool}` : ""})</label>
         <span class="badge">${pbBudget ? "Step +/- within pool" : "Click - / + to swap assigned scores"}</span>
       </div>
-
       <div class="stat-slot-grid">
         ${ABILITY_KEYS.map((k) => {
           const val = Number(f.stats[k] ?? 10);
@@ -1387,109 +1478,118 @@ function renderSetup() {
           `;
         }).join("")}
       </div>
+    </div>
+    <div class="row" style="justify-content:space-between;">
+      <button onclick="state.setupTab='identity'; render();">← Back to Identity &amp; Origins</button>
+      <button class="primary" onclick="state.setupTab='gear'; render();">Next: Gear &amp; Spells →</button>
+    </div>
+  `;
 
+  const gearTabHtml = `
+    <div class="card">
       ${spellsAndGearList.length ? (() => {
         const gearInfo = getAffordableGearItems(f);
         const activeCat = f.gearCategory || "all";
         return `
-        <div style="margin-top:14px;">
           <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <label>Starter Gear, Armor, Weapons &amp; Spells (Remaining Starting Gold: ${gearInfo.remaining} gp / ${gearInfo.budget} gp)</label>
-            <select id="f-gear-cat" onchange="state.setupForm.gearCategory=this.value; render();" style="background:var(--surface-2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:6px 10px;">
-              <option value="all" ${activeCat === "all" ? "selected" : ""}>All Affordable Categories</option>
-              <option value="armor" ${activeCat === "armor" ? "selected" : ""}>Armor</option>
-              <option value="weapon" ${activeCat === "weapon" ? "selected" : ""}>Weapons</option>
-              <option value="gear" ${activeCat === "gear" ? "selected" : ""}>Adventuring Gear</option>
-              <option value="component" ${activeCat === "component" ? "selected" : ""}>Spell Components</option>
-              <option value="spell" ${activeCat === "spell" ? "selected" : ""}>Spells</option>
-            </select>
+            <label>Starter Gear, Armor, Weapons &amp; Spells (Remaining: ${gearInfo.remaining} gp / ${gearInfo.budget} gp)</label>
+            <div class="filter-bar" style="margin:0;">
+              ${[["all", "All"], ["armor", "Armor"], ["weapon", "Weapons"], ["gear", "Gear"], ["component", "Components"], ["spell", "Spells"]].map(([catKey, lbl]) => `
+                <button type="button" class="filter-chip ${activeCat === catKey ? "active" : ""}" onclick="state.setupForm.gearCategory='${catKey}'; render();">${lbl}</button>
+              `).join("")}
+            </div>
           </div>
           ${gearInfo.overBudget ? `
             <div class="error-box">
-              <strong>Over Starting Gold Budget by ${gearInfo.overBudgetAmount} gp!</strong> You have spent ${gearInfo.spent} gp out of your ${gearInfo.budget} gp starting gold allowance. Uncheck one or more items to get back within your budget before saving.
+              <strong>Over Starting Gold Budget by ${gearInfo.overBudgetAmount} gp!</strong> Spent ${gearInfo.spent} gp of ${gearInfo.budget} gp.
             </div>
           ` : ""}
           ${activeCat === "weapon" ? `
             <div class="descriptor-box" style="margin-bottom:10px;">
               <div style="font-weight:700; margin-bottom:4px;">Weapon Mastery Quick Guide</div>
-              <div class="tile-sub" style="color:var(--text);"><strong>Sap:</strong> Target has disadvantage on its next attack roll before your next turn. <strong>Nick:</strong> Extra attack from a Light weapon happens inside your Attack action instead of using your Bonus Action. <strong>Vex:</strong> Hitting grants advantage on your next attack against that target before your next turn ends. <strong>Cleave:</strong> When you hit with a heavy melee weapon, make a follow-up strike against another nearby creature (no ability mod on damage).</div>
+              <div class="tile-sub" style="color:var(--text);"><strong>Sap:</strong> Disadvantage on target's next attack. <strong>Nick:</strong> Light extra attack inside Attack action. <strong>Vex:</strong> Advantage on next attack. <strong>Cleave:</strong> Follow-up strike vs. nearby foe.</div>
             </div>
           ` : ""}
           ${activeCat === "spell" ? (() => {
             const spellInfo = getSpellTierInfo(f);
             const activeLvlBubble = f.spellLevelFilter || "all";
-            const bubbles = [
-              ["all", "All Levels"],
-              ["0", "Cantrips"],
-              ["1", "Level 1"],
-              ["2", "Level 2"],
-              ["3", "Level 3"]
-            ];
             return `
-              <div class="pill-group" style="margin-bottom:10px;">
-                ${bubbles.map(([lvlKey, lbl]) => `
-                  <button type="button" class="pill-option ${activeLvlBubble === lvlKey ? "selected" : ""}" onclick="state.setupForm.spellLevelFilter='${lvlKey}'; render();">
-                    <span class="pill-dot"></span>${lbl}
-                  </button>
+              <div class="filter-bar">
+                ${[["all", "All Levels"], ["0", "Cantrips"], ["1", "Level 1"], ["2", "Level 2"], ["3", "Level 3"]].map(([lvlKey, lbl]) => `
+                  <button type="button" class="filter-chip ${activeLvlBubble === lvlKey ? "active" : ""}" onclick="state.setupForm.spellLevelFilter='${lvlKey}'; render();">${lbl}</button>
                 `).join("")}
               </div>
               <div class="descriptor-box" style="margin-bottom:10px;">
-                <div style="font-weight:700; margin-bottom:4px;">Eligible Spells for Your Build (${esc(spellInfo.slotSummary)})</div>
-                <div class="tile-sub" style="color:var(--text);">${spellInfo.isSpellcaster
-                  ? `Showing spells available to a Level ${spellInfo.lvl} ${esc(f.className || "caster")}${f.subclassName ? ` (${esc(f.subclassName)})` : ""} up to spell level ${spellInfo.maxSpellLevel}.`
-                  : "This starting class/level does not cast spells yet during character creation. Switch to a spellcasting class/subclass or starting level to pick spells."
-                }</div>
+                <div style="font-weight:700; margin-bottom:4px;">Eligible Spells (${esc(spellInfo.slotSummary)})</div>
               </div>
-              ${gearInfo.ineligibleSelectedSpells.length ? `
-                <div class="error-box">
-                  <strong>Spell Eligibility Warning:</strong> The following selected spells are above your current character creation casting tier (${esc(spellInfo.slotSummary)}): <strong>${esc(gearInfo.ineligibleSelectedSpells.join(", "))}</strong>. Uncheck them or adjust your class/subclass/level so your build stays valid.
-                </div>
-              ` : ""}
             `;
           })() : ""}
-          <div class="checkbox-grid">
+          <div class="visual-card-grid">
             ${gearInfo.items.length ? gearInfo.items.map((item) => {
               const checked = f.selectedGearAndSpells.includes(item.display_name);
               const cost = getItemCostGp(item);
-              return `<label class="check-chip"><input type="checkbox" ${checked ? "checked" : ""} onchange="toggleArrayItem(state.setupForm.selectedGearAndSpells, '${esc(item.display_name)}')" /> <strong>${esc(item.display_name)}</strong>${cost ? ` (${cost} gp)` : ""} — <span style="color:var(--muted);">${esc(item.summary || item.tag_label || "")}</span></label>`;
+              return `
+                <button type="button" class="visual-card ${checked ? "selected" : ""}" onclick="toggleArrayItem(state.setupForm.selectedGearAndSpells, '${esc(item.display_name)}')">
+                  <div class="visual-card-head">
+                    ${renderArtThumb("", item.display_name, getItemCategoryGroup(item), "sm")}
+                    <div class="visual-card-title">${esc(item.display_name)}</div>
+                  </div>
+                  <div class="visual-card-sub">${esc(item.summary || item.tag_label || "")}</div>
+                  <div class="visual-card-meta">
+                    <span class="badge ${checked ? "ok" : "info"}">${checked ? "Selected" : "Add"}</span>
+                    ${cost ? `<span class="badge warn">${cost} gp</span>` : `<span class="badge">Free / Spell</span>`}
+                  </div>
+                </button>
+              `;
             }).join("") : `<div class="empty">No items in this category fit within your ${gearInfo.budget} gp starting gold budget.</div>`}
           </div>
-        </div>
         `;
-      })() : ""}
+      })() : `<div class="empty">No gear or spell presets loaded.</div>`}
     </div>
+    <div class="row" style="justify-content:space-between;">
+      <button onclick="state.setupTab='stats'; render();">← Back to Stats &amp; Level</button>
+      <button class="primary" onclick="state.setupTab='rules'; render();">Next: House Rules &amp; Launch →</button>
+    </div>
+  `;
 
+  const rulesTabHtml = `
     <div class="card">
-      <h3>4. Combat, Progression, DM Roll Mode &amp; House Toggles</h3>
+      <h3>Combat, Progression, DM Roll Mode &amp; House Toggles</h3>
       <div class="tile-sub" style="margin-bottom:10px;">Always-On: <strong>No Coin Weight</strong> · <strong>CP / SP / GP Only</strong> (never EP or PP).</div>
 
       <label>Combat Mode</label>
-      <div class="pill-group">
-        <button type="button" class="pill-option ${f.combatMode !== "turn_by_turn" ? "selected" : ""}" onclick="state.setupForm.combatMode='narrative'; render();">
-          <span class="pill-dot"></span>Narrative Combat
+      <div class="visual-card-grid">
+        <button type="button" class="visual-card ${f.combatMode !== "turn_by_turn" ? "selected" : ""}" onclick="state.setupForm.combatMode='narrative'; render();">
+          <div class="visual-card-title">Narrative Combat</div>
+          <div class="visual-card-sub">Fast-paced theatrical encounters with 5.5e mechanics.</div>
         </button>
-        <button type="button" class="pill-option ${f.combatMode === "turn_by_turn" ? "selected" : ""}" onclick="state.setupForm.combatMode='turn_by_turn'; render();">
-          <span class="pill-dot"></span>Turn-by-Turn Combat
+        <button type="button" class="visual-card ${f.combatMode === "turn_by_turn" ? "selected" : ""}" onclick="state.setupForm.combatMode='turn_by_turn'; render();">
+          <div class="visual-card-title">Turn-by-Turn Combat</div>
+          <div class="visual-card-sub">Strict initiative order, action economy, and positioning.</div>
         </button>
       </div>
 
       <label>Progression Mode</label>
-      <div class="pill-group">
-        <button type="button" class="pill-option ${f.progressionMode !== "xp" ? "selected" : ""}" onclick="state.setupForm.progressionMode='milestone'; render();">
-          <span class="pill-dot"></span>Milestone (Default)
+      <div class="visual-card-grid">
+        <button type="button" class="visual-card ${f.progressionMode !== "xp" ? "selected" : ""}" onclick="state.setupForm.progressionMode='milestone'; render();">
+          <div class="visual-card-title">Milestone (Default)</div>
+          <div class="visual-card-sub">Level up on major story beats and arc completions.</div>
         </button>
-        <button type="button" class="pill-option ${f.progressionMode === "xp" ? "selected" : ""}" onclick="state.setupForm.progressionMode='xp'; render();">
-          <span class="pill-dot"></span>XP Progression
+        <button type="button" class="visual-card ${f.progressionMode === "xp" ? "selected" : ""}" onclick="state.setupForm.progressionMode='xp'; render();">
+          <div class="visual-card-title">XP Progression</div>
+          <div class="visual-card-sub">Track encounter and quest XP directly on your sheet.</div>
         </button>
       </div>
 
-      <label>DM Prompt &amp; Roll Mode (Defaults to DM Prompt)</label>
-      <div class="pill-group">
-        <button type="button" class="pill-option ${f.diceRollMode !== "player_rolls" ? "selected" : ""}" onclick="state.setupForm.diceRollMode='dm_rolls'; render();">
-          <span class="pill-dot"></span>DM Prompt &amp; Roll Assist (Default)
+      <label>DM Prompt &amp; Roll Mode</label>
+      <div class="visual-card-grid">
+        <button type="button" class="visual-card ${f.diceRollMode !== "player_rolls" ? "selected" : ""}" onclick="state.setupForm.diceRollMode='dm_rolls'; render();">
+          <div class="visual-card-title">DM Prompt &amp; Roll Assist</div>
+          <div class="visual-card-sub">DM handles routine prompts and roll cadence.</div>
         </button>
-        <button type="button" class="pill-option ${f.diceRollMode === "player_rolls" ? "selected" : ""}" onclick="state.setupForm.diceRollMode='player_rolls'; render();">
-          <span class="pill-dot"></span>Player Rolls &amp; Reports
+        <button type="button" class="visual-card ${f.diceRollMode === "player_rolls" ? "selected" : ""}" onclick="state.setupForm.diceRollMode='player_rolls'; render();">
+          <div class="visual-card-title">Player Rolls &amp; Reports</div>
+          <div class="visual-card-sub">Roll dice yourself and report totals in chat.</div>
         </button>
       </div>
 
@@ -1501,10 +1601,40 @@ function renderSetup() {
       </div>
     </div>
 
-    <div class="row" style="justify-content:flex-end;">
-      <button onclick="saveSetup(false)">Save Draft</button>
-      <button class="primary" onclick="saveSetup(true)">Save &amp; Launch Scene 1</button>
+    <div class="row" style="justify-content:space-between; align-items:center;">
+      <button onclick="state.setupTab='gear'; render();">← Back to Gear &amp; Spells</button>
+      <div class="row" style="gap:8px;">
+        <button onclick="saveSetup(false)">Save Draft</button>
+        <button class="primary" onclick="saveSetup(true)">Save &amp; Launch Scene 1</button>
+      </div>
     </div>
+  `;
+
+  document.getElementById("app").innerHTML = `
+    <div class="sticky-hud">
+      <div>
+        <strong>${esc(c.campaign_name || f.campaignName || "New Campaign")}</strong>
+        <span class="badge ${isLocked ? "info" : "warn"}" style="margin-left:8px;">${isLocked ? "Scene 1 Locked" : "Draft Setup"}</span>
+      </div>
+      <div class="hud-metrics">
+        <span class="hud-metric">Lv <strong>${esc(f.startingLevel)}</strong></span>
+        <span class="hud-metric">HP <strong>${esc(f.maxHp)}</strong></span>
+        <span class="hud-metric">Gold Left <strong>${esc(gearBudgetInfo.remaining)} gp</strong></span>
+        <span class="hud-metric">Save <strong>${esc(c.active_save_id || "unsaved")}</strong></span>
+      </div>
+    </div>
+
+    ${state.validationError ? `<div class="error-box">${esc(state.validationError)}</div>` : ""}
+    ${state.notice ? `<div class="ok-box">${esc(state.notice)}</div>` : ""}
+
+    <div class="subtabs">
+      <button type="button" class="subtab-btn ${setupTab === "identity" ? "active" : ""}" onclick="state.setupTab='identity'; render();">1. World, AP &amp; Origins</button>
+      <button type="button" class="subtab-btn ${setupTab === "stats" ? "active" : ""}" onclick="state.setupTab='stats'; render();">2. Stats &amp; Level</button>
+      <button type="button" class="subtab-btn ${setupTab === "gear" ? "active" : ""}" onclick="state.setupTab='gear'; render();">3. Gear &amp; Spells (${(f.selectedGearAndSpells || []).length})</button>
+      <button type="button" class="subtab-btn ${setupTab === "rules" ? "active" : ""}" onclick="state.setupTab='rules'; render();">4. Rules &amp; Launch</button>
+    </div>
+
+    ${setupTab === "identity" ? identityTabHtml : (setupTab === "stats" ? statsTabHtml : (setupTab === "gear" ? gearTabHtml : rulesTabHtml))}
   `;
 }
 
