@@ -3814,11 +3814,11 @@ function renderEntityPopup() {
             <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.18);">
               <div class="tile-sub" style="font-weight:700; margin-bottom:6px; color:#7dd3fc;">Related Quests &amp; Clocks (${relatedClocks.length})</div>
               ${relatedClocks.map((q) => {
-                const safeFactionRet = esc(fName).replace(/'/g, "\\'");
-                const retTab = esc(pop.returnTab || "factions");
+                const retTab = pop.returnTab || "factions";
+                const retPayload = JSON.stringify({ type: "faction", name: fName, label: fName, returnTo: null, returnTab: retTab }).replace(/"/g, "&quot;");
                 return `
                 <div class="row" style="justify-content:space-between; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid rgba(148,163,184,0.1);">
-                  <button type="button" class="link-btn" style="color:#7dd3fc;" onclick="state.popupEntity=null; state.questReturnTab='${retTab}'; state.questReturnFaction='${safeFactionRet}'; state.activeTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>
+                  <button type="button" class="link-btn" style="color:#7dd3fc;" onclick="state.popupEntity=null; state.questReturnTab='${esc(retTab)}'; state.questReturnFaction=${JSON.stringify(fName).replace(/"/g, "&quot;")}; state.activeTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>
                   <span class="badge">${esc(q.progress_current ?? 0)}/${esc(q.progress_max ?? 1)} · ${esc(q.status || "active")}</span>
                 </div>
               `;
