@@ -1117,7 +1117,8 @@ function renderTileGroup(title, list) {
     const pcParts = [];
     if (c.character_level) pcParts.push(`Lv ${c.character_level}`);
     if (c.character_name) pcParts.push(c.character_name);
-    if (c.character_class) pcParts.push(c.character_class);
+    const classLabel = [c.character_subclass, c.character_class].filter(Boolean).join(" ");
+    if (classLabel) pcParts.push(classLabel);
     const pcLine = pcParts.length ? pcParts.join(" · ") : "No PC yet";
     return `
       <div class="tile status-${esc(status)}" onclick="loadCampaign('${esc(c.campaign_id)}', ${c.is_locked ? "'dashboard'" : "'setup'"})">

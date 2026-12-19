@@ -3,13 +3,30 @@ import { db, storage } from "hatchable";
 export const access = "public";
 export const methods = ["GET", "PUT"];
 
-function buildDefaultCampaignName(level, characterName, subclassName, className) {
-  const safeLevel = Number(level) || 1;
-  const safeChar = (characterName || "Unnamed Adventurer").trim();
-  const safeClass = (className || "Adventurer").trim();
-  const safeSubclass = (subclassName || "").trim();
-  const classPart = safeSubclass ? `${safeSubclass} ${safeClass}` : safeClass;
-  return `Level ${safeLevel} — ${safeChar} — ${classPart}`;
+function buildDefaultCampaignName(level, characterName, subclassName, className, settingName, apTitle) {
+  const seedText = `${settingName || ""} ${apTitle || ""} ${characterName || ""} ${subclassName || ""} ${className || ""} ${level || 1}`;
+  let hash = 0;
+  for (let i = 0; i < seedText.length; i++) {
+    hash = (hash * 31 + seedText.charCodeAt(i)) >>> 0;
+  }
+
+  const settingTitles = {
+    "aetheris spires": ["Skyshard Crown", "Spires of Ash", "Gilded Tempest", "Cloudward Veil"],
+    "eberron": ["Lightning & Rust", "Sharn After Dark", "Brass Cipher", "Cipherfall"],
+    "ravenloft": ["Lanterns in the Fog", "Raven's Vow", "Bleak Nocturne", "Midnight Bell"],
+    "forgotten realms": ["Sword Coast Echoes", "High Road Omen", "Whispering Ports", "Sunless Crown"],
+    "exandria": ["Titan's Wake", "Starfall Accord", "Ashen Horizon", "Marrow Tide"],
+    "greyhawk": ["Cairnwood Crown", "Iron Watch", "Flanaess Ember", "Ruined Keep"],
+    "drakkenheim": ["Delerium Ash", "Crater Vow", "Violet Ruin", "Cathedral Dusk"]
+  };
+
+  const lowerSetting = String(settingName || "").toLowerCase();
+  const pool = settingTitles[lowerSetting] || ["Ashen Crown", "Iron Omen", "Starfall Vow", "Gilded Rift"];
+  const baseTitle = pool[hash % pool.length];
+  if (apTitle && String(apTitle).trim()) {
+    return `${baseTitle}: ${String(apTitle).trim()}`;
+  }
+  return baseTitle;
 }
 
 function computeDynamicStartingGoldGp({ startingLevel, className, backgroundName, gearMode, explicitAllowance }) {
@@ -414,7 +431,14 @@ export default async function (req, res) {
   );
 
   if (!campaign.is_custom_name) {
-    const autoName = buildDefaultCampaignName(nextLevel, charName, subclassName, className);
+    const autoName = buildDefaultCampaignName(
+      nextLevel,
+      charName,
+      subclassName,
+      className,
+      campaign.setting_name,
+      campaign.adventure_path_title
+    );
     await db.query(
       "UPDATE campaigns SET campaign_name = $1, updated_at = NOW() WHERE campaign_id = $2",
       [autoName, campaignId]
