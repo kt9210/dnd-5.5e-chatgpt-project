@@ -2063,7 +2063,8 @@ function renderDashboard() {
   const tabList = [
     ["main", "Main Campaign"],
     ["character", "Character"],
-    ["world", "World"],
+    ["world", "World State"],
+    ["factions", "Factions & Standings"],
     ["locations", "Locations"],
     ["npcs", "NPCs"],
     ["shops", "Shops"],
@@ -2242,7 +2243,7 @@ function renderDashboard() {
         </div>
       </div>
       <div class="card">
-        <h3>Factions &amp; Standing</h3>
+        <h3>Factions &amp; Standings</h3>
         ${factions.length
           ? factions.map((f) => typeof f === "string"
               ? `<div class="tile-sub">${esc(f)}</div>`
@@ -2253,6 +2254,24 @@ function renderDashboard() {
       <div class="card">
         <h3>World &amp; Faction Clocks</h3>
         ${worldClocks.map((q) => `<div style="margin-bottom:4px;">${esc(q.title)} (${esc(q.progress_current)}/${esc(q.progress_max)}) — <span class="badge">${esc(q.status)}</span>${q.notes ? `<div class="tile-sub">${esc(q.notes)}</div>` : ""}</div>`).join("") || '<div class="empty">No world clocks yet</div>'}
+      </div>
+    `;
+  } else if (state.activeTab === "factions") {
+    const factions = Array.isArray(ws.faction_state_json) ? ws.faction_state_json : [];
+    const factionClocks = (d.quests_or_clocks || []).filter((q) => q.scope === "faction" || q.scope === "world");
+    bodyHtml = `
+      <div class="card">
+        <h3>Faction Clocks</h3>
+        ${factionClocks.map((q) => `<div style="margin-bottom:6px;"><strong>[${esc(q.entry_type)}]</strong> ${esc(q.title)} (${esc(q.progress_current)}/${esc(q.progress_max)}) — <span class="badge">${esc(q.status)}</span>${q.notes ? `<div class="tile-sub">${esc(q.notes)}</div>` : ""}</div>`).join("") || '<div class="empty">No faction clocks active</div>'}
+      </div>
+      <div class="card">
+        <h3>Factions &amp; Standings (${factions.length})</h3>
+        ${factions.length
+          ? factions.map((f) => typeof f === "string"
+              ? `<div class="tile-sub" style="margin-bottom:6px;">${esc(f)}</div>`
+              : `<div style="margin-bottom:8px;"><strong>${esc(f.name || f.faction || "Faction")}</strong>${f.standing || f.status ? ` <span class="badge">${esc(f.standing || f.status)}</span>` : ""}${f.notes ? `<div class="tile-sub">${esc(f.notes)}</div>` : ""}</div>`
+            ).join("")
+          : '<div class="empty">No faction standings recorded yet</div>'}
       </div>
     `;
   } else if (state.activeTab === "locations") {
