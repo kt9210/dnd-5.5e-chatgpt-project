@@ -97,6 +97,7 @@ let state = {
   worldDetailKey: null,
   popupEntity: null,
   questReturnTab: "quests",
+  invCategoryTab: "all",
   validationError: "",
   notice: "",
   newCampaignOpen: false,
@@ -2367,48 +2368,79 @@ function renderDashboard() {
     const totalGp = invItems.reduce((sum, it) => sum + (Number(it.value_gp) || 0) * (Number(it.quantity) || 1), 0);
     const totalSp = invItems.reduce((sum, it) => sum + (Number(it.value_sp) || 0) * (Number(it.quantity) || 1), 0);
     const totalCp = invItems.reduce((sum, it) => sum + (Number(it.value_cp) || 0) * (Number(it.quantity) || 1), 0);
+    const activeInvTab = state.invCategoryTab || "all";
+    const invCategoryTabs = [
+      ["all", "All"],
+      ["gear", "Gear"],
+      ["weapon", "Weapons"],
+      ["armor", "Armor"],
+      ["consumable", "Consumables"],
+      ["spell_component", "Spell Components"],
+      ["quest_item", "Quest Items"],
+      ["currency", "Currency"]
+    ];
+    const filteredInvItems = activeInvTab === "all"
+      ? invItems
+      : invItems.filter((it) => String(it.item_category || "gear").toLowerCase() === activeInvTab);
 
     bodyHtml = `
       <div class="card">
-        <div class="row" style="align-items:center; gap:14px;">
+        <div class="row" style="align-items:center; gap:18px; flex-wrap:wrap;">
           ${renderArtThumb(ch.character_image_url, ch.character_name || "PC", "pc", "lg", ch.character_image_key || "")}
           <div style="min-width:0; flex:1;">
-            <h3 style="margin:0;">${esc(ch.character_name || "Unnamed Adventurer")} - ${esc([ch.subclass_name, ch.class_name].filter(Boolean).join(" ") || "Adventurer")} - Lv.${esc(ch.level || 1)} ${ch.is_locked ? '<span class="badge ok">Locked</span>' : '<span class="badge warn">Draft</span>'}</h3>
-            <div class="tile-sub" style="margin-top:4px;">${esc(ch.species_or_lineage || "Unknown")} · ${esc(ch.class_name || "Adventurer")}${ch.subclass_name ? ` (${esc(ch.subclass_name)})` : ""}${res.background_name ? ` · ${esc(res.background_name)}` : ""}</div>
-            <div class="tile-sub" style="margin-top:8px;">
+            <h2 style="margin:0; font-size:1.38rem; line-height:1.25;">${esc(ch.character_name || "Unnamed Adventurer")} — ${esc([ch.subclass_name, ch.class_name].filter(Boolean).join(" ") || "Adventurer")} — Lv.${esc(ch.level || 1)} ${ch.is_locked ? '<span class="badge ok">Locked</span>' : '<span class="badge warn">Draft</span>'}</h2>
+            <div style="margin-top:6px; font-size:0.98rem; color:var(--muted);">${esc(ch.species_or_lineage || "Unknown")} · ${esc(ch.class_name || "Adventurer")}${ch.subclass_name ? ` (${esc(ch.subclass_name)})` : ""}${res.background_name ? ` · ${esc(res.background_name)}` : ""}</div>
+            <div style="margin-top:10px; font-size:0.98rem;">
               HP <strong>${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)}</strong> (Temp ${esc(ch.temp_hp ?? 0)})
               · Prof <strong>+${esc(ch.proficiency_bonus || 2)}</strong>
               · XP <strong>${esc(ch.xp ?? 0)}</strong>
               · Current Gold: <strong>${esc(ch.remaining_starting_gold_gp ?? 0)} gp</strong>
             </div>
+            ${ch.backstory ? `<div class="tile-sub" style="margin-top:8px; line-height:1.5;">${esc(ch.backstory)}</div>` : ""}
           </div>
         </div>
       </div>
 
-      <div class="card">
-        <h3>Abilities</h3>
-        <div class="row" style="flex-wrap:wrap; gap:8px;">
-          ${abilities.map(([abbr, val]) => `<div class="tile" style="min-width:78px; text-align:center;"><div class="tile-sub">${abbr}</div><div style="font-weight:700;">${esc(val)} (${fmtMod(val)})</div></div>`).join("")}
+      <div class="card" style="padding:12px 14px;">
+        <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+          <h3 style="margin:0; font-size:0.95rem;">Abilities</h3>
+          <div class="tile-sub" style="font-size:0.8rem;">
+            Conditions: ${conditions.length ? conditions.map((cd) => `<span class="badge warn">${esc(typeof cd === "string" ? cd : cd.name || "Condition")}</span>`).join(" ") : "None"}
+          </div>
         </div>
-        <div class="tile-sub" style="margin-top:10px;">
-          Conditions: ${conditions.length ? conditions.map((cd) => `<span class="badge warn">${esc(typeof cd === "string" ? cd : cd.name || "Condition")}</span>`).join(" ") : "None"}
+        <div style="display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:6px;">
+          ${abilities.map(([abbr, val]) => `
+            <div style="padding:6px 4px; text-align:center; border:1px solid rgba(148,163,184,0.2); border-radius:8px; background:rgba(15,23,42,0.45); cursor:default; user-select:none;">
+              <div class="tile-sub" style="font-size:0.7rem; letter-spacing:0.06em;">${abbr}</div>
+              <div style="font-weight:700; font-size:0.88rem; margin-top:1px;">${esc(val)} <span style="font-weight:500; color:var(--muted);">(${fmtMod(val)})</span></div>
+            </div>
+          `).join("")}
         </div>
       </div>
 
       <div class="card">
         <h3>Coinage &amp; Gear</h3>
-        <div class="tile-sub" style="margin-bottom:8px;">
+        <div class="tile-sub" style="margin-bottom:10px;">
           Coinage (No Coin Weight · CP/SP/GP Only): <strong>${esc(totalGp.toFixed(0))} gp</strong> · <strong>${esc(totalSp)} sp</strong> · <strong>${esc(totalCp)} cp</strong>
         </div>
-        ${invItems.length
-          ? invItems.map((it) => {
+        <div class="row" style="gap:6px; flex-wrap:wrap; margin-bottom:12px;">
+          ${invCategoryTabs.map(([key, label]) => {
+            const count = key === "all"
+              ? invItems.length
+              : invItems.filter((it) => String(it.item_category || "gear").toLowerCase() === key).length;
+            const isActive = activeInvTab === key;
+            return `<button type="button" class="subtab-btn ${isActive ? "active" : ""}" onclick="state.invCategoryTab='${key}'; render();">${esc(label)} <span class="badge" style="margin-left:4px;">${count}</span></button>`;
+          }).join("")}
+        </div>
+        ${filteredInvItems.length
+          ? filteredInvItems.map((it) => {
               const parts = [];
               if (Number(it.value_gp) > 0) parts.push(`${esc(it.value_gp)} gp`);
               if (Number(it.value_sp) > 0) parts.push(`${esc(it.value_sp)} sp`);
               if (Number(it.value_cp) > 0) parts.push(`${esc(it.value_cp)} cp`);
-              return `<div style="margin-bottom:4px;"><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity || 1)} <span class="badge">${esc(it.item_category || "gear")}</span>${parts.length ? ` · ${parts.join(", ")}` : ""}</div>`;
+              return `<div style="margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid rgba(148,163,184,0.12);"><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity || 1)} <span class="badge">${esc(it.item_category || "gear")}</span>${parts.length ? ` · ${parts.join(", ")}` : ""}${it.notes ? `<div class="tile-sub" style="margin-top:2px;">${esc(it.notes)}</div>` : ""}</div>`;
             }).join("")
-          : '<div class="empty">No inventory items recorded yet</div>'}
+          : `<div class="empty">${activeInvTab === "all" ? "No inventory items recorded yet" : "No items in this category"}</div>`}
       </div>
     `;
   } else if (state.activeTab === "world") {
