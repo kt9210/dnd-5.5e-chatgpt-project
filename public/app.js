@@ -2511,7 +2511,7 @@ function renderDashboard() {
           return `
           <div style="padding:8px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
             <div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-              <div><button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.questReturnTab='factions'; state.activeTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button> <span class="badge">${esc(q.status || "active")}</span></div>
+              <div><button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.popupEntity={type:'faction',name:'${esc(factionTag)}',returnTo:null}; render();">${esc(q.title)}</button> <span class="badge">${esc(q.status || "active")}</span></div>
               <span class="badge info">${esc(factionTag)}</span>
             </div>
             <div class="tile-sub" style="margin-top:2px;">${esc(q.progress_current ?? 0)} / ${esc(q.progress_max ?? 1)}${q.notes ? ` · ${esc(q.notes)}` : ""}</div>
@@ -2555,24 +2555,22 @@ function renderDashboard() {
       <div class="card">
         <h3>Factions &amp; Standings (${factions.length})</h3>
         ${factions.length
-          ? factions.map((f) => typeof f === "string"
-              ? `<div style="margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid rgba(148,163,184,0.14);">
-                  <div class="row" style="align-items:center; justify-content:space-between; gap:12px;">
-                    <strong>${esc(f)}</strong>
-                    ${renderStandingBar("Neutral")}
+          ? factions.map((f) => {
+              const fName = typeof f === "string" ? f : (f.name || f.faction || "Faction");
+              const fStanding = typeof f === "string" ? "Neutral" : (f.standing || f.status || "Neutral");
+              const fNotes = typeof f === "string" ? "" : (f.notes || "");
+              const safeName = esc(fName).replace(/'/g, "\\'");
+              return `<div class="card" style="cursor:pointer; margin-bottom:10px; padding:10px 12px;" onclick="state.popupEntity={type:'faction',name:'${safeName}',returnTo:null}; render();">
+                <div class="row" style="align-items:center; justify-content:space-between; gap:12px;">
+                  <div class="row" style="align-items:center; gap:8px; min-width:0; flex:1; flex-wrap:wrap;">
+                    <strong>${esc(fName)}</strong>
+                    ${fStanding ? `<span class="badge">${esc(fStanding)}</span>` : ""}
                   </div>
-                </div>`
-              : `<div style="margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid rgba(148,163,184,0.14);">
-                  <div class="row" style="align-items:center; justify-content:space-between; gap:12px;">
-                    <div class="row" style="align-items:center; gap:8px; min-width:0; flex:1; flex-wrap:wrap;">
-                      <strong>${esc(f.name || f.faction || "Faction")}</strong>
-                      ${f.standing || f.status ? `<span class="badge">${esc(f.standing || f.status)}</span>` : ""}
-                    </div>
-                    ${renderStandingBar(f.standing || f.status || "Neutral")}
-                  </div>
-                  ${f.notes ? `<div class="tile-sub" style="margin-top:4px;">${esc(f.notes)}</div>` : ""}
-                </div>`
-            ).join("")
+                  ${renderStandingBar(fStanding)}
+                </div>
+                ${fNotes ? `<div class="tile-sub" style="margin-top:4px;">${esc(fNotes)}</div>` : ""}
+              </div>`;
+            }).join("")
           : '<div class="empty">No faction standings recorded yet</div>'}
       </div>
     `;
@@ -3698,6 +3696,111 @@ function renderEntityPopup() {
             <div style="margin-top:14px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.14);">
               <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent); font-weight:700;">Shop Notes</div>
               <div style="margin-top:4px; line-height:1.6; color:var(--text);">${esc(sh.notes)}</div>
+            </div>
+          ` : ""}
+        </div>
+      </div>
+    `;
+  }
+
+  if (pop.type === "faction") {
+    const factions = Array.isArray(ws.faction_state_json) ? ws.faction_state_json : [];
+    const targetName = String(pop.name || "").trim();
+    const factionObj = factions.find((f) => {
+      const fn = typeof f === "string" ? f : (f.name || f.faction || "");
+      return fn.toLowerCase() === targetName.toLowerCase();
+    });
+    const fName = factionObj
+      ? (typeof factionObj === "string" ? factionObj : (factionObj.name || factionObj.faction || targetName))
+      : (targetName || "Faction");
+    const fStanding = (factionObj && typeof factionObj !== "string") ? (factionObj.standing || factionObj.status || "Neutral") : "Neutral";
+    const fNotes = (factionObj && typeof factionObj !== "string") ? (factionObj.notes || "") : "";
+    const sLower = String(fStanding).toLowerCase();
+    let pos = 50;
+    let color = "#eab308";
+    if (sLower.includes("hostil") || sLower.includes("enemy") || sLower.includes("war")) {
+      pos = 14; color = "#ef4444";
+    } else if (sLower.includes("friend") || sLower.includes("allied") || sLower.includes("honored")) {
+      pos = 86; color = "#22c55e";
+    } else if (sLower.includes("cautio") || sLower.includes("wary") || sLower.includes("unfriendly")) {
+      pos = 32; color = "#f97316";
+    }
+    const tokens = fName.toLowerCase().split(/\s+/).filter((t) => t.length >= 4 && !["union", "guild", "house", "keepers", "accord"].includes(t));
+    const relatedClocks = (d.quests_or_clocks || []).filter((q) => {
+      const hay = `${q.title || ""} ${q.notes || ""}`.toLowerCase();
+      if (fName.toLowerCase().includes("iron-tether") && hay.includes("iron-tether")) return true;
+      if (fName.toLowerCase().includes("seventh") && hay.includes("seventh")) return true;
+      if (fName.toLowerCase().includes("bellwright") && hay.includes("bellwright")) return true;
+      if (fName.toLowerCase().includes("patent") && hay.includes("patent")) return true;
+      return tokens.some((tok) => hay.includes(tok));
+    });
+    const relatedNpcs = (d.npcs || []).filter((n) => {
+      const hay = `${n.name || ""} ${n.role_or_title || ""} ${n.notes || ""}`.toLowerCase();
+      return tokens.some((tok) => hay.includes(tok));
+    });
+    const facReturn = JSON.stringify({ type: "faction", name: fName, label: fName }).replace(/"/g, "&quot;");
+    return `
+      <div style="position:fixed; inset:0; z-index:997; background:rgba(7,9,14,0.82); backdrop-filter:blur(6px); overflow-y:auto; padding:24px 16px;" onclick="${closeFn}">
+        <div class="card" style="max-width:700px; margin:24px auto; border:1px solid #7dd3fc; background:#111622;" onclick="event.stopPropagation();">
+          <div class="row" style="align-items:flex-start; justify-content:space-between; gap:14px;">
+            <div>
+              <h3 style="margin:0; color:#7dd3fc;">${esc(fName)}</h3>
+              <div class="choice-tags" style="margin-top:6px;">
+                <span class="badge info">Faction Dossier</span>
+                <span class="badge">${esc(fStanding)}</span>
+              </div>
+            </div>
+            <div class="row" style="gap:8px; align-items:center;">
+              ${backBtn(pop.returnTo)}
+              <button type="button" class="link-btn" onclick="${closeFn}">✕ Close</button>
+            </div>
+          </div>
+
+          <div style="margin-top:14px;">
+            <div class="row" style="justify-content:space-between; align-items:center; font-size:0.82rem;">
+              <span style="font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:0.08em; font-size:0.74rem;">Faction Standing</span>
+              <span><strong>${esc(fStanding)}</strong></span>
+            </div>
+            <div style="position:relative; height:9px; border-radius:999px; background:rgba(148,163,184,0.22); overflow:hidden; margin-top:6px;">
+              <div style="position:absolute; left:0; top:0; bottom:0; width:${pos}%; background:${color}; border-radius:999px;"></div>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--muted); margin-top:3px;">
+              <span style="${pos <= 20 ? "color:#fca5a5; font-weight:700;" : ""}">Hostile</span>
+              <span style="${pos > 20 && pos < 70 ? "color:#fde047; font-weight:700;" : ""}">Neutral</span>
+              <span style="${pos >= 70 ? "color:#86efac; font-weight:700;" : ""}">Friendly</span>
+            </div>
+          </div>
+
+          ${fNotes ? `
+            <div style="margin-top:14px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.14);">
+              <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent); font-weight:700;">Agenda &amp; Notes</div>
+              <div style="margin-top:4px; line-height:1.6; color:var(--text);">${esc(fNotes)}</div>
+            </div>
+          ` : ""}
+
+          ${relatedClocks.length ? `
+            <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.18);">
+              <div class="tile-sub" style="font-weight:700; margin-bottom:6px; color:#7dd3fc;">Related Quests &amp; Clocks (${relatedClocks.length})</div>
+              ${relatedClocks.map((q) => `
+                <div class="row" style="justify-content:space-between; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid rgba(148,163,184,0.1);">
+                  <button type="button" class="link-btn" style="color:#7dd3fc;" onclick="state.popupEntity=null; state.questReturnTab='factions'; state.activeTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>
+                  <span class="badge">${esc(q.progress_current ?? 0)}/${esc(q.progress_max ?? 1)} · ${esc(q.status || "active")}</span>
+                </div>
+              `).join("")}
+            </div>
+          ` : ""}
+
+          ${relatedNpcs.length ? `
+            <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.18);">
+              <div class="tile-sub" style="font-weight:700; margin-bottom:6px; color:var(--accent);">Known Contacts (${relatedNpcs.length})</div>
+              <div class="row" style="gap:8px; flex-wrap:wrap;">
+                ${relatedNpcs.map((n) => `
+                  <div class="card" style="padding:8px 12px; cursor:pointer; margin:0; flex:1; min-width:200px;" onclick="state.popupEntity={type:'npc',id:'${esc(n.id)}',returnTo:${facReturn}}; render();">
+                    <div style="font-weight:700; font-size:0.9rem;">${esc(n.name)}</div>
+                    <div class="tile-sub" style="font-size:0.78rem;">${esc(n.role_or_title || n.relationship_status || "NPC")} · Trust ${esc(n.trust_score ?? 0)}</div>
+                  </div>
+                `).join("")}
+              </div>
             </div>
           ` : ""}
         </div>
