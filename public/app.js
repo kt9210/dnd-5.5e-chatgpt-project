@@ -2701,8 +2701,14 @@ function renderDashboard() {
       ...campaignQuests.map((q) => ({ ...q, isFactionQuest: false })),
       ...factionEntries.map((q) => ({ ...q, isFactionQuest: true }))
     ];
-    const campaignClocks = allQuests.filter((q) => q.scope !== "world" && q.scope !== "faction" && q.entry_type === "clock");
-    const factionClocks = allQuests.filter((q) => q.scope === "world" || q.scope === "faction");
+    const isFactionScopedClock = (q) => {
+      if (q.scope === "world" || q.scope === "faction") return true;
+      if (q.entry_type !== "clock") return false;
+      const hay = `${q.title || ""} ${q.notes || ""}`.toLowerCase();
+      return hay.includes("iron-tether") || hay.includes("consortium") || hay.includes("patent-house") || hay.includes("accord");
+    };
+    const campaignClocks = allQuests.filter((q) => !isFactionScopedClock(q) && q.entry_type === "clock");
+    const factionClocks = allQuests.filter((q) => isFactionScopedClock(q));
     const focusedQuest = state.focusQuestId ? allQuests.find((q) => q.id === state.focusQuestId) : null;
 
     if (focusedQuest) {
