@@ -2143,12 +2143,12 @@ function renderDashboard() {
     const invItems = d.inventory_items || [];
     const conditions = Array.isArray(ch.conditions_json) ? ch.conditions_json : [];
     const abilities = [
-      ["STR", ch.str_score ?? ch.base_str ?? 10, "#991b1b", "#fef2f2"],
-      ["DEX", ch.dex_score ?? ch.base_dex ?? 10, "#166534", "#f0fdf4"],
-      ["CON", ch.con_score ?? ch.base_con ?? 10, "#9a3412", "#fff7ed"],
-      ["INT", ch.int_score ?? ch.base_int ?? 10, "#1e40af", "#eff6ff"],
-      ["WIS", ch.wis_score ?? ch.base_wis ?? 10, "#5b21b6", "#f5f3ff"],
-      ["CHA", ch.cha_score ?? ch.base_cha ?? 10, "#9d174d", "#fdf2f8"]
+      ["STR", ch.str_score ?? ch.base_str ?? 10],
+      ["DEX", ch.dex_score ?? ch.base_dex ?? 10],
+      ["CON", ch.con_score ?? ch.base_con ?? 10],
+      ["INT", ch.int_score ?? ch.base_int ?? 10],
+      ["WIS", ch.wis_score ?? ch.base_wis ?? 10],
+      ["CHA", ch.cha_score ?? ch.base_cha ?? 10]
     ];
     const fmtMod = (score) => {
       const mod = Math.floor((Number(score || 10) - 10) / 2);
@@ -2157,98 +2157,46 @@ function renderDashboard() {
     const totalGp = invItems.reduce((sum, it) => sum + (Number(it.value_gp) || 0) * (Number(it.quantity) || 1), 0);
     const totalSp = invItems.reduce((sum, it) => sum + (Number(it.value_sp) || 0) * (Number(it.quantity) || 1), 0);
     const totalCp = invItems.reduce((sum, it) => sum + (Number(it.value_cp) || 0) * (Number(it.quantity) || 1), 0);
-    const presets = Array.isArray(res.selected_presets) ? res.selected_presets : [];
-    const bgSystems = Array.isArray(res.background_systems) ? res.background_systems : [];
-    const bubbleStyle = (bg, fg) => `display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; background:${bg}; color:${fg}; font-weight:600; font-size:0.9rem; border:1px solid rgba(0,0,0,0.08);`;
 
     bodyHtml = `
       <div class="card">
-        <div class="row" style="align-items:flex-start; gap:14px;">
+        <div class="row" style="align-items:center; gap:14px;">
           ${renderArtThumb(ch.character_image_url, ch.character_name || "PC", "pc", "lg", ch.character_image_key || "")}
           <div style="min-width:0; flex:1;">
-            <h3 style="margin:0;">${esc(ch.character_name || "Unnamed Adventurer")}</h3>
-            <div class="row" style="flex-wrap:wrap; gap:8px; margin-top:8px;">
-              <span style="${bubbleStyle("#eff6ff", "#1e3a8a")}">Lv.${esc(ch.level || 1)}</span>
-              <span style="${bubbleStyle("#f0fdf4", "#166534")}">Prof +${esc(ch.proficiency_bonus || 2)}</span>
-              <span style="${bubbleStyle(ch.is_locked ? "#ecfdf5" : "#fffbeb", ch.is_locked ? "#065f46" : "#92400e")}">${ch.is_locked ? "Locked" : "Draft"}</span>
-              ${ch.species_or_lineage ? `<span style="${bubbleStyle("#f5f3ff", "#5b21b6")}">${esc(ch.species_or_lineage)}</span>` : ""}
-              ${ch.class_name ? `<span style="${bubbleStyle("#fef2f2", "#991b1b")}">${esc(ch.class_name)}${ch.subclass_name ? ` · ${esc(ch.subclass_name)}` : ""}</span>` : ""}
-              ${res.background_name ? `<span style="${bubbleStyle("#fff7ed", "#9a3412")}">BG: ${esc(res.background_name)}</span>` : ""}
+            <h3 style="margin:0;">${esc(ch.character_name || "Unnamed Adventurer")} <span class="badge">Lv.${esc(ch.level || 1)}</span> ${ch.is_locked ? '<span class="badge ok">Locked</span>' : '<span class="badge warn">Draft</span>'}</h3>
+            <div class="tile-sub" style="margin-top:4px;">${esc(ch.species_or_lineage || "Unknown")} · ${esc(ch.class_name || "Adventurer")}${ch.subclass_name ? ` (${esc(ch.subclass_name)})` : ""}${res.background_name ? ` · ${esc(res.background_name)}` : ""}</div>
+            <div class="tile-sub" style="margin-top:8px;">
+              HP <strong>${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)}</strong> (Temp ${esc(ch.temp_hp ?? 0)})
+              · Prof <strong>+${esc(ch.proficiency_bonus || 2)}</strong>
+              · XP <strong>${esc(ch.xp ?? 0)}</strong>
+              · Current Gold: <strong>${esc(ch.remaining_starting_gold_gp ?? 0)} gp</strong>
             </div>
-            <div class="row" style="flex-wrap:wrap; gap:8px; margin-top:10px;">
-              <span style="${bubbleStyle("#fef2f2", "#991b1b")}">HP ${esc(ch.current_hp ?? 0)} / ${esc(ch.max_hp ?? 0)}</span>
-              <span style="${bubbleStyle("#fffbeb", "#92400e")}">Temp HP ${esc(ch.temp_hp ?? 0)}</span>
-              <span style="${bubbleStyle("#f1f5f9", "#334155")}">XP ${esc(ch.xp ?? 0)}</span>
-              <span style="${bubbleStyle("#fefce8", "#854d0e")}">Current Gold: ${esc(ch.remaining_starting_gold_gp ?? 0)} gp</span>
-            </div>
-            ${ch.backstory ? `<div class="tile-sub" style="margin-top:10px;">${esc(ch.backstory)}</div>` : ""}
           </div>
         </div>
       </div>
 
       <div class="card">
-        <h3>Ability Scores</h3>
-        <div class="row" style="flex-wrap:wrap; gap:10px;">
-          ${abilities.map(([abbr, val, fg, bg]) => `
-            <div style="min-width:104px; padding:10px 12px; border-radius:14px; background:${bg}; color:${fg}; border:1px solid rgba(0,0,0,0.08); text-align:center;">
-              <div style="font-size:0.78rem; font-weight:700; letter-spacing:0.05em; opacity:0.85;">${abbr}</div>
-              <div style="font-size:1.25rem; font-weight:800; line-height:1.2;">${esc(val)}</div>
-              <div style="font-size:0.85rem; font-weight:700;">${fmtMod(val)}</div>
-            </div>
-          `).join("")}
-        </div>
-        <div style="margin-top:12px;">
-          <div class="tile-sub" style="font-weight:600; margin-bottom:6px;">Active Conditions</div>
-          ${conditions.length
-            ? `<div class="row" style="flex-wrap:wrap; gap:8px;">${conditions.map((cd) => `<span style="${bubbleStyle("#fef2f2", "#991b1b")}">${esc(typeof cd === "string" ? cd : cd.name || "Condition")}</span>`).join("")}</div>`
-            : `<span style="${bubbleStyle("#f8fafc", "#64748b")}">None</span>`}
-        </div>
-      </div>
-
-      <div class="card">
-        <h3>Features, Presets &amp; Background Systems</h3>
-        ${(presets.length || bgSystems.length || res.origin_feat_name) ? `
-          <div class="row" style="flex-wrap:wrap; gap:8px;">
-            ${res.origin_feat_name ? `<span style="${bubbleStyle("#eff6ff", "#1e40af")}">Feat: ${esc(res.origin_feat_name)}</span>` : ""}
-            ${presets.map((p) => `<span style="${bubbleStyle("#f5f3ff", "#5b21b6")}">${esc(p)}</span>`).join("")}
-            ${bgSystems.map((s) => `<span style="${bubbleStyle("#f0fdf4", "#166534")}">${esc(s)}</span>`).join("")}
-          </div>
-        ` : '<div class="empty">No starter presets or background features recorded yet</div>'}
-      </div>
-
-      <div class="card">
-        <h3>Coinage (No Coin Weight · CP/SP/GP Only)</h3>
+        <h3>Abilities</h3>
         <div class="row" style="flex-wrap:wrap; gap:8px;">
-          <span style="${bubbleStyle("#fefce8", "#854d0e")}">${esc(totalGp.toFixed(0))} gp</span>
-          <span style="${bubbleStyle("#f1f5f9", "#334155")}">${esc(totalSp)} sp</span>
-          <span style="${bubbleStyle("#fff7ed", "#9a3412")}">${esc(totalCp)} cp</span>
+          ${abilities.map(([abbr, val]) => `<div class="tile" style="min-width:78px; text-align:center;"><div class="tile-sub">${abbr}</div><div style="font-weight:700;">${esc(val)} (${fmtMod(val)})</div></div>`).join("")}
+        </div>
+        <div class="tile-sub" style="margin-top:10px;">
+          Conditions: ${conditions.length ? conditions.map((cd) => `<span class="badge warn">${esc(typeof cd === "string" ? cd : cd.name || "Condition")}</span>`).join(" ") : "None"}
         </div>
       </div>
 
       <div class="card">
-        <h3>Inventory &amp; Gear</h3>
+        <h3>Coinage &amp; Gear</h3>
+        <div class="tile-sub" style="margin-bottom:8px;">
+          Coinage (No Coin Weight · CP/SP/GP Only): <strong>${esc(totalGp.toFixed(0))} gp</strong> · <strong>${esc(totalSp)} sp</strong> · <strong>${esc(totalCp)} cp</strong>
+        </div>
         ${invItems.length
           ? invItems.map((it) => {
               const parts = [];
               if (Number(it.value_gp) > 0) parts.push(`${esc(it.value_gp)} gp`);
               if (Number(it.value_sp) > 0) parts.push(`${esc(it.value_sp)} sp`);
               if (Number(it.value_cp) > 0) parts.push(`${esc(it.value_cp)} cp`);
-              const cat = String(it.item_category || "gear").toLowerCase();
-              const catBubble = cat === "weapon" ? bubbleStyle("#fef2f2", "#991b1b")
-                : cat === "armor" ? bubbleStyle("#eff6ff", "#1e40af")
-                : cat === "spell_component" ? bubbleStyle("#f5f3ff", "#5b21b6")
-                : bubbleStyle("#f0fdf4", "#166534");
-              return `
-                <div style="padding:8px 0; border-bottom:1px solid rgba(148,163,184,0.2);">
-                  <div class="row" style="flex-wrap:wrap; align-items:center; gap:8px;">
-                    <strong>${esc(it.item_name)}</strong>
-                    <span style="${bubbleStyle("#f1f5f9", "#334155")}">×${esc(it.quantity || 1)}</span>
-                    <span style="${catBubble}">${esc(it.item_category || "gear")}</span>
-                    ${parts.length ? `<span style="${bubbleStyle("#fefce8", "#854d0e")}">${parts.join(", ")}</span>` : ""}
-                  </div>
-                  ${it.notes ? `<div class="tile-sub" style="margin-top:4px;">${esc(it.notes)}</div>` : ""}
-                </div>
-              `;
+              return `<div style="margin-bottom:4px;"><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity || 1)} <span class="badge">${esc(it.item_category || "gear")}</span>${parts.length ? ` · ${parts.join(", ")}` : ""}</div>`;
             }).join("")
           : '<div class="empty">No inventory items recorded yet</div>'}
       </div>
