@@ -25,7 +25,7 @@ export default async function (req, res) {
   ] = await Promise.all([
     safeQuery("SELECT * FROM preset_worlds ORDER BY is_custom_homebrew ASC, world_name ASC"),
     safeQuery("SELECT * FROM preset_stat_methods ORDER BY method_key ASC"),
-    safeQuery("SELECT * FROM preset_adventure_paths ORDER BY is_legacy_upscaled ASC, ap_title ASC"),
+    safeQuery("SELECT * FROM preset_adventure_paths WHERE ap_key NOT IN ('ap_2014_lost_mine_of_phandelver', 'ap_2014_hoard_of_the_dragon_queen', 'ap_2014_rise_of_tiamat') ORDER BY is_legacy_upscaled ASC, ap_title ASC"),
     safeQuery("SELECT * FROM preset_species ORDER BY category ASC, display_name ASC"),
     safeQuery("SELECT * FROM preset_classes ORDER BY category ASC, display_name ASC"),
     safeQuery("SELECT * FROM preset_subclasses ORDER BY class_key ASC, display_name ASC"),
