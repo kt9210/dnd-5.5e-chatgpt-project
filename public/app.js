@@ -207,9 +207,17 @@ function renderArtThumb(url, label, kind = "world", sizeClass = "") {
   const compactSvg = svg.replace(/\s*\n\s*/g, " ");
   const fallbackSrc = `data:image/svg+xml;utf8,${encodeURIComponent(compactSvg)}`;
   const rawImgSrc = url || (kind === "world" ? resolveWorldArtPath(label) : "");
+  const isSafeNonWorldUrl = rawImgSrc
+    && !String(rawImgSrc).includes("raw.githubusercontent.com")
+    && (
+      String(rawImgSrc).startsWith("https://")
+      || String(rawImgSrc).startsWith("http://")
+      || String(rawImgSrc).startsWith("/")
+      || String(rawImgSrc).startsWith("data:image/")
+    );
   const imgSrc = kind === "world"
     ? resolveWorldArtPath(label)
-    : (rawImgSrc && !String(rawImgSrc).includes("raw.githubusercontent.com") ? rawImgSrc : "");
+    : (isSafeNonWorldUrl ? rawImgSrc : "");
   if (imgSrc) {
     const posStyle = kind === "world" ? "object-position: 62% center;" : "object-position: center 20%;";
     return `<div class="art-thumb ${sizeClass}"><img src="${esc(imgSrc)}" alt="${esc(label)}" style="${posStyle}" onerror="this.onerror=null;this.src=${esc(JSON.stringify(fallbackSrc))};" /></div>`;
