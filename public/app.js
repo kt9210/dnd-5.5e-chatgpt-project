@@ -2129,9 +2129,7 @@ function renderDashboard() {
         <h3>Current Quest</h3>
         ${quests.length
           ? quests.slice(0, 2).map((q) => {
-              const titleHtml = quests.length > 1
-                ? `<button type="button" class="link-btn" onclick="state.activeTab='quests'; render();"><strong>${esc(q.title)}</strong></button>`
-                : `<strong>${esc(q.title)}</strong>`;
+              const titleHtml = `<button type="button" class="link-btn" onclick="state.activeTab='quests'; render();"><strong>${esc(q.title)}</strong></button>`;
               return `<div style="margin-bottom:4px;">${titleHtml} (${esc(q.progress_current)}/${esc(q.progress_max)}) — <span class="badge">${esc(q.status)}</span>${q.notes ? `<div class="tile-sub">${esc(q.notes)}</div>` : ""}</div>`;
             }).join("")
           : '<div class="empty">No active quest yet</div>'}
