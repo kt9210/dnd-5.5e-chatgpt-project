@@ -92,6 +92,8 @@ let state = {
   },
   detail: null,
   apDetailKey: null,
+  apReturnWorldKey: null,
+  apReturnWorldTitle: "",
   worldDetailKey: null,
   validationError: "",
   notice: "",
@@ -2792,13 +2794,35 @@ function openApReader(apKey) {
   render();
 }
 
+function openApReader(apKey, returnWorldKey = null, returnWorldTitle = "") {
+  state.apDetailKey = apKey || null;
+  if (returnWorldKey || returnWorldTitle) {
+    state.apReturnWorldKey = returnWorldKey || state.worldDetailKey || null;
+    state.apReturnWorldTitle = returnWorldTitle || state.worldDetailTitle || "";
+  }
+  try {
+    if (apKey) {
+      window.history.replaceState(null, "", `#ap=${encodeURIComponent(apKey)}`);
+    }
+  } catch (_err) {}
+  render();
+}
+
 function closeApReader() {
+  const returnKey = state.apReturnWorldKey;
+  const returnTitle = state.apReturnWorldTitle;
   state.apDetailKey = null;
+  state.apReturnWorldKey = null;
+  state.apReturnWorldTitle = "";
   try {
     if (window.location.hash && window.location.hash.startsWith("#ap=")) {
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
     }
   } catch (_err) {}
+  if (returnKey || returnTitle) {
+    openWorldReader(returnKey, returnTitle);
+    return;
+  }
   render();
 }
 
@@ -2872,7 +2896,7 @@ function renderWorldReaderOverlay() {
               return `
                 <div style="padding:10px 12px; border-radius:10px; background:rgba(255,255,255,0.03); border:1px solid rgba(212,175,55,0.18);">
                   <div class="row" style="justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <button type="button" class="link-btn" style="font-weight:700; text-align:left;" onclick="event.stopPropagation(); closeWorldReader(); openApReader('${esc(ap.ap_key)}');">
+                    <button type="button" class="link-btn" style="font-weight:700; text-align:left;" onclick="event.stopPropagation(); closeWorldReader(); openApReader('${esc(ap.ap_key)}', '${esc(state.worldDetailKey)}', '${esc(title)}');">
                       ${esc(ap.ap_title)} →
                     </button>
                     <div class="row" style="gap:6px;">
@@ -3018,6 +3042,9 @@ function renderApReaderOverlay() {
   const lvlText = ap.level_range || (ap.min_level && ap.max_level ? `Lv ${ap.min_level}–${ap.max_level}` : "5.5e Campaign");
   const worldLabel = ap.world_name || (ap.world_key ? ap.world_key.replace(/_/g, " ") : "Multi-World");
   const isSelected = state.draftNew?.adventurePathKey === ap.ap_key;
+  const backLabel = state.apReturnWorldTitle
+    ? `← Back to ${state.apReturnWorldTitle}`
+    : (worldLabel ? `← Back to ${worldLabel}` : "← Back to World");
 
   return `
     <div style="position:fixed; inset:0; z-index:999; background:rgba(7,9,14,0.82); backdrop-filter:blur(6px); overflow-y:auto; padding:24px 16px;" onclick="closeApReader();">
@@ -3029,7 +3056,7 @@ function renderApReaderOverlay() {
               <div class="tile-sub" style="letter-spacing:0.14em; text-transform:uppercase; font-size:0.72rem; color:var(--accent);">Adventure Path Dossier · ${esc(worldLabel)}</div>
               <h2 style="font-family:'Cinzel',Georgia,serif; margin:4px 0 0; font-size:1.45rem;">${esc(ap.ap_title)}</h2>
             </div>
-            <button type="button" class="filter-chip active" onclick="closeApReader();">← Back to World</button>
+            <button type="button" class="filter-chip active" onclick="closeApReader();">${esc(backLabel)}</button>
           </div>
           <div class="row" style="gap:6px; margin-top:12px; flex-wrap:wrap;">
             <span class="badge info">${esc(lvlText)}</span>
