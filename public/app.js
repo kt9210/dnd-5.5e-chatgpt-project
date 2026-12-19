@@ -2509,13 +2509,24 @@ function renderDashboard() {
                 if (cat === "currency") return "Tracked CP/SP/GP funds used for trade and services.";
                 return "General adventuring equipment carried on hand.";
               };
+              const categoryBadgeStyle = (catRaw) => {
+                const cat = String(catRaw || "gear").toLowerCase();
+                if (cat === "weapon") return "background:rgba(239,68,68,0.16); color:#fca5a5; border:1px solid rgba(239,68,68,0.4);";
+                if (cat === "armor") return "background:rgba(59,130,246,0.16); color:#93c5fd; border:1px solid rgba(59,130,246,0.4);";
+                if (cat === "consumable") return "background:rgba(34,197,94,0.16); color:#86efac; border:1px solid rgba(34,197,94,0.4);";
+                if (cat === "spell_component") return "background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);";
+                if (cat === "quest_item") return "background:rgba(245,158,11,0.18); color:#fcd34d; border:1px solid rgba(245,158,11,0.45);";
+                if (cat === "currency") return "background:rgba(234,179,8,0.18); color:#fde047; border:1px solid rgba(234,179,8,0.45);";
+                return "background:rgba(148,163,184,0.16); color:#cbd5e1; border:1px solid rgba(148,163,184,0.35);";
+              };
               return filteredInvItems.map((it) => {
                 const parts = [];
                 if (Number(it.value_gp) > 0) parts.push(`${esc(it.value_gp)} gp`);
                 if (Number(it.value_sp) > 0) parts.push(`${esc(it.value_sp)} sp`);
                 if (Number(it.value_cp) > 0) parts.push(`${esc(it.value_cp)} cp`);
                 const desc = resolveItemDescription(it);
-                return `<div style="margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid rgba(148,163,184,0.12);"><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity || 1)} <span class="badge">${esc(it.item_category || "gear")}</span>${parts.length ? ` · ${parts.join(", ")}` : ""}<div class="tile-sub" style="margin-top:2px;">${esc(desc)}</div></div>`;
+                const cat = String(it.item_category || "gear").toLowerCase();
+                return `<div style="margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid rgba(148,163,184,0.12);"><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity || 1)} <span class="badge" style="${categoryBadgeStyle(cat)}">${esc(it.item_category || "gear")}</span>${parts.length ? ` · ${parts.join(", ")}` : ""}<div class="tile-sub" style="margin-top:2px;">${esc(desc)}</div></div>`;
               }).join("");
             })()
           : `<div class="empty">${activeInvTab === "all" ? "No inventory items recorded yet" : "No items in this category"}</div>`}
