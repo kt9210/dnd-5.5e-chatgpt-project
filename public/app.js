@@ -2853,12 +2853,14 @@ function renderDashboard() {
             const max = Math.max(1, Number(q.progress_max ?? 1));
             const remaining = Math.max(0, max - cur);
             const cadence = deriveClockCadence(q);
+            const factionTag = clickable ? resolveFactionTag(q, factions) : "";
+            const safeFaction = esc(factionTag).replace(/'/g, "\\'");
             return `
             <div class="row" style="align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
               ${renderClockDialSvg(cur, max, accent)}
               <div style="min-width:0; flex:1;">
                 <div>${clickable
-                  ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`
+                  ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.popupEntity={type:'faction',name:'${safeFaction}',returnTo:null}; render();">${esc(q.title)}</button>`
                   : `<strong>${esc(q.title)}</strong>`} <span class="badge">${esc(q.status || "active")}</span></div>
                 <div class="tile-sub" style="margin-top:3px;"><strong>${cur} / ${max} ticks</strong> (${remaining} left)${cadence ? ` · <span>Changes: ${esc(cadence)}</span>` : ""}</div>
                 ${q.notes ? `<div class="tile-sub" style="margin-top:3px; line-height:1.45;">${esc(q.notes)}</div>` : ""}
