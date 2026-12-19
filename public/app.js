@@ -105,6 +105,7 @@ let state = {
     isHomebrew: false,
     homebrewName: "",
     homebrewSummary: "",
+    homebrewImageUrl: "",
     saveHomebrewWorld: true,
     worldFlavors: [],
     adventurePathKey: "",
@@ -656,8 +657,10 @@ async function submitNewCampaign() {
   const d = state.draftNew;
   const hbNameInput = document.getElementById("nw-hb-name");
   const hbSumInput = document.getElementById("nw-hb-summary");
+  const hbImgInput = document.getElementById("nw-hb-image-url");
   if (hbNameInput) d.homebrewName = hbNameInput.value.trim();
   if (hbSumInput) d.homebrewSummary = hbSumInput.value.trim();
+  if (hbImgInput) d.homebrewImageUrl = hbImgInput.value.trim();
 
   const chosenSetting = d.isHomebrew
     ? (d.homebrewName || "Homebrew World")
@@ -670,6 +673,11 @@ async function submitNewCampaign() {
     ? (chosenAp.default_hook || `${chosenAp.ap_title} opening hook.`)
     : `Random 5.5e hook in ${chosenSetting}${d.hookFlavors.length ? ` with ${d.hookFlavors.join(" + ")} themes` : " with varied 5.5e themes"}.`;
 
+  const rawHbImg = String(d.homebrewImageUrl || "").trim();
+  const safeHbImg = rawHbImg && (rawHbImg.startsWith("https://") || rawHbImg.startsWith("http://") || rawHbImg.startsWith("/") || rawHbImg.startsWith("data:image/"))
+    ? rawHbImg
+    : "/worlds/homebrew-default.webp";
+
   const res = await fetch(`${API}/campaigns`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -677,15 +685,16 @@ async function submitNewCampaign() {
       setting_name: chosenSetting,
       upscaling_mode: "builtin_5e_to_55e",
       adventure_tier: d.adventureTier || "standard_fantasy",
-      adventure_tier: f.adventureTier || "standard_fantasy",
       adventure_path_key: chosenAp ? chosenAp.ap_key : null,
       adventure_path_title: chosenAp ? chosenAp.ap_title : null,
       hook_mode: chosenAp && d.hookMode === "ap_hook" ? "ap_hook" : "random_hook",
       hook_flavors_json: d.hookFlavors,
       world_flavors_json: d.isHomebrew ? d.worldFlavors : [],
       adventure_hook: computedHook,
+      is_homebrew: Boolean(d.isHomebrew),
       save_homebrew_world: Boolean(d.isHomebrew && d.saveHomebrewWorld && d.homebrewName),
       homebrew_summary: d.homebrewSummary || null,
+      homebrew_image_url: d.isHomebrew ? safeHbImg : null,
       dice_roll_mode: d.diceRollMode || "dm_rolls",
       combat_mode: d.combatMode || "narrative",
       progression_mode: d.progressionMode || "milestone"
@@ -963,6 +972,16 @@ function renderNewCampaignPanel() {
           <div class="field">
             <label>Short Setting Note (1–2 sentences)</label>
             <input id="nw-hb-summary" value="${esc(d.homebrewSummary)}" placeholder="Sky-bound city-states and clockwork skyships..." />
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label>World Image Option (Optional)</label>
+            <div class="row" style="gap:8px; align-items:center;">
+              <input id="nw-hb-image-url" value="${esc(d.homebrewImageUrl || "")}" placeholder="https://... or /worlds/aetheris-spires.webp (defaults to homebrew art)" />
+              <button type="button" onclick="state.draftNew.homebrewImageUrl=''; render();">Use Default</button>
+            </div>
+            <div class="tile-sub" style="margin-top:4px;">Leave blank to use the default homebrew artwork (<code>/worlds/homebrew-default.webp</code>).</div>
           </div>
         </div>
         <label>Select Homebrew Themes (Check all that fit)</label>

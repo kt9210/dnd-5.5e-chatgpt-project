@@ -340,11 +340,24 @@ export default async function (req, res) {
     );
   }
 
+  const rawHbImage = body.homebrew_image_url ? String(body.homebrew_image_url).trim() : "";
+  const isSafeImageUrl = rawHbImage && (
+    rawHbImage.startsWith("https://")
+    || rawHbImage.startsWith("http://")
+    || rawHbImage.startsWith("/")
+    || rawHbImage.startsWith("data:image/")
+  );
+  const worldImageUrl = isHomebrewCampaign
+    ? (isSafeImageUrl ? rawHbImage : "/worlds/homebrew-default.webp")
+    : null;
+  const worldImageStatus = worldImageUrl ? "attached" : "pending";
+
   await db.query(
     `INSERT INTO world_state (
        campaign_id, current_location_name, combat_mode, progression_mode, dice_roll_mode,
-       track_encumbrance, abstract_ammo_and_minor_components, track_everyday_junk, house_rules_json
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
+       track_encumbrance, abstract_ammo_and_minor_components, track_everyday_junk, house_rules_json,
+       image_url, image_status
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11)
      ON CONFLICT (campaign_id) DO NOTHING`,
     [
       campaignId,
@@ -355,7 +368,9 @@ export default async function (req, res) {
       Boolean(body.track_encumbrance),
       body.abstract_ammo_and_minor_components === undefined ? true : Boolean(body.abstract_ammo_and_minor_components),
       Boolean(body.track_everyday_junk),
-      JSON.stringify(mergedHouseRules)
+      JSON.stringify(mergedHouseRules),
+      worldImageUrl,
+      worldImageStatus
     ]
   );
 
