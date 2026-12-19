@@ -2578,28 +2578,36 @@ function renderDashboard() {
     }).join("") || '<div class="empty">No shops discovered yet</div>';
   } else if (state.activeTab === "quests") {
     const allQuests = d.quests_or_clocks || [];
-    const campaignQuests = allQuests.filter((q) => q.scope !== "world" && q.entry_type !== "clock");
-    const campaignClocks = allQuests.filter((q) => q.scope !== "world" && q.entry_type === "clock");
+    const factionEntries = allQuests.filter((q) => q.scope === "faction" || (q.scope === "world" && q.entry_type === "quest"));
+    const campaignQuests = allQuests.filter((q) => q.scope !== "world" && q.scope !== "faction" && q.entry_type !== "clock");
+    const questListItems = [
+      ...campaignQuests.map((q) => ({ ...q, isFactionQuest: false })),
+      ...factionEntries.map((q) => ({ ...q, isFactionQuest: true }))
+    ];
+    const campaignClocks = allQuests.filter((q) => q.scope !== "world" && q.scope !== "faction" && q.entry_type === "clock");
     const factionClocks = allQuests.filter((q) => q.scope === "world" || q.scope === "faction");
     const focusedQuest = state.focusQuestId ? allQuests.find((q) => q.id === state.focusQuestId) : null;
 
     if (focusedQuest) {
+      const isFactionFocused = focusedQuest.scope === "faction" || focusedQuest.scope === "world";
       bodyHtml = `
         <div class="row" style="align-items:center; justify-content:space-between; margin-bottom:12px;">
           <button type="button" class="link-btn" onclick="state.focusQuestId=''; render();">← All Quests</button>
-          <span class="tile-sub">Quest Page</span>
+          <span class="tile-sub">${isFactionFocused ? "Faction Clock / Quest" : "Quest Page"}</span>
         </div>
-        <div class="card" style="border:1px solid var(--accent, #c99b4e);">
-          <h3 style="margin:0;">${esc(focusedQuest.title)} <span class="badge">${esc(focusedQuest.entry_type || "quest")}</span> <span class="badge">${esc(focusedQuest.status || "active")}</span></h3>
+        <div class="card" style="border:1px solid ${isFactionFocused ? "#7dd3fc" : "var(--accent, #c99b4e)"};">
+          <h3 style="margin:0; color:${isFactionFocused ? "#7dd3fc" : "var(--text)"};">${esc(focusedQuest.title)} <span class="badge">${esc(focusedQuest.entry_type || "quest")}</span> <span class="badge">${esc(focusedQuest.status || "active")}</span></h3>
           <div class="tile-sub" style="margin-top:8px;">Progress: <strong>${esc(focusedQuest.progress_current ?? 0)} / ${esc(focusedQuest.progress_max ?? 1)}</strong> · Scope: <strong>${esc(focusedQuest.scope || "campaign")}</strong></div>
           ${focusedQuest.notes ? `<div class="tile-sub" style="margin-top:8px;">${esc(focusedQuest.notes)}</div>` : '<div class="empty" style="margin-top:8px;">No quest notes recorded yet.</div>'}
         </div>
       `;
     } else {
-      const renderClockRows = (items, emptyText) => items.length
+      const renderClockRows = (items, emptyText, clickable = false) => items.length
         ? items.map((q) => `
             <div style="padding:8px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
-              <div><strong>${esc(q.title)}</strong> <span class="badge">${esc(q.status || "active")}</span></div>
+              <div>${clickable
+                ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`
+                : `<strong>${esc(q.title)}</strong>`} <span class="badge">${esc(q.status || "active")}</span></div>
               <div class="tile-sub" style="margin-top:2px;">${esc(q.progress_current ?? 0)} / ${esc(q.progress_max ?? 1)}${q.notes ? ` · ${esc(q.notes)}` : ""}</div>
             </div>
           `).join("")
@@ -2609,20 +2617,23 @@ function renderDashboard() {
         <div class="row" style="align-items:stretch; gap:14px;">
           <div class="card" style="flex:1; min-width:260px; margin-bottom:14px;">
             <h3>Quest Clocks (${campaignClocks.length})</h3>
-            ${renderClockRows(campaignClocks, "No quest clocks active")}
+            ${renderClockRows(campaignClocks, "No quest clocks active", false)}
           </div>
           <div class="card" style="flex:1; min-width:260px; margin-bottom:14px;">
             <h3>Faction Clocks (${factionClocks.length})</h3>
-            ${renderClockRows(factionClocks, "No faction clocks active")}
+            ${renderClockRows(factionClocks, "No faction clocks active", true)}
           </div>
         </div>
         <div class="card">
-          <h3>Quests (${campaignQuests.length})</h3>
-          ${campaignQuests.length
-            ? campaignQuests.map((q) => `
+          <h3>Quests (${questListItems.length})</h3>
+          ${questListItems.length
+            ? questListItems.map((q) => `
                 <div style="padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
                   <div class="row" style="align-items:center; justify-content:space-between; gap:10px;">
-                    <button type="button" class="link-btn" onclick="state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>
+                    <div class="row" style="align-items:center; gap:8px;">
+                      <button type="button" class="link-btn" style="${q.isFactionQuest ? "color:#7dd3fc; font-weight:600;" : ""}" onclick="state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>
+                      ${q.isFactionQuest ? '<span class="badge info">Faction Quest</span>' : ""}
+                    </div>
                     <div><span class="badge">${esc(q.progress_current ?? 0)}/${esc(q.progress_max ?? 1)}</span> <span class="badge">${esc(q.status || "active")}</span></div>
                   </div>
                   ${q.notes ? `<div class="tile-sub" style="margin-top:4px;">${esc(q.notes)}</div>` : ""}
