@@ -2631,7 +2631,9 @@ function renderDashboard() {
                 <div style="padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
                   <div class="row" style="align-items:center; justify-content:space-between; gap:10px;">
                     <div class="row" style="align-items:center; gap:8px;">
-                      <button type="button" class="link-btn" style="${q.isFactionQuest ? "color:#7dd3fc; font-weight:600;" : ""}" onclick="state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>
+                      ${q.isFactionQuest
+                        ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.activeTab='factions'; state.focusQuestId=''; render();">${esc(q.title)}</button>`
+                        : `<button type="button" class="link-btn" onclick="state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`}
                       ${q.isFactionQuest ? '<span class="badge info">Faction Quest</span>' : ""}
                     </div>
                     <div><span class="badge">${esc(q.progress_current ?? 0)}/${esc(q.progress_max ?? 1)}</span> <span class="badge">${esc(q.status || "active")}</span></div>
