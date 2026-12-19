@@ -2136,7 +2136,7 @@ function renderDashboard() {
         <h3>Current Quest</h3>
         ${quests.length
           ? quests.slice(0, 2).map((q) => {
-              const titleHtml = `<button type="button" class="link-btn" onclick="state.activeTab='quests'; render();"><strong>${esc(q.title)}</strong></button>`;
+              const titleHtml = `<button type="button" class="link-btn" onclick="state.focusQuestId='${esc(q.id)}'; state.activeTab='quests'; render();"><strong>${esc(q.title)}</strong></button>`;
               return `<div style="margin-bottom:4px;">${titleHtml} (${esc(q.progress_current)}/${esc(q.progress_max)}) — <span class="badge">${esc(q.status)}</span>${q.notes ? `<div class="tile-sub">${esc(q.notes)}</div>` : ""}</div>`;
             }).join("")
           : '<div class="empty">No active quest yet</div>'}
@@ -2379,18 +2379,60 @@ function renderDashboard() {
     }).join("") || '<div class="empty">No shops discovered yet</div>';
   } else if (state.activeTab === "quests") {
     const allQuests = d.quests_or_clocks || [];
-    const campaignQuests = allQuests.filter((q) => q.scope !== "world");
-    const worldClocks = allQuests.filter((q) => q.scope === "world");
-    bodyHtml = `
-      <div class="card">
-        <h3>Campaign Quests &amp; Clocks (${campaignQuests.length})</h3>
-        ${campaignQuests.map((q) => `<div style="margin-bottom:8px;"><strong>[${esc(q.entry_type)}]</strong> ${esc(q.title)} (${esc(q.progress_current)}/${esc(q.progress_max)}) — <span class="badge">${esc(q.status)}</span>${q.notes ? `<div class="tile-sub">${esc(q.notes)}</div>` : ""}</div>`).join("") || '<div class="empty">No campaign quests or clocks yet</div>'}
-      </div>
-      <div class="card">
-        <h3>World &amp; Faction Clocks (${worldClocks.length})</h3>
-        ${worldClocks.map((q) => `<div style="margin-bottom:8px;"><strong>[${esc(q.entry_type)}]</strong> ${esc(q.title)} (${esc(q.progress_current)}/${esc(q.progress_max)}) — <span class="badge">${esc(q.status)}</span>${q.notes ? `<div class="tile-sub">${esc(q.notes)}</div>` : ""}</div>`).join("") || '<div class="empty">No world clocks yet</div>'}
-      </div>
-    `;
+    const campaignQuests = allQuests.filter((q) => q.scope !== "world" && q.entry_type !== "clock");
+    const campaignClocks = allQuests.filter((q) => q.scope !== "world" && q.entry_type === "clock");
+    const factionClocks = allQuests.filter((q) => q.scope === "world" || q.scope === "faction");
+    const focusedQuest = state.focusQuestId ? allQuests.find((q) => q.id === state.focusQuestId) : null;
+
+    if (focusedQuest) {
+      bodyHtml = `
+        <div class="row" style="align-items:center; justify-content:space-between; margin-bottom:12px;">
+          <button type="button" class="link-btn" onclick="state.focusQuestId=''; render();">← All Quests</button>
+          <span class="tile-sub">Quest Page</span>
+        </div>
+        <div class="card" style="border:1px solid var(--accent, #c99b4e);">
+          <h3 style="margin:0;">${esc(focusedQuest.title)} <span class="badge">${esc(focusedQuest.entry_type || "quest")}</span> <span class="badge">${esc(focusedQuest.status || "active")}</span></h3>
+          <div class="tile-sub" style="margin-top:8px;">Progress: <strong>${esc(focusedQuest.progress_current ?? 0)} / ${esc(focusedQuest.progress_max ?? 1)}</strong> · Scope: <strong>${esc(focusedQuest.scope || "campaign")}</strong></div>
+          ${focusedQuest.notes ? `<div class="tile-sub" style="margin-top:8px;">${esc(focusedQuest.notes)}</div>` : '<div class="empty" style="margin-top:8px;">No quest notes recorded yet.</div>'}
+        </div>
+      `;
+    } else {
+      const renderClockRows = (items, emptyText) => items.length
+        ? items.map((q) => `
+            <div style="padding:8px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
+              <div><strong>${esc(q.title)}</strong> <span class="badge">${esc(q.status || "active")}</span></div>
+              <div class="tile-sub" style="margin-top:2px;">${esc(q.progress_current ?? 0)} / ${esc(q.progress_max ?? 1)}${q.notes ? ` · ${esc(q.notes)}` : ""}</div>
+            </div>
+          `).join("")
+        : `<div class="empty">${emptyText}</div>`;
+
+      bodyHtml = `
+        <div class="row" style="align-items:stretch; gap:14px;">
+          <div class="card" style="flex:1; min-width:260px; margin-bottom:14px;">
+            <h3>Quest Clocks (${campaignClocks.length})</h3>
+            ${renderClockRows(campaignClocks, "No quest clocks active")}
+          </div>
+          <div class="card" style="flex:1; min-width:260px; margin-bottom:14px;">
+            <h3>Faction Clocks (${factionClocks.length})</h3>
+            ${renderClockRows(factionClocks, "No faction clocks active")}
+          </div>
+        </div>
+        <div class="card">
+          <h3>Quests (${campaignQuests.length})</h3>
+          ${campaignQuests.length
+            ? campaignQuests.map((q) => `
+                <div style="padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
+                  <div class="row" style="align-items:center; justify-content:space-between; gap:10px;">
+                    <button type="button" class="link-btn" onclick="state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>
+                    <div><span class="badge">${esc(q.progress_current ?? 0)}/${esc(q.progress_max ?? 1)}</span> <span class="badge">${esc(q.status || "active")}</span></div>
+                  </div>
+                  ${q.notes ? `<div class="tile-sub" style="margin-top:4px;">${esc(q.notes)}</div>` : ""}
+                </div>
+              `).join("")
+            : '<div class="empty">No campaign quests yet</div>'}
+        </div>
+      `;
+    }
   } else if (state.activeTab === "logs") {
     const logs = d.session_logs || [];
     const saves = d.save_logs || [];
