@@ -789,17 +789,18 @@ function renderNewCampaignPanel() {
         const picked = !d.isHomebrew && d.worldSelection === w.world_name;
         const tags = Array.isArray(w.tone_tags_json) ? w.tone_tags_json : [];
         const showDrawer = picked && state.worldBannerExpanded;
-        const tagBadges = tags.slice(0, 3).map((tg) => `<span class="badge">${esc(tg)}</span>`).join(" ");
+        const primaryTheme = tags[0] || "5.5e";
+        const extraTagBadges = tags.slice(1, 3).map((tg) => `<span class="badge">${esc(tg)}</span>`).join(" ");
         return `
           <button type="button" class="world-card-h ${picked ? "selected" : ""}" onclick="onNewWorldChange('${esc(w.world_name)}'); state.worldBannerExpanded = ${picked ? "!state.worldBannerExpanded" : "true"}; render();">
             ${renderArtThumb("", w.world_name, "world", "sm")}
             <div class="world-card-h-body">
               <div class="world-card-h-title">${esc(w.world_name)}</div>
               <div class="world-card-h-sub">${esc(w.summary || (w.is_custom_homebrew ? "Homebrew" : "5.5e Setting"))}</div>
-              ${w.is_custom_homebrew && tagBadges ? `<div style="margin-top:4px; display:flex; flex-wrap:wrap; gap:4px;">${tagBadges}</div>` : ""}
+              ${w.is_custom_homebrew ? `<div style="margin-top:4px; display:flex; flex-wrap:wrap; gap:4px;"><span class="badge warn">Homebrew</span>${extraTagBadges}</div>` : ""}
             </div>
             <div class="world-card-h-meta">
-              <span class="badge ${w.is_custom_homebrew ? "warn" : "info"}">${w.is_custom_homebrew ? "Homebrew" : esc(tags[0] || "5.5e")}</span>
+              <span class="badge info">${esc(primaryTheme)}</span>
               <span class="badge">${picked && state.worldBannerExpanded ? "Open ▲" : "Lore ▼"}</span>
             </div>
           </button>
