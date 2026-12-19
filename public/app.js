@@ -92,6 +92,7 @@ let state = {
   },
   detail: null,
   apDetailKey: null,
+  worldDetailKey: null,
   validationError: "",
   notice: "",
   newCampaignOpen: false,
@@ -882,17 +883,21 @@ function renderNewCampaignPanel() {
     };
 
     const jacketBlurb = expandToDustJacketBlurb(summary, worldKey, title, isCustomHomebrew);
+    const popupKey = worldKey || title;
 
     return `
       <div class="world-inline-drawer" style="border-left:3px solid var(--accent); background:linear-gradient(180deg, rgba(26,30,41,0.98), rgba(13,16,23,0.99)); box-shadow:0 16px 36px rgba(0,0,0,0.44);">
-        ${renderWorldHeroArt(worldKey || title, title)}
+        ${renderWorldHeroArt(popupKey, title)}
         <div class="world-banner-body" style="padding:18px 20px;">
           <div class="row" style="justify-content:space-between; align-items:flex-start; gap:10px;">
             <div>
               <div class="tile-sub" style="letter-spacing:0.14em; text-transform:uppercase; font-size:0.72rem; color:var(--accent);">${esc(editionLabel)}</div>
               <div style="font-family:'Cinzel',Georgia,serif; font-weight:700; font-size:1.25rem; margin-top:2px;">${esc(title)}</div>
             </div>
-            <button type="button" class="filter-chip active" onclick="event.stopPropagation(); state.worldBannerExpanded=false; render();">Collapse ▲</button>
+            <div class="row" style="gap:6px;">
+              <button type="button" class="filter-chip" onclick="event.stopPropagation(); openWorldReader('${esc(popupKey)}', '${esc(title)}');">Pop Up ↗</button>
+              <button type="button" class="filter-chip active" onclick="event.stopPropagation(); state.worldBannerExpanded=false; render();">Collapse ▲</button>
+            </div>
           </div>
           <div class="tile-sub" style="color:var(--text); margin-top:10px; font-style:italic; line-height:1.6;">“${esc(jacketBlurb)}”</div>
           <div class="row" style="gap:6px; margin-top:10px; flex-wrap:wrap;">
@@ -2782,6 +2787,151 @@ function closeApReader() {
   render();
 }
 
+function openWorldReader(worldKey, title = "") {
+  state.worldDetailKey = worldKey || title || null;
+  if (title) state.worldDetailTitle = title;
+  try {
+    if (state.worldDetailKey) {
+      window.history.replaceState(null, "", `#world=${encodeURIComponent(state.worldDetailKey)}`);
+    }
+  } catch (_err) {}
+  render();
+}
+
+function closeWorldReader() {
+  state.worldDetailKey = null;
+  state.worldDetailTitle = "";
+  try {
+    if (window.location.hash && window.location.hash.startsWith("#world=")) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+  } catch (_err) {}
+  render();
+}
+
+function renderWorldReaderOverlay() {
+  if (!state.worldDetailKey) return "";
+  const worlds = state.presets?.preset_worlds || [];
+  const keyLower = String(state.worldDetailKey).toLowerCase();
+  const isHomebrew = keyLower === "homebrew";
+  const worldMeta = worlds.find(
+    (w) => (w.world_key && String(w.world_key).toLowerCase() === keyLower)
+      || (w.world_name && w.world_name.toLowerCase() === keyLower)
+  );
+  const title = state.worldDetailTitle || worldMeta?.world_name || (isHomebrew ? "Homebrew World" : state.worldDetailKey);
+  const tags = isHomebrew
+    ? (state.draftNew?.worldFlavors?.length ? state.draftNew.worldFlavors : ["homebrew", "dm-generated"])
+    : (Array.isArray(worldMeta?.tone_tags_json) ? worldMeta.tone_tags_json : []);
+  const summary = isHomebrew
+    ? (state.draftNew?.homebrewSummary || "A bespoke setting shaped by your table's alliances, ruins, and factions.")
+    : (worldMeta?.summary || "Established 5.5e campaign world rich with regional factions, ancient ruins, and competing agendas.");
+  const isCustomHomebrew = Boolean(isHomebrew || worldMeta?.is_custom_homebrew);
+  const isTalDorei = keyLower.includes("tal_dorei") || title.toLowerCase().includes("tal'dorei");
+  const isExandria = keyLower.includes("exandria") || title.toLowerCase().includes("exandria");
+  const isWildemount = keyLower.includes("wildemount") || title.toLowerCase().includes("wildemount");
+  const editionLabel = isCustomHomebrew ? "Homebrew Edition · Dust Jacket" : "5.5e World Atlas · Dust Jacket";
+
+  const aps = state.presets?.preset_adventure_paths || [];
+  const drawerAps = isCustomHomebrew
+    ? []
+    : ((isTalDorei || isExandria || isWildemount)
+        ? aps.filter((ap) => {
+            const wk = String(ap.world_key || "").toLowerCase();
+            const slug = String(ap.ap_key || "").toLowerCase();
+            return wk === "exandria" || wk === "tal_dorei" || wk === "wildemount" || slug.includes("netherdeep") || slug.includes("wildemount") || slug.includes("tal_dorei");
+          })
+        : aps.filter((ap) => {
+            const wk = String(ap.world_key || "").toLowerCase();
+            const wn = String(ap.world_name || "").toLowerCase();
+            const guess = title.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+            return (wk && (wk === keyLower || wk === guess)) || (wn && wn === title.toLowerCase());
+          }));
+
+  const apLinksHtml = isCustomHomebrew
+    ? `<div class="tile-sub" style="color:var(--text);">Homebrew worlds do not attach preset Adventure Paths—adventures are DM-generated around your selected world themes.</div>`
+    : (drawerAps.length
+        ? `<div style="display:flex; flex-direction:column; gap:8px;">
+            ${drawerAps.map((ap) => {
+              const lvlText = ap.level_range || (ap.min_level && ap.max_level ? `Lv ${ap.min_level}–${ap.max_level}` : "");
+              const apBlurb = ap.summary || ap.default_hook || "Campaign arc ready for 5.5e play.";
+              return `
+                <div style="padding:10px 12px; border-radius:10px; background:rgba(255,255,255,0.03); border:1px solid rgba(212,175,55,0.18);">
+                  <div class="row" style="justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="link-btn" style="font-weight:700; text-align:left;" onclick="event.stopPropagation(); closeWorldReader(); openApReader('${esc(ap.ap_key)}');">
+                      ${esc(ap.ap_title)} →
+                    </button>
+                    <div class="row" style="gap:6px;">
+                      ${lvlText ? `<span class="badge info">${esc(lvlText)}</span>` : ""}
+                      <span class="badge ${ap.is_legacy_upscaled ? "warn" : "ok"}">${ap.is_legacy_upscaled ? "5.5e Upscaled" : "5.5e Ready"}</span>
+                    </div>
+                  </div>
+                  <div class="tile-sub" style="color:var(--text); margin-top:6px; line-height:1.45;">${esc(apBlurb)}</div>
+                </div>
+              `;
+            }).join("")}
+          </div>`
+        : `<div class="tile-sub" style="color:var(--text);">No preset Adventure Paths are tied to this world yet—use Open World / Sandbox for DM-generated hooks.</div>`);
+
+  const loreNotesHtml = isTalDorei
+    ? `
+      <div class="world-banner-lore" style="margin-top:14px; padding-top:14px; border-top:1px solid rgba(212,175,55,0.22); display:flex; flex-direction:column; gap:6px;">
+        <div><strong style="color:var(--text);">Landmarks &amp; Capitals:</strong> Emon (Tal'Dorei Council), Whitestone (Sun Tree &amp; de Rolo keep), Westruun, Kraghammer, and the Ashkeeper Peaks.</div>
+        <div><strong style="color:var(--text);">Post-Conclave Era:</strong> Rebuilding after the Chroma Conclave's devastation—political intrigue, faction treaties, and lingering draconic scars shape every border.</div>
+        <div><strong style="color:var(--text);">Magic &amp; Faith:</strong> High fantasy with active arcane orders, residuum/vestige lore, and the Prime Deities alongside Betrayer whispers.</div>
+      </div>
+    `
+    : (isExandria
+      ? `
+        <div class="world-banner-lore" style="margin-top:14px; padding-top:14px; border-top:1px solid rgba(212,175,55,0.22); display:flex; flex-direction:column; gap:6px;">
+          <div><strong style="color:var(--text);">Continents &amp; Realms:</strong> Tal'Dorei, Wildemount, Issylra, and Marquet—spanning republic councils, Dwendalian/Kryn borders, and ancient ruins.</div>
+          <div><strong style="color:var(--text);">Calamity Legacy:</strong> Ages of titan warfare and arcane fallout left Vestiges of Divergence, residuum sites, and contested histories.</div>
+          <div><strong style="color:var(--text);">Pantheon &amp; Tone:</strong> Character-driven high fantasy where Prime Deities, Betrayer Gods, and mortal factions collide.</div>
+        </div>
+      `
+      : (isWildemount
+        ? `
+          <div class="world-banner-lore" style="margin-top:14px; padding-top:14px; border-top:1px solid rgba(212,175,55,0.22); display:flex; flex-direction:column; gap:6px;">
+            <div><strong style="color:var(--text);">Regions &amp; Powers:</strong> The Dwendalian Empire, Kryn Dynasty of Xhorhas, Menagerie Coast, and the Greying Wildlands.</div>
+            <div><strong style="color:var(--text);">Cold War &amp; Dunamis:</strong> Fragile truces, espionage, and Luxon beacon magic fuel cross-border intrigue.</div>
+          </div>
+        `
+        : ""));
+
+  const isSelected = isHomebrew
+    ? Boolean(state.draftNew?.isHomebrew)
+    : (!state.draftNew?.isHomebrew && state.draftNew?.worldSelection === title);
+
+  return `
+    <div style="position:fixed; inset:0; z-index:998; background:rgba(7,9,14,0.82); backdrop-filter:blur(6px); overflow-y:auto; padding:24px 16px;" onclick="closeWorldReader();">
+      <div class="card" style="max-width:780px; margin:24px auto; padding:0; overflow:hidden; border-left:4px solid var(--accent); background:linear-gradient(180deg, rgba(26,30,41,0.99), rgba(13,16,23,1)); box-shadow:0 24px 60px rgba(0,0,0,0.65);" onclick="event.stopPropagation();">
+        ${renderWorldHeroArt(state.worldDetailKey, title)}
+        <div style="padding:22px 24px;">
+          <div class="row" style="justify-content:space-between; align-items:flex-start; gap:12px;">
+            <div>
+              <div class="tile-sub" style="letter-spacing:0.14em; text-transform:uppercase; font-size:0.72rem; color:var(--accent);">${esc(editionLabel)}</div>
+              <h2 style="font-family:'Cinzel',Georgia,serif; margin:4px 0 0; font-size:1.45rem;">${esc(title)}</h2>
+            </div>
+            <button type="button" class="filter-chip active" onclick="closeWorldReader();">← Back to Worlds</button>
+          </div>
+          <div class="row" style="gap:6px; margin-top:12px; flex-wrap:wrap;">
+            ${tags.map((t) => `<span class="badge info">${esc(t)}</span>`).join("")}
+          </div>
+          <div style="margin-top:14px; font-style:italic; line-height:1.65; color:var(--text);">“${esc(summary)}”</div>
+          ${loreNotesHtml}
+          <div style="margin-top:16px; padding-top:14px; border-top:1px solid rgba(212,175,55,0.22);">
+            <div style="font-family:'Cinzel',Georgia,serif; font-size:0.86rem; letter-spacing:0.06em; text-transform:uppercase; color:var(--accent); margin-bottom:8px;">Inside This World</div>
+            ${apLinksHtml}
+          </div>
+          <div class="row" style="justify-content:space-between; align-items:center; gap:10px; margin-top:22px; padding-top:14px; border-top:1px solid rgba(148,163,184,0.18); flex-wrap:wrap;">
+            <button type="button" onclick="closeWorldReader();">Keep Browsing Worlds</button>
+            <button type="button" class="primary" onclick="onNewWorldChange('${isHomebrew ? "__homebrew__" : esc(title)}'); closeWorldReader();">${isSelected ? "Selected for Campaign ✓" : "Select This World"}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderApReaderOverlay() {
   if (!state.apDetailKey) return "";
   const aps = state.presets?.preset_adventure_paths || [];
@@ -2833,13 +2983,21 @@ function render() {
       state.apDetailKey = hashKey;
     }
   }
+  if (!state.worldDetailKey && typeof window !== "undefined" && window.location.hash.startsWith("#world=")) {
+    const worldKey = decodeURIComponent(window.location.hash.slice(7)).trim();
+    if (worldKey) {
+      state.worldDetailKey = worldKey;
+    }
+  }
   if (state.view === "overview") renderOverview();
   else if (state.view === "setup") renderSetup();
   else renderDashboard();
-  const overlay = renderApReaderOverlay();
-  if (overlay) {
-    const host = document.getElementById("app");
-    if (host) host.insertAdjacentHTML("beforeend", overlay);
+  const host = document.getElementById("app");
+  if (host) {
+    const worldOverlay = renderWorldReaderOverlay();
+    if (worldOverlay) host.insertAdjacentHTML("beforeend", worldOverlay);
+    const apOverlay = renderApReaderOverlay();
+    if (apOverlay) host.insertAdjacentHTML("beforeend", apOverlay);
   }
 }
 
