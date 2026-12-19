@@ -1573,24 +1573,43 @@ function renderSetup() {
               </div>
             `;
           })() : ""}
-          <div class="visual-card-grid">
-            ${gearInfo.items.length ? gearInfo.items.map((item) => {
-              const checked = f.selectedGearAndSpells.includes(item.display_name);
-              const cost = getItemCostGp(item);
-              return `
-                <button type="button" class="visual-card ${checked ? "selected" : ""}" onclick="toggleArrayItem(state.setupForm.selectedGearAndSpells, '${esc(item.display_name)}')">
-                  <div class="visual-card-head">
-                    ${renderArtThumb("", item.display_name, getItemCategoryGroup(item), "sm")}
-                    <div class="visual-card-title">${esc(item.display_name)}</div>
-                  </div>
-                  <div class="visual-card-sub">${esc(item.summary || item.tag_label || "")}</div>
-                  <div class="visual-card-meta">
-                    <span class="badge ${checked ? "ok" : "info"}">${checked ? "Selected" : "Add"}</span>
-                    ${cost ? `<span class="badge warn">${cost} gp</span>` : `<span class="badge">Free / Spell</span>`}
-                  </div>
-                </button>
-              `;
-            }).join("") : `<div class="empty">No items in this category fit within your ${gearInfo.budget} gp starting gold budget.</div>`}
+          <div class="gear-table-wrap">
+            <table class="gear-table">
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Type</th>
+                  <th>Details</th>
+                  <th>Cost</th>
+                  <th>Equip</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${gearInfo.items.length ? gearInfo.items.map((item) => {
+                  const checked = f.selectedGearAndSpells.includes(item.display_name);
+                  const cost = getItemCostGp(item);
+                  const catGroup = getItemCategoryGroup(item);
+                  return `
+                    <tr class="${checked ? "selected-row" : ""}">
+                      <td>
+                        <div class="gear-item-cell">
+                          ${renderArtThumb("", item.display_name, catGroup, "sm")}
+                          <strong>${esc(item.display_name)}</strong>
+                        </div>
+                      </td>
+                      <td><span class="badge">${esc(catGroup)}</span></td>
+                      <td class="tile-sub" style="color:var(--text);">${esc(item.summary || item.tag_label || "")}</td>
+                      <td>${cost ? `<span class="badge warn">${cost} gp</span>` : `<span class="badge">Free / Spell</span>`}</td>
+                      <td>
+                        <button type="button" class="${checked ? "primary" : ""}" onclick="toggleArrayItem(state.setupForm.selectedGearAndSpells, '${esc(item.display_name)}')">
+                          ${checked ? "Equipped" : "Equip"}
+                        </button>
+                      </td>
+                    </tr>
+                  `;
+                }).join("") : `<tr><td colspan="5" class="empty">No items in this category fit within your ${gearInfo.budget} gp starting gold budget.</td></tr>`}
+              </tbody>
+            </table>
           </div>
         `;
       })() : `<div class="empty">No gear or spell presets loaded.</div>`}
