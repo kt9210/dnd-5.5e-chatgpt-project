@@ -748,35 +748,63 @@ function renderNewCampaignPanel() {
   ` : `<div class="tile-sub" style="margin-bottom:10px;">No preset Adventure Paths are tied to this world yet—use Open World / Sandbox or Random Hook to start right away.</div>`;
 
   function renderWorldDrawer(title, summary, tags, worldKey) {
-    const linkedNames = aps.slice(0, 4).map((a) => a.ap_title);
-    const apNote = aps.length
-      ? `${aps.length} linked Adventure Path${aps.length === 1 ? "" : "s"}: ${linkedNames.join(", ")}${aps.length > 4 ? "…" : ""}`
-      : "Open-world / Sandbox ready (no fixed AP rail yet).";
+    const isHomebrewDrawer = worldKey === "homebrew";
     const worldMeta = (state.presets?.preset_worlds || []).find(
       (w) => (w.world_key && String(w.world_key).toLowerCase() === String(worldKey || "").toLowerCase())
         || (w.world_name && w.world_name.toLowerCase() === String(title || "").toLowerCase())
     );
-    const editionLabel = worldKey === "homebrew" || worldMeta?.is_custom_homebrew
-      ? "Homebrew Edition · 5.5e"
-      : "5.5e World Atlas";
+    const isCustomHomebrew = Boolean(isHomebrewDrawer || worldMeta?.is_custom_homebrew);
+    const editionLabel = isCustomHomebrew
+      ? "Homebrew Edition · Dust Jacket"
+      : "5.5e World Atlas · Dust Jacket";
+
+    const apLinksHtml = isCustomHomebrew
+      ? `<div class="tile-sub" style="color:var(--text);">Homebrew worlds do not attach preset Adventure Paths—adventures are DM-generated around your selected world themes.</div>`
+      : (aps.length
+          ? `<div style="display:flex; flex-direction:column; gap:8px;">
+              ${aps.map((ap) => {
+                const lvlText = ap.level_range || (ap.min_level && ap.max_level ? `Lv ${ap.min_level}–${ap.max_level}` : "");
+                const apBlurb = ap.summary || ap.default_hook || "Campaign arc ready for 5.5e play.";
+                return `
+                  <div style="padding:10px 12px; border-radius:10px; background:rgba(255,255,255,0.03); border:1px solid rgba(212,175,55,0.18);">
+                    <div class="row" style="justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                      <button type="button" class="link-btn" style="font-weight:700; text-align:left;" onclick="event.stopPropagation(); onNewApChange('${esc(ap.ap_key)}'); state.newCampaignTab='ap'; render();">
+                        ${esc(ap.ap_title)} →
+                      </button>
+                      <div class="row" style="gap:6px;">
+                        ${lvlText ? `<span class="badge info">${esc(lvlText)}</span>` : ""}
+                        <span class="badge ${ap.is_legacy_upscaled ? "warn" : "ok"}">${ap.is_legacy_upscaled ? "5.5e Upscaled" : "5.5e Ready"}</span>
+                      </div>
+                    </div>
+                    <div class="tile-sub" style="color:var(--text); margin-top:6px; line-height:1.45;">${esc(apBlurb)}</div>
+                  </div>
+                `;
+              }).join("")}
+            </div>`
+          : `<div class="tile-sub" style="color:var(--text);">No preset Adventure Paths are tied to this world yet—use Open World / Sandbox for DM-generated hooks.</div>`);
+
+    const worldHighlights = Array.isArray(worldMeta?.tone_tags_json) && worldMeta.tone_tags_json.length
+      ? worldMeta.tone_tags_json
+      : tags;
+
     return `
-      <div class="world-inline-drawer" style="border-left:3px solid var(--accent); background:linear-gradient(180deg, rgba(24,28,38,0.96), rgba(14,17,24,0.98)); box-shadow:0 14px 32px rgba(0,0,0,0.38);">
+      <div class="world-inline-drawer" style="border-left:3px solid var(--accent); background:linear-gradient(180deg, rgba(26,30,41,0.98), rgba(13,16,23,0.99)); box-shadow:0 16px 36px rgba(0,0,0,0.44);">
         ${renderWorldHeroArt(worldKey || title, title)}
-        <div class="world-banner-body" style="padding:16px 18px;">
+        <div class="world-banner-body" style="padding:18px 20px;">
           <div class="row" style="justify-content:space-between; align-items:flex-start; gap:10px;">
             <div>
-              <div class="tile-sub" style="letter-spacing:0.12em; text-transform:uppercase; font-size:0.72rem; color:var(--accent);">${esc(editionLabel)}</div>
-              <div style="font-family:'Cinzel',Georgia,serif; font-weight:700; font-size:1.18rem; margin-top:2px;">${esc(title)}</div>
+              <div class="tile-sub" style="letter-spacing:0.14em; text-transform:uppercase; font-size:0.72rem; color:var(--accent);">${esc(editionLabel)}</div>
+              <div style="font-family:'Cinzel',Georgia,serif; font-weight:700; font-size:1.25rem; margin-top:2px;">${esc(title)}</div>
             </div>
             <button type="button" class="filter-chip active" onclick="event.stopPropagation(); state.worldBannerExpanded=false; render();">Collapse ▲</button>
           </div>
-          <div class="tile-sub" style="color:var(--text); margin-top:8px; font-style:italic; line-height:1.5;">“${esc(summary)}”</div>
-          <div class="row" style="gap:6px; margin-top:10px;">
-            ${tags.map((t) => `<span class="badge info">${esc(t)}</span>`).join("")}
+          <div class="tile-sub" style="color:var(--text); margin-top:10px; font-style:italic; line-height:1.6;">“${esc(summary)}”</div>
+          <div class="row" style="gap:6px; margin-top:10px; flex-wrap:wrap;">
+            ${worldHighlights.map((t) => `<span class="badge info">${esc(t)}</span>`).join("")}
           </div>
-          <div class="world-banner-lore" style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(212,175,55,0.22);">
-            <div><strong style="color:var(--text);">Inside This World:</strong> ${esc(apNote)}</div>
-            <div><strong style="color:var(--text);">Table Notes:</strong> Built-in 2024 (5.5e) rules with no coin weight and CP/SP/GP currency; legacy adventures upscale cleanly while keeping setting tone.</div>
+          <div class="world-banner-lore" style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(212,175,55,0.24);">
+            <div style="font-family:'Cinzel',Georgia,serif; font-size:0.86rem; letter-spacing:0.06em; text-transform:uppercase; color:var(--accent); margin-bottom:8px;">Inside This World</div>
+            ${apLinksHtml}
           </div>
         </div>
       </div>
