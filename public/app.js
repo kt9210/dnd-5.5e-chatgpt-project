@@ -2144,13 +2144,17 @@ function renderDashboard() {
           ? quests.slice(0, 2).map((q) => `<div style="margin-bottom:4px;"><strong>${esc(q.title)}</strong> (${esc(q.progress_current)}/${esc(q.progress_max)}) — <span class="badge">${esc(q.status)}</span>${q.notes ? `<div class="tile-sub">${esc(q.notes)}</div>` : ""}</div>`).join("")
           : '<div class="empty">No active quest yet</div>'}
       </div>
-      <div class="card">
-        <div class="row" style="align-items:center; justify-content:space-between;">
-          <h3 style="margin:0;">Recent Session Logs</h3>
-          <button type="button" class="link-btn" onclick="state.activeTab='logs'; render();">Open Logs Tab →</button>
-        </div>
-        <div style="margin-top:8px;">
-          ${logs.map((l) => `<div style="margin-bottom:4px;"><strong>[${esc(l.event_type)}]</strong> ${esc(l.summary)}</div>`).join("") || '<div class="empty">No session logs yet</div>'}
+      <div class="card" style="border-left:4px solid ${unresolvedSaves.length ? "var(--warn, #d97706)" : "var(--ok, #16a34a)"};">
+        <div class="row" style="align-items:center; justify-content:space-between; gap:12px;">
+          <div>
+            <h3 style="margin:0;">Save Continuity <span class="badge ${unresolvedSaves.length ? "warn" : "ok"}">${unresolvedSaves.length ? `${unresolvedSaves.length} Unresolved` : "Healthy"}</span></h3>
+            <div class="tile-sub" style="margin-top:4px;">
+              Latest Save: <strong>${esc(latestSave?.save_id || c.active_save_id || "none")}</strong> (${esc(latestSave?.save_status || "unknown")})
+              ${latestSave?.resolved_by_save_id ? `· Resolved by <strong>${esc(latestSave.resolved_by_save_id)}</strong>` : ""}
+              ${latestSave?.error_summary ? `· Last error: ${esc(latestSave.error_summary)}` : ""}
+            </div>
+          </div>
+          <button type="button" class="link-btn" onclick="state.activeTab='logs'; render();">View Session Logs →</button>
         </div>
       </div>
     `;
