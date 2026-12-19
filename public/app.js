@@ -796,8 +796,8 @@ function renderNewCampaignPanel() {
         ${renderArtThumb("", "Homebrew", "homebrew", "sm")}
         <div class="world-card-h-body">
           <div class="world-card-h-title">Homebrew World</div>
-          <div class="world-card-h-sub">Homebrew · Create &amp; save a new setting with themes to your worlds list</div>
           ${d.isHomebrew && d.worldFlavors?.length ? `<div style="margin-top:4px; display:flex; flex-wrap:wrap; gap:4px;">${d.worldFlavors.slice(0, 3).map((tg) => `<span class="badge">${esc(tg)}</span>`).join("")}</div>` : ""}
+          <div class="world-card-h-sub" style="margin-top:4px;">Homebrew · Create &amp; save a new setting with themes to your worlds list</div>
         </div>
         <div class="world-card-h-meta">
           <span class="badge warn">Homebrew</span>
