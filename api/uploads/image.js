@@ -39,8 +39,21 @@ export default async function (req, res) {
     else if (mimeType === "image/gif") ext = "gif";
     else ext = "png";
     buffer = Buffer.from(match[2], "base64");
+  } else if (typeof body.image_url === "string" && /^https?:\/\//i.test(body.image_url.trim())) {
+    const srcUrl = body.image_url.trim();
+    const fetched = await fetch(srcUrl);
+    if (!fetched.ok) {
+      return res.status(400).json({ error: `Could not fetch image from URL (${fetched.status}).` });
+    }
+    mimeType = String(fetched.headers.get("content-type") || "image/png").split(";")[0].trim().toLowerCase();
+    const urlExt = (srcUrl.split("?")[0].split(".").pop() || "").toLowerCase();
+    if (mimeType === "image/jpeg" || urlExt === "jpg" || urlExt === "jpeg") ext = "jpg";
+    else if (mimeType === "image/webp" || urlExt === "webp") ext = "webp";
+    else if (mimeType === "image/gif" || urlExt === "gif") ext = "gif";
+    else ext = "png";
+    buffer = Buffer.from(await fetched.arrayBuffer());
   } else {
-    return res.status(400).json({ error: "Provide an image file or image data URL." });
+    return res.status(400).json({ error: "Provide an image file, image data URL, or image URL." });
   }
 
   if (!ALLOWED_MIMES.has(mimeType)) {
