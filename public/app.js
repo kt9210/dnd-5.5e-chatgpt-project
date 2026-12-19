@@ -2705,7 +2705,7 @@ function renderDashboard() {
       if (q.scope === "world" || q.scope === "faction") return true;
       if (q.entry_type !== "clock") return false;
       const hay = `${q.title || ""} ${q.notes || ""}`.toLowerCase();
-      return hay.includes("iron-tether") || hay.includes("consortium") || hay.includes("patent-house") || hay.includes("accord");
+      return hay.includes("iron-tether") || hay.includes("consortium") || hay.includes("patent-house") || hay.includes("accord") || hay.includes("seventh gear") || hay.includes("guild of the seventh");
     };
     const campaignClocks = allQuests.filter((q) => !isFactionScopedClock(q) && q.entry_type === "clock");
     const factionClocks = allQuests.filter((q) => isFactionScopedClock(q));
