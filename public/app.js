@@ -2882,7 +2882,7 @@ function renderDashboard() {
               ${renderClockDialSvg(cur, max, accent)}
               <div style="min-width:0; flex:1;">
                 <div>${clickable
-                  ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.popupEntity={type:'faction',name:'${safeFaction}',returnTo:null}; render();">${esc(q.title)}</button>`
+                  ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.popupEntity={type:'faction',name:'${safeFaction}',returnTo:null,returnTab:'quests'}; render();">${esc(q.title)}</button>`
                   : `<strong>${esc(q.title)}</strong>`} <span class="badge">${esc(q.status || "active")}</span></div>
                 <div class="tile-sub" style="margin-top:3px;"><strong>${cur} / ${max} ticks</strong> (${remaining} left)${cadence ? ` · <span>Changes: ${esc(cadence)}</span>` : ""}</div>
                 ${q.notes ? `<div class="tile-sub" style="margin-top:3px; line-height:1.45;">${esc(q.notes)}</div>` : ""}
@@ -3499,6 +3499,7 @@ function renderEntityPopup() {
             </div>
             <div class="row" style="gap:8px; align-items:center;">
               ${backBtn(pop.returnTo)}
+              ${!pop.returnTo && pop.returnTab ? `<button type="button" class="filter-chip active" onclick="state.popupEntity=null; state.activeTab='${esc(pop.returnTab)}'; render();">← Back to ${pop.returnTab === "quests" ? "Quests & Clocks" : "Factions"}</button>` : ""}
               <button type="button" class="link-btn" onclick="${closeFn}">✕ Close</button>
             </div>
           </div>
