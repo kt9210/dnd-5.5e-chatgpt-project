@@ -257,22 +257,42 @@ export default async function (req, res) {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "_")
       .replace(/^_+|_+$/g, "") || `homebrew_${crypto.randomUUID().slice(0, 6)}`;
+    const flavorList = worldFlavors.length ? worldFlavors : ["homebrew", "dm-generated"];
+    const flavorPhrase = flavorList.join(", ");
     const summaryText = body.homebrew_summary
       ? String(body.homebrew_summary).trim()
-      : `Homebrew setting${worldFlavors.length ? ` featuring ${worldFlavors.join(", ")}` : ""}.`;
+      : `${settingName} is a custom 5.5e homebrew setting built around ${flavorPhrase}, where shifting alliances, ancient ruins, and rival factions shape every frontier. Because it uses DM-generated arcs instead of a fixed adventure path, rumors, escalations, and discoveries adapt directly to your table's choices. Every landmark and NPC carries living stakes from session one.`;
+    const loreBlocksJson = [
+      {
+        label: "Landmarks & Frontiers",
+        text: `${settingName} blends border settlements, ruined sanctuaries, and contested trade routes shaped by ${flavorPhrase} themes.`
+      },
+      {
+        label: "Factions & Power",
+        text: `Rival guilds, local councils, and secret orders compete for leverage without a predetermined adventure-path rail.`
+      },
+      {
+        label: "DM-Generated Arcs",
+        text: `Hooks, mysteries, and escalating threats are woven dynamically from your chosen themes and player actions.`
+      }
+    ];
     try {
       await db.query(
         `INSERT INTO preset_worlds (world_key, world_name, world_category, summary, tone_tags_json, is_custom_homebrew)
          VALUES ($1, $2, 'custom_homebrew', $3, $4::jsonb, TRUE)
          ON CONFLICT (world_key) DO UPDATE SET
-           summary = EXCLUDED.summary,
+           summary = CASE
+             WHEN preset_worlds.summary IS NULL OR preset_worlds.summary = '' THEN EXCLUDED.summary
+             ELSE EXCLUDED.summary
+           END,
            tone_tags_json = EXCLUDED.tone_tags_json,
            is_custom_homebrew = TRUE`,
-        [worldKey, settingName, summaryText, JSON.stringify(worldFlavors)]
+        [worldKey, settingName, summaryText, JSON.stringify(flavorList)]
       );
     } catch (_err) {
       // Ignore duplicate/constraint race
     }
+    mergedHouseRules.homebrew_lore_blocks = loreBlocksJson;
   }
 
   const rawChatId = body.chat_id !== undefined && body.chat_id !== null ? String(body.chat_id).trim() : "";
