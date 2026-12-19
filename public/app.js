@@ -2501,15 +2501,35 @@ function renderDashboard() {
       "tal'dorei": "Tal'Dorei (Exandria)",
       "wildemount": "Wildemount (Exandria)"
     };
-    const formatSettingValue = (settingName, rulesJson) => {
+    const formatSettingValue = (settingName, rulesJson, campaignObj = {}) => {
       const raw = (settingName || "").trim();
       if (!raw) return "Unset";
       const key = String(rulesJson?.world_key || rulesJson?.setting_key || "").trim().toLowerCase();
-      const origin = worldOriginByKey[key] || worldOriginByName[raw.toLowerCase()] || "";
-      if (!origin || origin.toLowerCase() === raw.toLowerCase()) {
-        return esc(raw);
+      const presetWorlds = Array.isArray(state.presets?.preset_worlds) ? state.presets.preset_worlds : [];
+      const matchedWorld = presetWorlds.find(
+        (w) => (key && String(w.world_key || "").toLowerCase() === key)
+          || (w.world_name && w.world_name.toLowerCase() === raw.toLowerCase())
+      );
+      const origin = worldOriginByKey[key] || worldOriginByName[raw.toLowerCase()] || (matchedWorld?.is_custom_homebrew ? "Homebrew" : "");
+      const flavors = Array.isArray(campaignObj?.world_flavors_json) && campaignObj.world_flavors_json.length
+        ? campaignObj.world_flavors_json
+        : (Array.isArray(rulesJson?.world_flavors_json) && rulesJson.world_flavors_json.length
+            ? rulesJson.world_flavors_json
+            : (Array.isArray(matchedWorld?.tone_tags_json) ? matchedWorld.tone_tags_json : []));
+      const cleanFlavors = flavors.map((t) => String(t || "").trim()).filter(Boolean);
+      const isHomebrew = origin === "Homebrew" || origin === "Homebrew World" || Boolean(matchedWorld?.is_custom_homebrew);
+
+      let baseHtml = esc(raw);
+      if (isHomebrew) {
+        baseHtml = `${esc(raw)} <span class="tile-sub">(Homebrew)</span>`;
+      } else if (origin && origin.toLowerCase() !== raw.toLowerCase()) {
+        baseHtml = `${esc(raw)} <span class="tile-sub">(${esc(origin)})</span>`;
       }
-      return `${esc(raw)} <span class="tile-sub">(${esc(origin)})</span>`;
+      if (cleanFlavors.length) {
+        const badges = cleanFlavors.map((tag) => `<span class="badge">${esc(tag)}</span>`).join(" ");
+        return `${baseHtml} <span style="margin-left:6px; display:inline-flex; flex-wrap:wrap; gap:4px; vertical-align:middle;">${badges}</span>`;
+      }
+      return baseHtml;
     };
 
     const renderRuleRow = (label, valueHtml, blurb = "") => `
@@ -2526,7 +2546,7 @@ function renderDashboard() {
       <div class="card">
         <h3>Campaign Setup Selections</h3>
         ${renderRuleRow("Campaign Name", esc(c.campaign_name || "Unset"))}
-        ${renderRuleRow("Setting", formatSettingValue(c.setting_name, ws.house_rules_json))}
+        ${renderRuleRow("Setting", formatSettingValue(c.setting_name, ws.house_rules_json, c))}
         ${renderRuleRow("Adventure Path", esc(c.adventure_path_title || "None"))}
         ${renderRuleRow("Adventure Hook", esc(c.adventure_hook || "None"))}
         ${renderRuleRow("Starting Level", `Level ${esc(ch.starting_level ?? ch.level ?? 1)}`)}
