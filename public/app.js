@@ -2484,32 +2484,44 @@ function renderDashboard() {
         ${renderRuleRow(
           "Combat Mode",
           esc(formatCombatMode(ws.combat_mode || "narrative")),
-          "Story-paced scenes vs. strict turn-by-turn initiative order."
+          ws.combat_mode === "tactical"
+            ? "Fights run in strict initiative order with positioning and action tracking."
+            : "Fights play out as story-paced scenes without grid-bound initiative bookkeeping."
         )}
         ${renderRuleRow(
           "Progression Mode",
           esc(formatProgressionMode(ws.progression_mode || "milestone")),
-          "Level up at major story beats or by tracking experience points."
+          ws.progression_mode === "xp"
+            ? "Characters advance levels by accumulating experience points."
+            : "Characters advance levels at major story arcs and milestones."
         )}
         ${renderRuleRow(
           "Dice Roll Mode",
           esc(formatDiceRollMode(ws.dice_roll_mode || "player_rolls")),
-          "Whether the DM rolls for you in chat or you roll your own dice."
+          ws.dice_roll_mode === "dm_rolls"
+            ? "The DM resolves checks and rolls directly in chat."
+            : "You roll your own dice for checks, attacks, and saves."
         )}
         ${renderRuleRow(
           "Abstract Ammo & Minor Components",
           ws.abstract_ammo_and_minor_components === false ? "Disabled" : "Enabled",
-          "Skip counting arrows and cheap spell parts under 10 gold."
+          ws.abstract_ammo_and_minor_components === false
+            ? "Arrows and cheap spell components under 10 gold are tracked individually."
+            : "Arrows and cheap spell components under 10 gold are covered automatically."
         )}
         ${renderRuleRow(
           "Track Encumbrance",
           ws.track_encumbrance ? "Enabled" : "Disabled",
-          "Enforce carrying weight on gear and packs."
+          ws.track_encumbrance
+            ? "Carried gear weight is counted against carrying capacity."
+            : "Gear weight is not counted against carrying capacity."
         )}
         ${renderRuleRow(
           "Track Everyday Junk",
           ws.track_everyday_junk ? "Enabled" : "Disabled",
-          "Keep minor trinkets and odds-and-ends in your inventory."
+          ws.track_everyday_junk
+            ? "Minor trinkets and odds-and-ends stay listed in inventory."
+            : "Minor trinkets and odds-and-ends are left out of inventory."
         )}
       </div>
     `;
