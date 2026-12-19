@@ -2124,16 +2124,14 @@ function renderDashboard() {
           ${renderArtThumb(ch.character_image_url, ch.character_name || "PC", "pc", "lg", ch.character_image_key || "")}
           <div style="min-width:0; flex:1;">
             <h3 style="margin:0;">${esc(ch.character_name || "Unnamed Adventurer")} - ${esc([ch.subclass_name, ch.class_name].filter(Boolean).join(" ") || "Adventurer")} - Lv.${esc(ch.level || 1)} <span class="badge">${esc(c.status || "active")}</span> ${c.is_locked ? '<span class="badge ok">Locked</span>' : '<span class="badge warn">Draft</span>'}</h3>
-            <div class="tile-sub" style="margin-top:4px;">Campaign: <strong>${esc(c.campaign_name)}</strong> · Setting: <strong>${esc(c.setting_name || "Unset")}</strong> · AP: ${esc(c.adventure_path_title || "None")} · Save: <strong>${esc(c.active_save_id || "none")}</strong></div>
-            ${c.adventure_hook ? `<div class="tile-sub" style="margin-top:4px;">Hook: ${esc(c.adventure_hook)}</div>` : ""}
             <div style="margin-top:8px;">
-              <strong>${esc(ch.character_name || "None")}</strong> (${esc(ch.species_or_lineage || "")}) · HP <strong>${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)}</strong> (Temp ${esc(ch.temp_hp ?? 0)}) · Spell Slots: <strong>${esc(slotSummary)}</strong>${conditions.length ? ` · Conditions: <span class="badge warn">${esc(condSummary)}</span>` : ""}
-            </div>
-            <div class="tile-sub" style="margin-top:6px;">
-              World: <strong>Day ${esc(ws.in_game_day || 1)}</strong> (${esc(ws.in_game_time || "Morning")}) · <strong>${esc(ws.current_location_name || "Unknown")}</strong> · ${esc(ws.weather || "Clear")}
+              HP <strong>${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)}</strong> (Temp ${esc(ch.temp_hp ?? 0)}) · Spell Slots: <strong>${esc(slotSummary)}</strong>${conditions.length ? ` · Conditions: <span class="badge warn">${esc(condSummary)}</span>` : ""}
             </div>
             <div class="tile-sub" style="margin-top:4px;">
               <strong>${esc(totalCp)} CP</strong> · <strong>${esc(totalSp)} SP</strong> · <strong>${esc(totalGp.toFixed(0))} GP</strong> (No Coin Weight)
+            </div>
+            <div class="tile-sub" style="margin-top:6px;">
+              Day <strong>${esc(ws.in_game_day || 1)}</strong> · ${esc(ws.weather || "Clear")} · <strong>${esc(ws.current_location_name || "Unknown")}</strong>
             </div>
           </div>
         </div>
@@ -2233,7 +2231,9 @@ function renderDashboard() {
           ${worldArt}
           <div style="min-width:0; flex:1;">
             <h3 style="margin:0;">World State <span class="badge">${esc(ws.image_status || "pending")}</span></h3>
-            <div style="margin-top:4px;">
+            <div class="tile-sub" style="margin-top:4px;">Campaign: <strong>${esc(c.campaign_name || "Unset")}</strong> · Setting: <strong>${esc(c.setting_name || "Unset")}</strong> · AP: ${esc(c.adventure_path_title || "None")} · Save: <strong>${esc(c.active_save_id || "none")}</strong></div>
+            ${c.adventure_hook ? `<div class="tile-sub" style="margin-top:4px;">Hook: ${esc(c.adventure_hook)}</div>` : ""}
+            <div style="margin-top:6px;">
               Location:
               ${curLocObj
                 ? `<button type="button" class="link-btn" onclick="state.focusLocationId='${esc(curLocObj.id)}'; state.activeTab='locations'; render();"><strong>${esc(ws.current_location_name || curLocObj.name)}</strong> → Location Card</button>`
