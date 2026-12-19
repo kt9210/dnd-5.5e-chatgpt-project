@@ -3045,11 +3045,20 @@ function renderWorldReaderOverlay() {
         ["Air &amp; Gravity Rules", "Pocket atmospheres, ship-to-ship boarding, and star-chart navigation drive exploration."],
         ["Swashbuckling Scope", "High-altitude corsairs, ancient ruins, and cosmic trade routes."]
       ]);
-    } else if (isCustomHomebrew) {
+    } else if (keyLower.includes("aetheris")) {
       addBlock([
-        ["Landmarks &amp; Frontiers", "Border settlements, ruined sanctuaries, and contested trade routes shaped by your chosen themes."],
+        ["Spires &amp; Sky-Rails", "High-altitude terminals, brass-ribbed viaducts, and clockwork observatories anchored above cloud seas."],
+        ["Patent-Houses &amp; Couriers", "Gilded consortia, vault-brokers, and phantom messengers trade leverage in every terminal."],
+        ["Wards &amp; Intrigue", "Resonant conduits, ciphered contracts, and misfired wards turn every heist into a sky-wide crisis."]
+      ]);
+    } else if (isCustomHomebrew) {
+      const worldTags = Array.isArray(worldMeta?.tone_tags_json) && worldMeta.tone_tags_json.length
+        ? worldMeta.tone_tags_json.join(", ")
+        : "arcana, frontier intrigue, and shifting alliances";
+      addBlock([
+        ["Landmarks &amp; Frontiers", `Border settlements, ruined sanctuaries, and contested trade routes shaped by ${esc(worldTags)}.`],
         ["Factions &amp; Power", "Rival guilds, local councils, and secret orders compete for leverage across shifting borders."],
-        ["Magic &amp; Tone", "Living relics, regional rumors, and high-stakes alliances that evolve directly from your table's moves."]
+        ["Magic &amp; Tone", `Living relics, regional rumors, and high-stakes alliances steeped in ${esc(worldTags)}.`]
       ]);
     } else {
       addBlock([
