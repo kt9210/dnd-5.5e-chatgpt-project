@@ -2114,10 +2114,25 @@ function renderDashboard() {
               PC: <button type="button" class="link-btn" onclick="state.activeTab='character'; render();"><strong>${esc(ch.character_name || "None")}</strong> → Character Sheet</button>
               (${esc(ch.species_or_lineage || "")} ${esc(ch.class_name || "")}${ch.subclass_name ? ` — ${esc(ch.subclass_name)}` : ""} Lv.${esc(ch.level || 1)}) · HP ${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)} (Temp ${esc(ch.temp_hp ?? 0)})
             </div>
-            <div class="tile-sub" style="margin-top:6px;">
-              Coinage (No Weight): <strong>${esc(totalGp.toFixed(0))} gp</strong> / <strong>${esc(totalSp)} sp</strong> / <strong>${esc(totalCp)} cp</strong>
+            <div class="row" style="flex-wrap:wrap; gap:10px; margin-top:10px;">
+              <button type="button" class="tile" style="cursor:pointer; text-align:left; min-width:140px; border-left:4px solid #854d0e;" onclick="state.activeTab='character'; render();">
+                <div class="tile-sub">Coinage (No Weight)</div>
+                <div style="font-weight:700;">${esc(totalGp.toFixed(0))} gp · ${esc(totalSp)} sp · ${esc(totalCp)} cp</div>
+              </button>
+              <button type="button" class="tile" style="cursor:pointer; text-align:left; min-width:130px; border-left:4px solid #1e3a8a;" onclick="state.activeTab='world'; render();">
+                <div class="tile-sub">World State</div>
+                <div style="font-weight:700;">Day ${esc(ws.in_game_day || 1)} · ${esc(ws.weather || "Clear")}</div>
+              </button>
+              <button type="button" class="tile" style="cursor:pointer; text-align:left; min-width:130px; border-left:4px solid #166534;" onclick="state.activeTab='quests'; render();">
+                <div class="tile-sub">Quests &amp; Clocks</div>
+                <div style="font-weight:700;">${quests.length} active</div>
+              </button>
+              <button type="button" class="tile" style="cursor:pointer; text-align:left; min-width:130px; border-left:4px solid #5b21b6;" onclick="state.activeTab='logs'; render();">
+                <div class="tile-sub">Session Logs</div>
+                <div style="font-weight:700;">${logs.length} entries</div>
+              </button>
             </div>
-            ${companions.length ? `<div class="tile-sub" style="margin-top:4px;">Companions: ${companions.map((n) => `<button type="button" class="link-btn" onclick="state.focusNpcId='${esc(n.id)}'; state.activeTab='npcs'; render();">${esc(n.name)}</button>`).join(", ")}</div>` : ""}
+            ${companions.length ? `<div class="row" style="flex-wrap:wrap; gap:8px; margin-top:10px;">${companions.map((n) => `<button type="button" class="tile" style="cursor:pointer; padding:6px 10px; border-left:3px solid #9a3412;" onclick="state.focusNpcId='${esc(n.id)}'; state.activeTab='npcs'; render();">Companion: <strong>${esc(n.name)}</strong></button>`).join("")}</div>` : ""}
           </div>
         </div>
       </div>
