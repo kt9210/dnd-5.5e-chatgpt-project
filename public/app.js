@@ -2656,9 +2656,13 @@ function renderDashboard() {
     }).join("") || '<div class="empty">No NPCs met yet</div>';
   } else if (state.activeTab === "shops") {
     const shopList = d.shops || [];
+    const npcById = new Map((d.npcs || []).map((n) => [n.id, n]));
     bodyHtml = shopList.map((sh) => {
       const stock = Array.isArray(sh.stock_json) ? sh.stock_json : [];
       const isFocused = state.focusShopId && state.focusShopId === sh.id;
+      const owner = sh.owner_npc_id ? npcById.get(sh.owner_npc_id) : null;
+      const ownerLabel = owner?.name || sh.owner_name || "";
+      const blurb = sh.notes || sh.hours_or_notes || (stock.length ? `${stock.length} cataloged goods` : "");
       return `
       <div class="card" style="cursor:pointer; ${isFocused ? "border:1px solid var(--accent, #c99b4e);" : ""}" onclick="state.popupEntity={type:'shop',id:'${esc(sh.id)}',returnTo:null}; render();">
         <div class="row" style="align-items:center; justify-content:space-between; gap:14px;">
@@ -2666,7 +2670,8 @@ function renderDashboard() {
             ${renderArtThumb(sh.image_url, sh.shop_name, "pc", "", sh.image_key || "")}
             <div style="min-width:0; flex:1;">
               <div style="font-weight:700;">${esc(sh.shop_name)} <span class="badge">${stock.length} items</span></div>
-              <div class="tile-sub" style="margin-top:3px;">${esc(sh.location_name || "Unknown")}${sh.hours_or_notes ? ` · ${esc(sh.hours_or_notes)}` : ""}</div>
+              <div class="tile-sub" style="margin-top:3px;">${esc(sh.location_name || "Unknown")}${ownerLabel ? ` · Owner: ${esc(ownerLabel)}` : ""}${sh.hours_or_notes ? ` · ${esc(sh.hours_or_notes)}` : ""}</div>
+              ${blurb ? `<div class="tile-sub" style="margin-top:5px; line-height:1.45;">${esc(blurb)}</div>` : ""}
             </div>
           </div>
           <span class="tile-sub" style="font-size:0.82rem; color:var(--accent);">View Details →</span>
@@ -3514,23 +3519,42 @@ function renderEntityPopup() {
               <button type="button" class="link-btn" onclick="${closeFn}">✕ Close</button>
             </div>
           </div>
-          <div class="tile-sub" style="margin-top:12px;">Location: ${shopLoc ? `<button type="button" class="link-btn" onclick="state.popupEntity={type:'location',id:'${esc(shopLoc.id)}',returnTo:${shopReturn}}; render();">${esc(shopLoc.name)} →</button>` : esc(sh.location_name || "Unknown")}${sh.hours_or_notes ? ` · ${esc(sh.hours_or_notes)}` : ""}</div>
-          <div class="tile-sub" style="margin-top:6px;">Shop Owner: ${owner
-            ? `<button type="button" class="link-btn" onclick="state.popupEntity={type:'npc',id:'${esc(owner.id)}',returnTo:${shopReturn}}; render();"><strong>${esc(ownerLabel)}</strong>${ownerRole ? ` (${esc(ownerRole)})` : ""} →</button>`
-            : `<strong>${esc(ownerLabel)}</strong>${ownerRole ? ` (${esc(ownerRole)})` : ""}`}</div>
-          ${stock.length ? `
-            <div style="margin-top:10px;">
-              <div class="tile-sub" style="font-weight:600;">Inventory / Stock (${stock.length}):</div>
-              <ul style="margin:4px 0 0 18px; padding:0;">
+          <div class="row" style="gap:10px; flex-wrap:wrap; margin-top:14px; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.55); border:1px solid rgba(148,163,184,0.16); font-size:0.84rem;">
+            <span><strong>Location:</strong> ${shopLoc ? `<button type="button" class="link-btn" onclick="state.popupEntity={type:'location',id:'${esc(shopLoc.id)}',returnTo:${shopReturn}}; render();">${esc(shopLoc.name)} →</button>` : esc(sh.location_name || "Unknown")}</span>
+            <span>·</span>
+            <span><strong>Owner:</strong> ${owner
+              ? `<button type="button" class="link-btn" onclick="state.popupEntity={type:'npc',id:'${esc(owner.id)}',returnTo:${shopReturn}}; render();"><strong>${esc(ownerLabel)}</strong>${ownerRole ? ` (${esc(ownerRole)})` : ""} →</button>`
+              : `<strong>${esc(ownerLabel)}</strong>${ownerRole ? ` (${esc(ownerRole)})` : ""}`}</span>
+            ${sh.hours_or_notes ? `<span>·</span><span><strong>Hours:</strong> ${esc(sh.hours_or_notes)}</span>` : ""}
+          </div>
+
+          <div style="margin-top:14px;">
+            <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent); font-weight:700;">Merchant Ledger (CP / SP / GP Only)</div>
+            ${stock.length ? `
+              <div style="margin-top:8px; display:flex; flex-direction:column; gap:6px;">
                 ${stock.map((item) => {
-                  if (typeof item === "string") return `<li class="tile-sub">${esc(item)}</li>`;
-                  const price = item.cost_gp !== undefined ? `${esc(item.cost_gp)} gp` : (item.cost_sp !== undefined ? `${esc(item.cost_sp)} sp` : (item.cost_cp !== undefined ? `${esc(item.cost_cp)} cp` : ""));
-                  return `<li class="tile-sub"><strong>${esc(item.name || item.item_name || "Item")}</strong>${price ? ` — ${price}` : ""}${item.notes ? ` (${esc(item.notes)})` : ""}</li>`;
+                  if (typeof item === "string") return `<div class="tile-sub" style="padding:6px 10px; border-radius:6px; background:rgba(15,23,42,0.4);">${esc(item)}</div>`;
+                  const price = item.cost_gp !== undefined ? `${esc(item.cost_gp)} gp` : (item.cost_sp !== undefined ? `${esc(item.cost_sp)} sp` : (item.cost_cp !== undefined ? `${esc(item.cost_cp)} cp` : "Unpriced"));
+                  return `
+                    <div class="row" style="justify-content:space-between; align-items:flex-start; gap:10px; padding:7px 10px; border-radius:6px; background:rgba(15,23,42,0.4); border:1px solid rgba(148,163,184,0.12);">
+                      <div style="min-width:0; flex:1;">
+                        <div style="font-weight:700; font-size:0.9rem;">${esc(item.name || item.item_name || "Item")}</div>
+                        ${item.notes ? `<div class="tile-sub" style="font-size:0.78rem; margin-top:2px;">${esc(item.notes)}</div>` : ""}
+                      </div>
+                      <span class="badge">${price}</span>
+                    </div>
+                  `;
                 }).join("")}
-              </ul>
+              </div>
+            ` : '<div class="tile-sub" style="margin-top:6px;">No shop stock recorded yet.</div>'}
+          </div>
+
+          ${sh.notes ? `
+            <div style="margin-top:14px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.14);">
+              <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent); font-weight:700;">Shop Notes</div>
+              <div style="margin-top:4px; line-height:1.6; color:var(--text);">${esc(sh.notes)}</div>
             </div>
-          ` : '<div class="tile-sub" style="margin-top:8px;">No shop stock recorded yet.</div>'}
-          ${sh.notes ? `<div class="tile-sub" style="margin-top:10px;">Notes: ${esc(sh.notes)}</div>` : ""}
+          ` : ""}
         </div>
       </div>
     `;
