@@ -2760,13 +2760,22 @@ function renderDashboard() {
         : `<div class="empty">${emptyText}</div>`;
 
       bodyHtml = `
+        <div class="card" style="margin-bottom:14px; padding:12px 16px; border-left:3px solid var(--accent, #c99b4e); background:rgba(15,23,42,0.5);">
+          <div style="font-weight:700; font-size:0.95rem; margin-bottom:4px;">How Clocks Work</div>
+          <div class="tile-sub" style="line-height:1.55;">
+            Progress clocks are DM-tracked countdowns that fill clockwise (filled slices ÷ total slices). Each tick marks a storm night, failed lead, or faction move—when a clock fills, the threat or twist described in its notes triggers.
+            <strong>Quest Clocks</strong> track local objectives or hazards; <strong>Faction Clocks</strong> track political pressure and open in <strong>Factions &amp; Standings</strong>.
+          </div>
+        </div>
         <div class="row" style="align-items:stretch; gap:14px;">
           <div class="card" style="flex:1; min-width:260px; margin-bottom:14px;">
             <h3>Quest Clocks (${campaignClocks.length})</h3>
+            <div class="tile-sub" style="margin-bottom:8px;">Campaign countdowns &amp; local pressures.</div>
             ${renderClockRows(campaignClocks, "No quest clocks active", false)}
           </div>
           <div class="card" style="flex:1; min-width:260px; margin-bottom:14px;">
             <h3>Faction Clocks (${factionClocks.length})</h3>
+            <div class="tile-sub" style="margin-bottom:8px;">Rival agendas &amp; charter shifts (click a title to inspect).</div>
             ${renderClockRows(factionClocks, "No faction clocks active", true)}
           </div>
         </div>
