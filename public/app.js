@@ -589,6 +589,22 @@ function closeNewCampaignModal() {
   render();
 }
 
+function selectWorldCardByIndex(idx) {
+  const worlds = Array.isArray(state.presets?.preset_worlds) ? state.presets.preset_worlds : [];
+  const w = worlds[Number(idx)];
+  if (!w) return;
+  const alreadyPicked = !state.draftNew.isHomebrew && state.draftNew.worldSelection === w.world_name;
+  state.draftNew.worldSelection = w.world_name;
+  state.draftNew.isHomebrew = false;
+  state.worldBannerExpanded = alreadyPicked ? !state.worldBannerExpanded : true;
+  const aps = getFilteredAps(w.world_name);
+  if (state.draftNew.adventurePathKey && !aps.some((a) => a.ap_key === state.draftNew.adventurePathKey)) {
+    state.draftNew.adventurePathKey = "";
+    state.draftNew.hookMode = "random_hook";
+  }
+  render();
+}
+
 function onNewWorldChange(val) {
   state.draftNew.worldSelection = val;
   state.draftNew.isHomebrew = val === "__homebrew__";
@@ -835,14 +851,14 @@ function renderNewCampaignPanel() {
 
   const worldTabHtml = `
     <div class="world-card-grid">
-      ${worlds.map((w) => {
+      ${worlds.map((w, idx) => {
         const picked = !d.isHomebrew && d.worldSelection === w.world_name;
         const tags = Array.isArray(w.tone_tags_json) ? w.tone_tags_json : [];
         const showDrawer = picked && state.worldBannerExpanded;
         const primaryTheme = tags[0] || "5.5e";
         const extraTagBadges = tags.slice(1, 3).map((tg) => `<span class="badge">${esc(tg)}</span>`).join(" ");
         return `
-          <button type="button" class="world-card-h ${picked ? "selected" : ""}" onclick="onNewWorldChange('${esc(w.world_name)}'); state.worldBannerExpanded = ${picked ? "!state.worldBannerExpanded" : "true"}; render();">
+          <button type="button" class="world-card-h ${picked ? "selected" : ""}" data-world-idx="${idx}" onclick="selectWorldCardByIndex(${idx});">
             ${renderArtThumb("", w.world_name, "world", "sm")}
             <div class="world-card-h-body">
               <div class="world-card-h-title">${esc(w.world_name)}</div>
