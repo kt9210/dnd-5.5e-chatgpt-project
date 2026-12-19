@@ -95,6 +95,7 @@ let state = {
   apReturnWorldKey: null,
   apReturnWorldTitle: "",
   worldDetailKey: null,
+  questReturnTab: "quests",
   validationError: "",
   notice: "",
   newCampaignOpen: false,
@@ -2327,7 +2328,7 @@ function renderDashboard() {
         <h3>Current Quest</h3>
         ${quests.length
           ? quests.slice(0, 2).map((q) => {
-              const titleHtml = `<button type="button" class="link-btn" onclick="state.focusQuestId='${esc(q.id)}'; state.activeTab='quests'; render();"><strong>${esc(q.title)}</strong></button>`;
+              const titleHtml = `<button type="button" class="link-btn" onclick="state.questReturnTab='main'; state.focusQuestId='${esc(q.id)}'; state.activeTab='quests'; render();"><strong>${esc(q.title)}</strong></button>`;
               return `<div style="margin-bottom:4px;">${titleHtml} (${esc(q.progress_current)}/${esc(q.progress_max)}) — <span class="badge">${esc(q.status)}</span>${q.notes ? `<div class="tile-sub">${esc(q.notes)}</div>` : ""}</div>`;
             }).join("")
           : '<div class="empty">No active quest yet</div>'}
@@ -2460,7 +2461,7 @@ function renderDashboard() {
     const renderFactionClockRows = (items, emptyText) => items.length
       ? items.map((q) => `
           <div style="padding:8px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
-            <div><button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.activeTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button> <span class="badge">${esc(q.status || "active")}</span></div>
+            <div><button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.questReturnTab='factions'; state.activeTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button> <span class="badge">${esc(q.status || "active")}</span></div>
             <div class="tile-sub" style="margin-top:2px;">${esc(q.progress_current ?? 0)} / ${esc(q.progress_max ?? 1)}${q.notes ? ` · ${esc(q.notes)}` : ""}</div>
           </div>
         `).join("")
@@ -2619,9 +2620,18 @@ function renderDashboard() {
 
     if (focusedQuest) {
       const isFactionFocused = focusedQuest.scope === "faction" || focusedQuest.scope === "world";
+      const returnTab = state.questReturnTab || "quests";
+      const backLabel = returnTab === "factions"
+        ? "← Back to Factions & Standings"
+        : (returnTab === "main" ? "← Back to Main Campaign" : "← All Quests");
+      const backOnClick = returnTab === "factions"
+        ? "state.focusQuestId=''; state.questReturnTab='quests'; state.activeTab='factions'; render();"
+        : (returnTab === "main"
+          ? "state.focusQuestId=''; state.questReturnTab='quests'; state.activeTab='main'; render();"
+          : "state.focusQuestId=''; state.questReturnTab='quests'; render();");
       bodyHtml = `
         <div class="row" style="align-items:center; justify-content:space-between; margin-bottom:12px;">
-          <button type="button" class="link-btn" onclick="state.focusQuestId=''; render();">← All Quests</button>
+          <button type="button" class="link-btn" onclick="${backOnClick}">${backLabel}</button>
           <span class="tile-sub">${isFactionFocused ? "Faction Clock / Quest" : "Quest Page"}</span>
         </div>
         <div class="card" style="border:1px solid ${isFactionFocused ? "#7dd3fc" : "var(--accent, #c99b4e)"};">
@@ -2635,7 +2645,7 @@ function renderDashboard() {
         ? items.map((q) => `
             <div style="padding:8px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
               <div>${clickable
-                ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`
+                ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`
                 : `<strong>${esc(q.title)}</strong>`} <span class="badge">${esc(q.status || "active")}</span></div>
               <div class="tile-sub" style="margin-top:2px;">${esc(q.progress_current ?? 0)} / ${esc(q.progress_max ?? 1)}${q.notes ? ` · ${esc(q.notes)}` : ""}</div>
             </div>
@@ -2661,8 +2671,8 @@ function renderDashboard() {
                   <div class="row" style="align-items:center; justify-content:space-between; gap:10px;">
                     <div class="row" style="align-items:center; gap:8px;">
                       ${q.isFactionQuest
-                        ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.activeTab='factions'; state.focusQuestId=''; render();">${esc(q.title)}</button>`
-                        : `<button type="button" class="link-btn" onclick="state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`}
+                        ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.activeTab='factions'; state.focusQuestId=''; state.questReturnTab='quests'; render();">${esc(q.title)}</button>`
+                        : `<button type="button" class="link-btn" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`}
                       ${q.isFactionQuest ? '<span class="badge info">Faction Quest</span>' : ""}
                     </div>
                     <div><span class="badge">${esc(q.progress_current ?? 0)}/${esc(q.progress_max ?? 1)}</span> <span class="badge">${esc(q.status || "active")}</span></div>
