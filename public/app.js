@@ -2887,6 +2887,46 @@ function renderWorldReaderOverlay() {
           </div>`
         : `<div class="tile-sub" style="color:var(--text);">No preset Adventure Paths are tied to this world yet—use Open World / Sandbox for DM-generated hooks.</div>`);
 
+  const expandWorldReaderBlurb = (rawText, worldKeyVal, titleVal, isHb) => {
+    const base = String(rawText || "").trim();
+    const key = `${worldKeyVal || ""} ${titleVal || ""}`.toLowerCase();
+    if (isHb || key.includes("homebrew")) {
+      const prefix = base || "A bespoke setting shaped by your table's alliances, ruins, and factions.";
+      return `${prefix} Because this world is homebrew, there are no fixed adventure-path rails—the DM weaves arcs, NPC rivalries, and escalating threats directly from your chosen themes. Every tavern rumor, frontier border, and relic hunt stays adaptable to your party's decisions.`;
+    }
+    if (key.includes("tal_dorei") || key.includes("tal'dorei")) {
+      return "Verdant valleys, republic politics, and lingering draconic scars stretch across Emon, Whitestone, and the Ashkeeper Peaks. Years after the Chroma Conclave's fall, fragile treaties, old noble debts, and resurgent cults turn every road into a political or monster-hunting gamble. Arcane academies and Vestige rumors keep ambitions high from quiet border towns to the highest councils.";
+    }
+    if (key.includes("exandria")) {
+      return "Character-driven high fantasy shaped by ancient calamities, shifting borders, arcane academies, and living pantheons. Across continents like Tal'Dorei, Wildemount, Issylra, and Marquet, mortal ambitions collide with lingering titan scars, residuum sites, and contested relics. Prime Deities and Betrayer whispers still tug at both kings and outcasts.";
+    }
+    if (key.includes("wildemount")) {
+      return "Cold-war tension between the Dwendalian Empire and the Kryn Dynasty hangs over frozen crags, border fortresses, and bustling ports. Spies, Luxon beacons, and dunamancy experiments blur the line between peacekeepers and saboteurs. Out on the Menagerie Coast and Greying Wildlands, privateers and ruin-seekers carve out fortunes between empires.";
+    }
+    if (key.includes("dark_sun") || key.includes("athas")) {
+      return "Brutal desert survival on a sun-scorched world where metal is rarer than blood and every drop of water is contested. Sorcerer-kings rule city-states from obsidian ziggurats while defilers ash the soil and psionics fill the silence left by dead gods. Survival here demands grit, rationing, and uneasy alliances.";
+    }
+    if (key.includes("ravenloft") || key.includes("barovia")) {
+      return "Gothic horror domains ruled by tragic, monstrous darklords where mist seals the borders and escapes rarely stay permanent. Every lantern-lit village hides old bloodlines, paranoia, and bargains that cost more than gold. Hope survives as flickering candles pushed back by encroaching dread.";
+    }
+    if (key.includes("eberron")) {
+      return "Magitech noir and post-war intrigue where lightning rails, airships, and dragonmarked houses power everyday civilization. Beneath the brass-and-lantern sheen of Sharn and Breland, treaty-breakers, warforged veterans, and espionage syndicates fight a quieter Second War. Cleverness and leverage often beat brute force.";
+    }
+    if (key.includes("greyhawk")) {
+      return "Classic sword-and-sorcery fantasy across the Flanaess, where rival duchies, mercenaries, and independent city-states guard uneasy borders. Ancient tombs, archmage towers, and forgotten temples sit just beyond the trade lanes. Politics and dungeon-delving stay tightly braided from the Free City outward.";
+    }
+    if (key.includes("grim_hollow") || key.includes("etharis")) {
+      return "Grim-dark survival across haunted moorlands and fractured principalities where transformations, curses, and moral compromises define the road. Institutions are brittle or corrupt, leaving ordinary folk to rely on hard-won steel and desperate oaths. Every victory leaves a mark on the people who survive it.";
+    }
+    if (key.includes("drakkenheim")) {
+      return "A ruined gothic cathedral city haunted by haze, delerium mutations, and rival factions scrambling for control of the crater. Five major powers—from monastic orders to royal claimants—turn every street into a three-way standoff. Fortune and madness share the exact same fallout zone.";
+    }
+    const fallbackSentence = base || "An established 5.5e campaign world rich with regional factions, ancient ruins, and competing agendas.";
+    return `${fallbackSentence} Rival powers, shifting borders, and whispered prophecies give your table immediate stakes from session one. Whether you chase vault secrets or broker alliances, every choice echoes across the map.`;
+  };
+
+  const jacketBlurb = expandWorldReaderBlurb(summary, state.worldDetailKey, title, isCustomHomebrew);
+
   const loreNotesHtml = isTalDorei
     ? `
       <div class="world-banner-lore" style="margin-top:14px; padding-top:14px; border-top:1px solid rgba(212,175,55,0.22); display:flex; flex-direction:column; gap:6px;">
@@ -2910,7 +2950,29 @@ function renderWorldReaderOverlay() {
             <div><strong style="color:var(--text);">Cold War &amp; Dunamis:</strong> Fragile truces, espionage, and Luxon beacon magic fuel cross-border intrigue.</div>
           </div>
         `
-        : ""));
+        : (keyLower.includes("dark_sun") || keyLower.includes("athas")
+          ? `
+            <div class="world-banner-lore" style="margin-top:14px; padding-top:14px; border-top:1px solid rgba(212,175,55,0.22); display:flex; flex-direction:column; gap:6px;">
+              <div><strong style="color:var(--text);">City-States &amp; Wastes:</strong> Tyr, Balic, Urik, Nibenay, and the Silt Sea under a crimson blood-sun.</div>
+              <div><strong style="color:var(--text);">Defilers, Preservers &amp; Psionics:</strong> Arcane magic drains life from the land if reckless, while psionics and elemental patrons anchor survival.</div>
+              <div><strong style="color:var(--text);">Scarcity Stakes:</strong> Water, shade, and metal dictate alliances far more than noble titles.</div>
+            </div>
+          `
+          : (keyLower.includes("greyhawk")
+            ? `
+              <div class="world-banner-lore" style="margin-top:14px; padding-top:14px; border-top:1px solid rgba(212,175,55,0.22); display:flex; flex-direction:column; gap:6px;">
+                <div><strong style="color:var(--text);">Flanaess &amp; Free City:</strong> Independent city-states, Furyondy, Veluna, Iuz's borders, and ancient ruin-haunted riverlands.</div>
+                <div><strong style="color:var(--text);">Archmages &amp; Vaults:</strong> Classic sword-and-sorcery dungeon crawls intertwined with cold-war court politics.</div>
+              </div>
+            `
+            : (isCustomHomebrew
+              ? `
+                <div class="world-banner-lore" style="margin-top:14px; padding-top:14px; border-top:1px solid rgba(212,175,55,0.22); display:flex; flex-direction:column; gap:6px;">
+                  <div><strong style="color:var(--text);">Adventure Framing:</strong> Always DM-generated around your selected world themes rather than locked to a preset Adventure Path.</div>
+                  <div><strong style="color:var(--text);">World Artwork:</strong> Uses your custom image URL if provided, otherwise defaults to the homebrew atlas artwork.</div>
+                </div>
+              `
+              : "")))));
 
   const isSelected = isHomebrew
     ? Boolean(state.draftNew?.isHomebrew)
@@ -2931,7 +2993,7 @@ function renderWorldReaderOverlay() {
           <div class="row" style="gap:6px; margin-top:12px; flex-wrap:wrap;">
             ${tags.map((t) => `<span class="badge info">${esc(t)}</span>`).join("")}
           </div>
-          <div style="margin-top:14px; font-style:italic; line-height:1.65; color:var(--text);">“${esc(summary)}”</div>
+          <div style="margin-top:14px; font-style:italic; line-height:1.65; color:var(--text);">“${esc(jacketBlurb)}”</div>
           ${loreNotesHtml}
           <div style="margin-top:16px; padding-top:14px; border-top:1px solid rgba(212,175,55,0.22);">
             <div style="font-family:'Cinzel',Georgia,serif; font-size:0.86rem; letter-spacing:0.06em; text-transform:uppercase; color:var(--accent); margin-bottom:8px;">Inside This World</div>
