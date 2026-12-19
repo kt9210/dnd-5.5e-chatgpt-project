@@ -1154,93 +1154,102 @@ function renderSetup() {
         </div>
       ` : ""}
 
-      <label>World / Setting</label>
-      <div class="visual-card-grid">
-        ${worlds.map((w) => {
-          const picked = f.worldName === w.world_name;
-          const tags = Array.isArray(w.tone_tags_json) ? w.tone_tags_json : [];
-          return `
-            <button type="button" class="visual-card ${picked ? "selected" : ""}" onclick="state.setupForm.worldName='${esc(w.world_name)}'; state.setupForm.adventurePathKey=''; state.setupForm.hookMode='random_hook'; render();">
-              <div class="visual-card-head">
-                ${renderArtThumb("", w.world_name, "world", "sm")}
-                <div class="visual-card-title">${esc(w.world_name)}</div>
-              </div>
-              <div class="visual-card-sub">${esc(w.summary || "")}</div>
-              <div class="visual-card-meta">${tags.slice(0, 2).map((t) => `<span class="badge info">${esc(t)}</span>`).join("")}</div>
-            </button>
-          `;
-        }).join("")}
-      </div>
-
-      <div class="world-banner">
-        ${renderArtThumb("", f.worldName, "world", "lg")}
-        <div style="flex:1; min-width:0;">
-          <div style="font-weight:700; font-size:1rem; margin-bottom:2px;">${esc(f.worldName)}</div>
-          <div class="tile-sub" style="color:var(--text);">${esc(descriptor.summary)}</div>
-          <div class="row" style="gap:6px; margin-top:8px;">
-            ${descriptor.tags.map((t) => `<span class="badge info">${esc(t)}</span>`).join("")}
-          </div>
+      <div class="stage-band">
+        <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <label style="margin:0; color:var(--accent);">Part A — World / Campaign Setting</label>
+          <span class="badge warn">Setting Layer</span>
         </div>
-      </div>
-
-      <div class="row" style="justify-content:space-between; align-items:center;">
-        <label style="margin:0;">Adventure Paths in ${esc(f.worldName)} (${visibleAps.length})</label>
-        <div class="filter-bar" style="margin:0;">
-          <button type="button" class="filter-chip ${apFilter === "all" ? "active" : ""}" onclick="state.setupForm.apFilter='all'; render();">All</button>
-          <button type="button" class="filter-chip ${apFilter === "upscaled" ? "active" : ""}" onclick="state.setupForm.apFilter='upscaled'; render();">5.5e Upscaled</button>
-          <button type="button" class="filter-chip ${apFilter === "native" ? "active" : ""}" onclick="state.setupForm.apFilter='native'; render();">5.5e Ready</button>
-        </div>
-      </div>
-
-      <div class="visual-card-grid" style="margin-bottom:12px;">
-        <button type="button" class="visual-card ${!f.adventurePathKey ? "selected" : ""}" onclick="state.setupForm.adventurePathKey=''; state.setupForm.hookMode='random_hook'; render();">
-          <div class="visual-card-head">
-            ${renderArtThumb("", "Sandbox", "world", "sm")}
-            <div class="visual-card-title">None (Sandbox)</div>
-          </div>
-          <div class="visual-card-sub">Open-world hooks with no fixed Adventure Path rail.</div>
-          <div class="visual-card-meta"><span class="badge ok">Sandbox</span></div>
-        </button>
-        ${visibleAps.map((ap) => {
-          const isPicked = f.adventurePathKey === ap.ap_key;
-          const tags = Array.isArray(ap.theme_tags_json) ? ap.theme_tags_json : [];
-          const lvlText = ap.level_range || (ap.min_level && ap.max_level ? `Lv ${ap.min_level}–${ap.max_level}` : "");
-          return `
-            <button type="button" class="visual-card ${isPicked ? "selected" : ""}" onclick="state.setupForm.adventurePathKey='${esc(ap.ap_key)}'; state.setupForm.hookMode='ap_hook'; render();">
-              <div class="visual-card-head">
-                ${renderArtThumb("", ap.ap_title, "ap", "sm")}
-                <div class="visual-card-title">${esc(ap.ap_title)}</div>
-              </div>
-              <div class="visual-card-sub">${esc(ap.summary || "")}</div>
-              <div class="visual-card-meta">
-                ${lvlText ? `<span class="badge info">${esc(lvlText)}</span>` : ""}
-                ${ap.is_legacy_upscaled ? `<span class="badge warn">5.5e Upscaled</span>` : `<span class="badge ok">5.5e Ready</span>`}
-                ${tags.slice(0, 2).map((tg) => `<span class="badge">${esc(tg)}</span>`).join("")}
-              </div>
-            </button>
-          `;
-        }).join("")}
-      </div>
-
-      <label>Hook Mode (No Freeform Custom Hook Box)</label>
-      <div class="pill-group">
-        ${hasAp ? `
-          <button type="button" class="pill-option ${f.hookMode === "ap_hook" ? "selected" : ""}" onclick="state.setupForm.hookMode='ap_hook'; render();">
-            <span class="pill-dot"></span>AP Hook
-          </button>
-        ` : ""}
-        <button type="button" class="pill-option ${(!hasAp || f.hookMode === "random_hook") ? "selected" : ""}" onclick="state.setupForm.hookMode='random_hook'; render();">
-          <span class="pill-dot"></span>Random Hook
-        </button>
-      </div>
-      ${showHookFlavors ? `
-        <div class="checkbox-grid">
-          ${FLAVOR_OPTIONS.map((flavor) => {
-            const checked = f.hookFlavors.includes(flavor);
-            return `<label class="check-chip"><input type="checkbox" ${checked ? "checked" : ""} onchange="toggleArrayItem(state.setupForm.hookFlavors, '${esc(flavor)}')" /> ${esc(flavor)}</label>`;
+        <div class="visual-card-grid">
+          ${worlds.map((w) => {
+            const picked = f.worldName === w.world_name;
+            const tags = Array.isArray(w.tone_tags_json) ? w.tone_tags_json : [];
+            return `
+              <button type="button" class="visual-card ${picked ? "selected" : ""}" onclick="state.setupForm.worldName='${esc(w.world_name)}'; state.setupForm.adventurePathKey=''; state.setupForm.hookMode='random_hook'; render();">
+                <div class="visual-card-head">
+                  ${renderArtThumb("", w.world_name, "world", "sm")}
+                  <div class="visual-card-title">${esc(w.world_name)}</div>
+                </div>
+                <div class="visual-card-sub">${esc(w.summary || "")}</div>
+                <div class="visual-card-meta">${tags.slice(0, 2).map((t) => `<span class="badge info">${esc(t)}</span>`).join("")}</div>
+              </button>
+            `;
           }).join("")}
         </div>
-      ` : ""}
+
+        <div class="world-banner" style="margin-bottom:0;">
+          ${renderArtThumb("", f.worldName, "world", "lg")}
+          <div style="flex:1; min-width:0;">
+            <div style="font-weight:700; font-size:1rem; margin-bottom:2px;">${esc(f.worldName)}</div>
+            <div class="tile-sub" style="color:var(--text);">${esc(descriptor.summary)}</div>
+            <div class="row" style="gap:6px; margin-top:8px;">
+              ${descriptor.tags.map((t) => `<span class="badge info">${esc(t)}</span>`).join("")}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-divider"><span>Leads Into Adventure Paths for ${esc(f.worldName)}</span></div>
+
+      <div class="stage-band ap-band">
+        <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <label style="margin:0; color:#9bc4ff;">Part B — Adventure Paths in ${esc(f.worldName)} (${visibleAps.length})</label>
+          <div class="filter-bar" style="margin:0;">
+            <button type="button" class="filter-chip ${apFilter === "all" ? "active" : ""}" onclick="state.setupForm.apFilter='all'; render();">All</button>
+            <button type="button" class="filter-chip ${apFilter === "upscaled" ? "active" : ""}" onclick="state.setupForm.apFilter='upscaled'; render();">5.5e Upscaled</button>
+            <button type="button" class="filter-chip ${apFilter === "native" ? "active" : ""}" onclick="state.setupForm.apFilter='native'; render();">5.5e Ready</button>
+          </div>
+        </div>
+
+        <div class="visual-card-grid" style="margin-bottom:12px;">
+          <button type="button" class="visual-card ${!f.adventurePathKey ? "selected" : ""}" onclick="state.setupForm.adventurePathKey=''; state.setupForm.hookMode='random_hook'; render();">
+            <div class="visual-card-head">
+              ${renderArtThumb("", "Sandbox", "world", "sm")}
+              <div class="visual-card-title">None (Sandbox)</div>
+            </div>
+            <div class="visual-card-sub">Open-world hooks with no fixed Adventure Path rail.</div>
+            <div class="visual-card-meta"><span class="badge ok">Sandbox</span></div>
+          </button>
+          ${visibleAps.map((ap) => {
+            const isPicked = f.adventurePathKey === ap.ap_key;
+            const tags = Array.isArray(ap.theme_tags_json) ? ap.theme_tags_json : [];
+            const lvlText = ap.level_range || (ap.min_level && ap.max_level ? `Lv ${ap.min_level}–${ap.max_level}` : "");
+            return `
+              <button type="button" class="visual-card ${isPicked ? "selected" : ""}" onclick="state.setupForm.adventurePathKey='${esc(ap.ap_key)}'; state.setupForm.hookMode='ap_hook'; render();">
+                <div class="visual-card-head">
+                  ${renderArtThumb("", ap.ap_title, "ap", "sm")}
+                  <div class="visual-card-title">${esc(ap.ap_title)}</div>
+                </div>
+                <div class="visual-card-sub">${esc(ap.summary || "")}</div>
+                <div class="visual-card-meta">
+                  ${lvlText ? `<span class="badge info">${esc(lvlText)}</span>` : ""}
+                  ${ap.is_legacy_upscaled ? `<span class="badge warn">5.5e Upscaled</span>` : `<span class="badge ok">5.5e Ready</span>`}
+                  ${tags.slice(0, 2).map((tg) => `<span class="badge">${esc(tg)}</span>`).join("")}
+                </div>
+              </button>
+            `;
+          }).join("")}
+        </div>
+
+        <label>Hook Mode (No Freeform Custom Hook Box)</label>
+        <div class="pill-group" style="margin-bottom:0;">
+          ${hasAp ? `
+            <button type="button" class="pill-option ${f.hookMode === "ap_hook" ? "selected" : ""}" onclick="state.setupForm.hookMode='ap_hook'; render();">
+              <span class="pill-dot"></span>AP Hook
+            </button>
+          ` : ""}
+          <button type="button" class="pill-option ${(!hasAp || f.hookMode === "random_hook") ? "selected" : ""}" onclick="state.setupForm.hookMode='random_hook'; render();">
+            <span class="pill-dot"></span>Random Hook
+          </button>
+        </div>
+        ${showHookFlavors ? `
+          <div class="checkbox-grid" style="margin-top:10px;">
+            ${FLAVOR_OPTIONS.map((flavor) => {
+              const checked = f.hookFlavors.includes(flavor);
+              return `<label class="check-chip"><input type="checkbox" ${checked ? "checked" : ""} onchange="toggleArrayItem(state.setupForm.hookFlavors, '${esc(flavor)}')" /> ${esc(flavor)}</label>`;
+            }).join("")}
+          </div>
+        ` : ""}
+      </div>
     </div>
     <div class="row" style="justify-content:flex-end;">
       <button class="primary" onclick="state.setupTab='identity'; render();">Next: Identity &amp; Art →</button>
