@@ -2086,6 +2086,7 @@ function renderDashboard() {
     const companions = (d.npcs || []).filter((n) => n.is_companion);
     const npcById = new Map((d.npcs || []).map((n) => [n.id, n]));
     const locList = d.locations || [];
+    const curLocObj = locList.find((l) => l.id === ws.current_location_id || (ws.current_location_name && l.name && l.name.toLowerCase() === ws.current_location_name.toLowerCase()));
     const npcList = d.npcs || [];
     const shopList = d.shops || [];
     const conditions = Array.isArray(ch.conditions_json) ? ch.conditions_json : [];
@@ -2106,7 +2107,7 @@ function renderDashboard() {
       : "None";
 
     bodyHtml = `
-      <button type="button" class="card" style="display:block; width:100%; text-align:left; cursor:pointer;" onclick="state.activeTab='world'; render();">
+      <button type="button" class="card" style="display:block; width:100%; text-align:left; cursor:pointer;" onclick="if (state.currentLocationId || ws.current_location_id) state.focusLocationId='${esc(curLocObj?.id || ws.current_location_id || "")}'; state.activeTab='locations'; render();">
         <div style="font-weight:700;">
           Day ${esc(ws.in_game_day || 1)} - ${esc(ws.current_location_name || "Unknown")} - ${esc(ws.weather || "Clear")}
         </div>
