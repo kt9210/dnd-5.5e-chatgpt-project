@@ -2916,7 +2916,7 @@ function renderWorldReaderOverlay() {
     const key = `${worldKeyVal || ""} ${titleVal || ""}`.toLowerCase();
     if (isHb || key.includes("homebrew")) {
       const prefix = base || "A bespoke setting shaped by your table's alliances, ruins, and factions.";
-      return `${prefix} Because this world is homebrew, there are no fixed adventure-path rails—the DM weaves arcs, NPC rivalries, and escalating threats directly from your chosen themes. Every tavern rumor, frontier border, and relic hunt stays adaptable to your party's decisions.`;
+      return `${prefix} Rival powers, shifting borders, and whispered relics give every frontier immediate stakes from session one. Whether you chase vault secrets or broker alliances, every choice echoes across the map.`;
     }
     if (key.includes("tal_dorei") || key.includes("tal'dorei")) {
       return "Verdant valleys, republic politics, and lingering draconic scars stretch across Emon, Whitestone, and the Ashkeeper Peaks. Years after the Chroma Conclave's fall, fragile treaties, old noble debts, and resurgent cults turn every road into a political or monster-hunting gamble. Arcane academies and Vestige rumors keep ambitions high from quiet border towns to the highest councils.";
@@ -3047,9 +3047,9 @@ function renderWorldReaderOverlay() {
       ]);
     } else if (isCustomHomebrew) {
       addBlock([
-        ["Adventure Framing", "Always DM-generated around your selected world themes rather than locked to a preset Adventure Path."],
-        ["World Artwork", "Uses your custom image URL if provided, otherwise defaults to the homebrew atlas artwork."],
-        ["Living Continuity", "Factions, rumors, and landmarks evolve dynamically from your table's choices."]
+        ["Landmarks &amp; Frontiers", "Border settlements, ruined sanctuaries, and contested trade routes shaped by your chosen themes."],
+        ["Factions &amp; Power", "Rival guilds, local councils, and secret orders compete for leverage across shifting borders."],
+        ["Magic &amp; Tone", "Living relics, regional rumors, and high-stakes alliances that evolve directly from your table's moves."]
       ]);
     } else {
       addBlock([
