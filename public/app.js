@@ -638,36 +638,30 @@ function renderNewCampaignPanel() {
   ` : `<div class="tile-sub" style="margin-bottom:10px;">No preset Adventure Paths are tied to this world yet—use Open World / Sandbox or Random Hook to start right away.</div>`;
 
   const worldTabHtml = `
-    <div class="visual-card-grid">
+    <div class="world-card-grid">
       ${worlds.map((w) => {
         const picked = !d.isHomebrew && d.worldSelection === w.world_name;
         const tags = Array.isArray(w.tone_tags_json) ? w.tone_tags_json : [];
         return `
-          <button type="button" class="visual-card ${picked ? "selected" : ""}" onclick="onNewWorldChange('${esc(w.world_name)}')">
-            <div class="visual-card-head">
-              ${renderArtThumb("", w.world_name, "world", "")}
-              <div>
-                <div class="visual-card-title">${esc(w.world_name)}</div>
-                <div class="visual-card-sub">${w.is_custom_homebrew ? "Saved Homebrew" : esc(w.world_category || "5.5e Setting")}</div>
-              </div>
+          <button type="button" class="world-card-h ${picked ? "selected" : ""}" onclick="onNewWorldChange('${esc(w.world_name)}')">
+            ${renderArtThumb("", w.world_name, "world", "sm")}
+            <div class="world-card-h-body">
+              <div class="world-card-h-title">${esc(w.world_name)}</div>
+              <div class="world-card-h-sub">${esc(w.summary || (w.is_custom_homebrew ? "Saved Homebrew" : "5.5e Setting"))}</div>
             </div>
-            <div class="visual-card-sub">${esc(w.summary || "")}</div>
-            <div class="visual-card-meta">
-              ${tags.slice(0, 2).map((t) => `<span class="badge info">${esc(t)}</span>`).join("")}
+            <div class="world-card-h-meta">
+              <span class="badge ${w.is_custom_homebrew ? "warn" : "info"}">${w.is_custom_homebrew ? "Homebrew" : esc(tags[0] || "5.5e")}</span>
             </div>
           </button>
         `;
       }).join("")}
-      <button type="button" class="visual-card ${d.isHomebrew ? "selected" : ""}" onclick="onNewWorldChange('__homebrew__')">
-        <div class="visual-card-head">
-          ${renderArtThumb("", "Homebrew", "homebrew", "")}
-          <div>
-            <div class="visual-card-title">Homebrew World</div>
-            <div class="visual-card-sub">Create &amp; save a new setting</div>
-          </div>
+      <button type="button" class="world-card-h ${d.isHomebrew ? "selected" : ""}" onclick="onNewWorldChange('__homebrew__')">
+        ${renderArtThumb("", "Homebrew", "homebrew", "sm")}
+        <div class="world-card-h-body">
+          <div class="world-card-h-title">Homebrew World</div>
+          <div class="world-card-h-sub">Create &amp; save a new setting to your worlds list</div>
         </div>
-        <div class="visual-card-sub">Pitch a custom setting and add it permanently to your established worlds list.</div>
-        <div class="visual-card-meta"><span class="badge warn">Custom</span></div>
+        <div class="world-card-h-meta"><span class="badge warn">Custom</span></div>
       </button>
     </div>
 
