@@ -661,13 +661,41 @@ function renderNewCampaignPanel() {
     </div>
   ` : `<div class="tile-sub" style="margin-bottom:10px;">No preset Adventure Paths are tied to this world yet—use Open World / Sandbox or Random Hook to start right away.</div>`;
 
+  function renderWorldDrawer(title, summary, tags, worldKey) {
+    const linkedNames = aps.slice(0, 4).map((a) => a.ap_title);
+    const apNote = aps.length
+      ? `${aps.length} linked Adventure Path${aps.length === 1 ? "" : "s"}: ${linkedNames.join(", ")}${aps.length > 4 ? "…" : ""}`
+      : "Open-world / Sandbox ready (no fixed AP rail yet).";
+    return `
+      <div class="world-inline-drawer">
+        ${renderWorldHeroArt(worldKey || title, title)}
+        <div class="world-banner-body">
+          <div class="row" style="justify-content:space-between; align-items:center; gap:8px;">
+            <div style="font-weight:700; font-size:1rem;">${esc(title)}</div>
+            <button type="button" class="filter-chip active" onclick="event.stopPropagation(); state.worldBannerExpanded=false; render();">Collapse ▲</button>
+          </div>
+          <div class="tile-sub" style="color:var(--text); margin-top:4px;">${esc(summary)}</div>
+          <div class="row" style="gap:6px; margin-top:8px;">
+            ${tags.map((t) => `<span class="badge info">${esc(t)}</span>`).join("")}
+          </div>
+          <div class="world-banner-lore">
+            <div><strong style="color:var(--text);">Campaign Framing:</strong> Built-in 2024 (5.5e) ruleset with no-coin-weight and CP/SP/GP-only currency; legacy adventures upscale cleanly while keeping setting tone.</div>
+            <div><strong style="color:var(--text);">Adventure Paths:</strong> ${esc(apNote)}</div>
+            <div><strong style="color:var(--text);">Artwork Note:</strong> Currently using built-in atlas SVG previews; you can attach custom setting/PC images via URL or upload in the Character Builder.</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   const worldTabHtml = `
     <div class="world-card-grid">
       ${worlds.map((w) => {
         const picked = !d.isHomebrew && d.worldSelection === w.world_name;
         const tags = Array.isArray(w.tone_tags_json) ? w.tone_tags_json : [];
+        const showDrawer = picked && state.worldBannerExpanded;
         return `
-          <button type="button" class="world-card-h ${picked ? "selected" : ""}" onclick="onNewWorldChange('${esc(w.world_name)}')">
+          <button type="button" class="world-card-h ${picked ? "selected" : ""}" onclick="onNewWorldChange('${esc(w.world_name)}'); state.worldBannerExpanded = ${picked ? "!state.worldBannerExpanded" : "true"}; render();">
             ${renderArtThumb("", w.world_name, "world", "sm")}
             <div class="world-card-h-body">
               <div class="world-card-h-title">${esc(w.world_name)}</div>
@@ -675,49 +703,25 @@ function renderNewCampaignPanel() {
             </div>
             <div class="world-card-h-meta">
               <span class="badge ${w.is_custom_homebrew ? "warn" : "info"}">${w.is_custom_homebrew ? "Homebrew" : esc(tags[0] || "5.5e")}</span>
+              <span class="badge">${picked && state.worldBannerExpanded ? "Open ▲" : "Lore ▼"}</span>
             </div>
           </button>
+          ${showDrawer ? renderWorldDrawer(w.world_name, w.summary || descriptor.summary, tags, w.world_key || w.world_name) : ""}
         `;
       }).join("")}
-      <button type="button" class="world-card-h ${d.isHomebrew ? "selected" : ""}" onclick="onNewWorldChange('__homebrew__')">
+      <button type="button" class="world-card-h ${d.isHomebrew ? "selected" : ""}" onclick="onNewWorldChange('__homebrew__'); state.worldBannerExpanded = ${d.isHomebrew ? "!state.worldBannerExpanded" : "true"}; render();">
         ${renderArtThumb("", "Homebrew", "homebrew", "sm")}
         <div class="world-card-h-body">
           <div class="world-card-h-title">Homebrew World</div>
           <div class="world-card-h-sub">Create &amp; save a new setting to your worlds list</div>
         </div>
-        <div class="world-card-h-meta"><span class="badge warn">Custom</span></div>
-      </button>
-    </div>
-
-    ${(() => {
-      const displayWorld = d.isHomebrew ? (d.homebrewName || "Homebrew Setting") : d.worldSelection;
-      const expanded = Boolean(state.worldBannerExpanded);
-      const linkedNames = aps.slice(0, 4).map((a) => a.ap_title);
-      const apNote = aps.length
-        ? `${aps.length} linked Adventure Path${aps.length === 1 ? "" : "s"}: ${linkedNames.join(", ")}${aps.length > 4 ? "…" : ""}`
-        : "Open-world / Sandbox ready (no fixed AP rail yet).";
-      return `
-        <div class="world-banner ${expanded ? "expanded" : ""}" role="button" tabindex="0" onclick="state.worldBannerExpanded=!state.worldBannerExpanded; render();" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();state.worldBannerExpanded=!state.worldBannerExpanded;render();}">
-          ${expanded ? renderWorldHeroArt(displayWorld, displayWorld) : renderArtThumb("", displayWorld, "world", "lg")}
-          <div class="world-banner-body" style="${expanded ? "" : "padding:0; flex:1; min-width:0;"}">
-            <div class="row" style="justify-content:space-between; align-items:center; gap:8px;">
-              <div style="font-weight:700; font-size:1rem;">${esc(displayWorld)}</div>
-              <span class="badge ${expanded ? "warn" : "info"}">${expanded ? "Collapse ▲" : "Expand Lore ▼"}</span>
-            </div>
-            <div class="tile-sub" style="color:var(--text); margin-top:3px;">${esc(descriptor.summary)}</div>
-            <div class="row" style="gap:6px; margin-top:8px;">
-              ${descriptor.tags.map((t) => `<span class="badge info">${esc(t)}</span>`).join("")}
-            </div>
-            ${expanded ? `
-              <div class="world-banner-lore">
-                <div><strong style="color:var(--text);">Campaign Framing:</strong> Built-in 2024 (5.5e) ruleset with no-coin-weight and CP/SP/GP-only currency; legacy adventures upscale cleanly while keeping setting tone.</div>
-                <div><strong style="color:var(--text);">Adventure Paths:</strong> ${esc(apNote)}</div>
-              </div>
-            ` : ""}
-          </div>
+        <div class="world-card-h-meta">
+          <span class="badge warn">Custom</span>
+          <span class="badge">${d.isHomebrew && state.worldBannerExpanded ? "Open ▲" : "Lore ▼"}</span>
         </div>
-      `;
-    })()}
+      </button>
+      ${d.isHomebrew && state.worldBannerExpanded ? renderWorldDrawer(d.homebrewName || "Homebrew Setting", descriptor.summary, descriptor.tags, "homebrew") : ""}
+    </div>
 
     ${d.isHomebrew ? `
       <div class="card" style="background:var(--surface-2);">
