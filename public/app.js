@@ -2503,16 +2503,15 @@ function renderDashboard() {
         color = "#f97316";
       }
       return `
-        <div style="margin-top:6px;">
-          <div style="position:relative; height:8px; border-radius:999px; background:rgba(148,163,184,0.2); overflow:hidden;">
+        <div style="display:flex; flex-direction:column; gap:2px; width:132px; flex-shrink:0;">
+          <div style="position:relative; height:6px; border-radius:999px; background:rgba(148,163,184,0.22); overflow:hidden;">
             <div style="position:absolute; left:0; top:0; bottom:0; width:${pos}%; background:${color}; border-radius:999px;"></div>
           </div>
-          <div class="row" style="justify-content:space-between; font-size:11px; color:var(--muted); margin-top:3px;">
-            <span style="${pos <= 20 ? "color:#fca5a5; font-weight:700;" : ""}">Hostile</span>
-            <span style="${pos > 20 && pos < 70 ? "color:#fde047; font-weight:700;" : ""}">Neutral</span>
-            <span style="${pos >= 70 ? "color:#86efac; font-weight:700;" : ""}">Friendly</span>
+          <div style="display:flex; justify-content:space-between; font-size:9px; line-height:1; color:var(--muted);">
+            <span style="${pos <= 20 ? "color:#fca5a5; font-weight:700;" : ""}" title="Hostile">H</span>
+            <span style="${pos > 20 && pos < 70 ? "color:#fde047; font-weight:700;" : ""}" title="Neutral">N</span>
+            <span style="${pos >= 70 ? "color:#86efac; font-weight:700;" : ""}" title="Friendly">F</span>
           </div>
-          <div class="tile-sub" style="margin-top:2px;">Standing: <strong>${esc(label)}</strong></div>
         </div>
       `;
     };
@@ -2525,8 +2524,22 @@ function renderDashboard() {
         <h3>Factions &amp; Standings (${factions.length})</h3>
         ${factions.length
           ? factions.map((f) => typeof f === "string"
-              ? `<div style="margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid rgba(148,163,184,0.14);"><strong>${esc(f)}</strong>${renderStandingBar("Neutral")}</div>`
-              : `<div style="margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid rgba(148,163,184,0.14);"><strong>${esc(f.name || f.faction || "Faction")}</strong>${f.standing || f.status ? ` <span class="badge">${esc(f.standing || f.status)}</span>` : ""}${renderStandingBar(f.standing || f.status || "Neutral")}${f.notes ? `<div class="tile-sub" style="margin-top:4px;">${esc(f.notes)}</div>` : ""}</div>`
+              ? `<div style="margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid rgba(148,163,184,0.14);">
+                  <div class="row" style="align-items:center; justify-content:space-between; gap:12px;">
+                    <strong>${esc(f)}</strong>
+                    ${renderStandingBar("Neutral")}
+                  </div>
+                </div>`
+              : `<div style="margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid rgba(148,163,184,0.14);">
+                  <div class="row" style="align-items:center; justify-content:space-between; gap:12px;">
+                    <div class="row" style="align-items:center; gap:8px; min-width:0; flex:1; flex-wrap:wrap;">
+                      <strong>${esc(f.name || f.faction || "Faction")}</strong>
+                      ${f.standing || f.status ? `<span class="badge">${esc(f.standing || f.status)}</span>` : ""}
+                    </div>
+                    ${renderStandingBar(f.standing || f.status || "Neutral")}
+                  </div>
+                  ${f.notes ? `<div class="tile-sub" style="margin-top:4px;">${esc(f.notes)}</div>` : ""}
+                </div>`
             ).join("")
           : '<div class="empty">No faction standings recorded yet</div>'}
       </div>
