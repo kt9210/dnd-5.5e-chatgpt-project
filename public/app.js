@@ -2951,52 +2951,116 @@ function renderWorldReaderOverlay() {
 
   const jacketBlurb = expandWorldReaderBlurb(summary, state.worldDetailKey, title, isCustomHomebrew);
 
-  const loreNotesHtml = isTalDorei
-    ? `
-      <div class="world-banner-lore" style="margin-top:14px; padding-top:14px; border-top:1px solid rgba(212,175,55,0.22); display:flex; flex-direction:column; gap:6px;">
-        <div><strong style="color:var(--text);">Landmarks &amp; Capitals:</strong> Emon (Tal'Dorei Council), Whitestone (Sun Tree &amp; de Rolo keep), Westruun, Kraghammer, and the Ashkeeper Peaks.</div>
-        <div><strong style="color:var(--text);">Post-Conclave Era:</strong> Rebuilding after the Chroma Conclave's devastation—political intrigue, faction treaties, and lingering draconic scars shape every border.</div>
-        <div><strong style="color:var(--text);">Magic &amp; Faith:</strong> High fantasy with active arcane orders, residuum/vestige lore, and the Prime Deities alongside Betrayer whispers.</div>
-      </div>
-    `
-    : (isExandria
-      ? `
+  const getLoreNotesHtml = () => {
+    const blocks = [];
+    const addBlock = (rows) => {
+      blocks.push(`
         <div class="world-banner-lore" style="margin-top:14px; padding-top:14px; border-top:1px solid rgba(212,175,55,0.22); display:flex; flex-direction:column; gap:6px;">
-          <div><strong style="color:var(--text);">Continents &amp; Realms:</strong> Tal'Dorei, Wildemount, Issylra, and Marquet—spanning republic councils, Dwendalian/Kryn borders, and ancient ruins.</div>
-          <div><strong style="color:var(--text);">Calamity Legacy:</strong> Ages of titan warfare and arcane fallout left Vestiges of Divergence, residuum sites, and contested histories.</div>
-          <div><strong style="color:var(--text);">Pantheon &amp; Tone:</strong> Character-driven high fantasy where Prime Deities, Betrayer Gods, and mortal factions collide.</div>
+          ${rows.map(([label, text]) => `<div><strong style="color:var(--text);">${label}:</strong> ${text}</div>`).join("")}
         </div>
-      `
-      : (isWildemount
-        ? `
-          <div class="world-banner-lore" style="margin-top:14px; padding-top:14px; border-top:1px solid rgba(212,175,55,0.22); display:flex; flex-direction:column; gap:6px;">
-            <div><strong style="color:var(--text);">Regions &amp; Powers:</strong> The Dwendalian Empire, Kryn Dynasty of Xhorhas, Menagerie Coast, and the Greying Wildlands.</div>
-            <div><strong style="color:var(--text);">Cold War &amp; Dunamis:</strong> Fragile truces, espionage, and Luxon beacon magic fuel cross-border intrigue.</div>
-          </div>
-        `
-        : (keyLower.includes("dark_sun") || keyLower.includes("athas")
-          ? `
-            <div class="world-banner-lore" style="margin-top:14px; padding-top:14px; border-top:1px solid rgba(212,175,55,0.22); display:flex; flex-direction:column; gap:6px;">
-              <div><strong style="color:var(--text);">City-States &amp; Wastes:</strong> Tyr, Balic, Urik, Nibenay, and the Silt Sea under a crimson blood-sun.</div>
-              <div><strong style="color:var(--text);">Defilers, Preservers &amp; Psionics:</strong> Arcane magic drains life from the land if reckless, while psionics and elemental patrons anchor survival.</div>
-              <div><strong style="color:var(--text);">Scarcity Stakes:</strong> Water, shade, and metal dictate alliances far more than noble titles.</div>
-            </div>
-          `
-          : (keyLower.includes("greyhawk")
-            ? `
-              <div class="world-banner-lore" style="margin-top:14px; padding-top:14px; border-top:1px solid rgba(212,175,55,0.22); display:flex; flex-direction:column; gap:6px;">
-                <div><strong style="color:var(--text);">Flanaess &amp; Free City:</strong> Independent city-states, Furyondy, Veluna, Iuz's borders, and ancient ruin-haunted riverlands.</div>
-                <div><strong style="color:var(--text);">Archmages &amp; Vaults:</strong> Classic sword-and-sorcery dungeon crawls intertwined with cold-war court politics.</div>
-              </div>
-            `
-            : (isCustomHomebrew
-              ? `
-                <div class="world-banner-lore" style="margin-top:14px; padding-top:14px; border-top:1px solid rgba(212,175,55,0.22); display:flex; flex-direction:column; gap:6px;">
-                  <div><strong style="color:var(--text);">Adventure Framing:</strong> Always DM-generated around your selected world themes rather than locked to a preset Adventure Path.</div>
-                  <div><strong style="color:var(--text);">World Artwork:</strong> Uses your custom image URL if provided, otherwise defaults to the homebrew atlas artwork.</div>
-                </div>
-              `
-              : "")))));
+      `);
+    };
+
+    if (isTalDorei) {
+      addBlock([
+        ["Landmarks &amp; Capitals", "Emon (Tal'Dorei Council), Whitestone (Sun Tree &amp; de Rolo keep), Westruun, Kraghammer, and the Ashkeeper Peaks."],
+        ["Post-Conclave Era", "Rebuilding after the Chroma Conclave's devastation—political intrigue, faction treaties, and lingering draconic scars shape every border."],
+        ["Magic &amp; Faith", "High fantasy with active arcane orders, residuum/vestige lore, and the Prime Deities alongside Betrayer whispers."]
+      ]);
+    } else if (isExandria) {
+      addBlock([
+        ["Continents &amp; Realms", "Tal'Dorei, Wildemount, Issylra, and Marquet—spanning republic councils, Dwendalian/Kryn borders, and ancient ruins."],
+        ["Calamity Legacy", "Ages of titan warfare and arcane fallout left Vestiges of Divergence, residuum sites, and contested histories."],
+        ["Pantheon &amp; Tone", "Character-driven high fantasy where Prime Deities, Betrayer Gods, and mortal factions collide."]
+      ]);
+    } else if (isWildemount) {
+      addBlock([
+        ["Regions &amp; Powers", "The Dwendalian Empire, Kryn Dynasty of Xhorhas, Menagerie Coast, and the Greying Wildlands."],
+        ["Cold War &amp; Dunamis", "Fragile truces, espionage, and Luxon beacon magic fuel cross-border intrigue."],
+        ["Frontier &amp; Relics", "Aeorian ruins, smugglers' coves, and border garrisons keep high-stakes arcs moving."]
+      ]);
+    } else if (keyLower.includes("dark_sun") || keyLower.includes("athas")) {
+      addBlock([
+        ["City-States &amp; Wastes", "Tyr, Balic, Urik, Nibenay, and the Silt Sea under a crimson blood-sun."],
+        ["Defilers, Preservers &amp; Psionics", "Arcane magic drains life from the land if reckless, while psionics and elemental patrons anchor survival."],
+        ["Scarcity Stakes", "Water, shade, and metal dictate alliances far more than noble titles."]
+      ]);
+    } else if (keyLower.includes("dragonlance") || keyLower.includes("krynn")) {
+      addBlock([
+        ["Realms &amp; Moons", "Solamnia, Ansalon, Ergoth, and the Tower of High Sorcery beneath Solinari, Lunitari, and Nuitari."],
+        ["Mythic War Legacy", "Dragonarmies, knightly orders, and cataclysmic shifts turn ancient oaths into living tests."],
+        ["Magic &amp; Faith", "High-stakes epic fantasy where faith, dragonlance lore, and mortal courage decide the era."]
+      ]);
+    } else if (keyLower.includes("drakkenheim")) {
+      addBlock([
+        ["Ruined Capital &amp; Crater", "Westemär's former jewel—clocktowers, cathedral districts, and the delerium-scarred crater at its heart."],
+        ["Five-Faction Standoff", "The Hooded Lanterns, Silver Order, Followers of the Falling Fire, Academy, and royal claimants vie for control."],
+        ["Haze &amp; Fallout", "Contamination, mutation, and urban scavenging reward caution and sharp faction leverage."]
+      ]);
+    } else if (keyLower.includes("eberron")) {
+      addBlock([
+        ["Metropolis &amp; Nations", "Sharn, Breland, Aundair, Thrane, Karrnath, and the Mournland's haunted border."],
+        ["Dragonmarks &amp; Noir", "Guild syndicates, lightning rails, airships, and espionage turn every treaty into a chess match."],
+        ["Post-War Identity", "Warforged autonomy, arcane industry, and quiet Second War plots define the mood."]
+      ]);
+    } else if (keyLower.includes("forgotten_realms") || keyLower.includes("faerun")) {
+      addBlock([
+        ["Heartlands &amp; Coast", "Waterdeep, Baldur's Gate, Neverwinter, Icewind Dale, and the Dalelands."],
+        ["Factions &amp; Guilds", "Harpers, Zhentarim, Lords' Alliance, Emerald Enclave, and ancient Netherese/draconic vaults."],
+        ["Classic 5.5e Scope", "Accessible high fantasy that moves seamlessly from tavern bounties to planar crises."]
+      ]);
+    } else if (keyLower.includes("greyhawk")) {
+      addBlock([
+        ["Flanaess &amp; Free City", "Independent city-states, Furyondy, Veluna, Iuz's borders, and ancient ruin-haunted riverlands."],
+        ["Archmages &amp; Vaults", "Classic sword-and-sorcery dungeon crawls intertwined with cold-war court politics."],
+        ["Old-School Edge", "Rougher borders, mercenary charters, and forgotten temples reward clever scouting."]
+      ]);
+    } else if (keyLower.includes("grim_hollow") || keyLower.includes("etharis")) {
+      addBlock([
+        ["Principalities &amp; Moors", "Bürach, Ostoya, Altenberg, and weathered borderlands under heavy ash skies."],
+        ["Transformations &amp; Curses", "Seraphic, fiendish, undead, and aberrant paths carry real narrative and moral weight."],
+        ["Grim-Dark Tone", "Fragile institutions and hard bargains make every safe hearth feel earned."]
+      ]);
+    } else if (keyLower.includes("humblewood")) {
+      addBlock([
+        ["Canopy &amp; Burrows", "Alderheart, the Mokena Wilds, and sunlit boughs shared by birdfolk and humblefolk."],
+        ["Scorched Grove &amp; Factions", "Wildfire unrest, Council politics, and Amaranthine currents shape local expeditions."],
+        ["Woodland Tone", "Warm, fable-rich adventure with sharp stakes beneath a cozy canopy."]
+      ]);
+    } else if (keyLower.includes("planescape") || keyLower.includes("sigil")) {
+      addBlock([
+        ["City of Doors &amp; Spire", "Sigil atop the Infinite Spire, the Outlands gate-towns, and the Great Wheel beyond."],
+        ["Factions &amp; Philosophy", "Belief shapes reality—ideological sects clash in alleys, portals, and astral markets."],
+        ["Planar Stakes", "Keys, rifts, and multiversal bargains turn a single doorway into a new world."]
+      ]);
+    } else if (keyLower.includes("ravenloft") || keyLower.includes("barovia")) {
+      addBlock([
+        ["Domains &amp; Mists", "Barovia, Darkon, Falkovnia, Lamordia, and fog-locked borders that shift without warning."],
+        ["Darklords &amp; Bloodlines", "Tragic tyrants, cursed relics, and claustrophobic mysteries test trust at every turn."],
+        ["Gothic Tone", "Candlelight survival, folklore dread, and consequences that linger past dawn."]
+      ]);
+    } else if (keyLower.includes("spelljammer") || keyLower.includes("wildspace")) {
+      addBlock([
+        ["Wildspace &amp; Astral Sea", "Helm-driven ships, rock-of-bral hubs, living asteroids, and glowing nebulae."],
+        ["Air &amp; Gravity Rules", "Pocket atmospheres, ship-to-ship boarding, and star-chart navigation drive exploration."],
+        ["Swashbuckling Scope", "High-altitude corsairs, ancient ruins, and cosmic trade routes."]
+      ]);
+    } else if (isCustomHomebrew) {
+      addBlock([
+        ["Adventure Framing", "Always DM-generated around your selected world themes rather than locked to a preset Adventure Path."],
+        ["World Artwork", "Uses your custom image URL if provided, otherwise defaults to the homebrew atlas artwork."],
+        ["Living Continuity", "Factions, rumors, and landmarks evolve dynamically from your table's choices."]
+      ]);
+    } else {
+      addBlock([
+        ["Regional Stakes", "Competing factions, border disputes, and frontier ruins anchor early hooks."],
+        ["Arcane &amp; Mythic Tone", "Built for 5.5e play with adaptable pacing from local mysteries to world-shaping arcs."]
+      ]);
+    }
+
+    return blocks.join("");
+  };
+  const loreNotesHtml = getLoreNotesHtml();
 
   const isSelected = isHomebrew
     ? Boolean(state.draftNew?.isHomebrew)
