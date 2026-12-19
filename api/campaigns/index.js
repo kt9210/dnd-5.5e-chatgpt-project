@@ -395,7 +395,11 @@ export default async function (req, res) {
     : null;
   const worldImageStatus = worldImageUrl ? "attached" : "pending";
 
-  const isAetherisSpires = settingSlug.includes("aetheris") || String(body.homebrew_world_key || "").toLowerCase() === "aetheris_spires";
+  const campaignSettingSlug = settingName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  const isAetherisSpires = campaignSettingSlug.includes("aetheris") || String(body.homebrew_world_key || "").toLowerCase() === "aetheris_spires";
   const initialLocationName = body.current_location_name
     ? String(body.current_location_name).trim()
     : (isAetherisSpires ? "Cinder-Lantern Sky-Dock" : null);
