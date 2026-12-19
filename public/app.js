@@ -175,6 +175,7 @@ function resolveWorldArtPath(keyOrName) {
   if (WORLD_ART_MAP[raw]) return WORLD_ART_MAP[raw];
   const slug = raw.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
   if (WORLD_ART_MAP[slug]) return WORLD_ART_MAP[slug];
+  if (slug.includes("dark_sun") || slug.includes("athas")) return WORLD_ART_MAP.dark_sun;
   if (slug.includes("grim_hollow")) return WORLD_ART_MAP.ghostfire_grim_hollow;
   if (slug.includes("forgotten_realms")) return WORLD_ART_MAP.forgotten_realms;
   if (slug.includes("dragonlance")) return WORLD_ART_MAP.dragonlance;
