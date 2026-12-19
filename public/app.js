@@ -2107,11 +2107,11 @@ function renderDashboard() {
         <div class="row" style="align-items:flex-start; gap:14px;">
           ${renderArtThumb(ch.character_image_url, ch.character_name || "PC", "pc", "lg", ch.character_image_key || "")}
           <div style="min-width:0; flex:1;">
-            <h3 style="margin:0;">${esc(c.campaign_name)} <span class="badge">${esc(c.status || "active")}</span> ${c.is_locked ? '<span class="badge ok">Locked</span>' : '<span class="badge warn">Draft</span>'}</h3>
-            <div class="tile-sub" style="margin-top:4px;">Setting: <strong>${esc(c.setting_name || "Unset")}</strong> · AP: ${esc(c.adventure_path_title || "None")} · Save: <strong>${esc(c.active_save_id || "none")}</strong></div>
+            <h3 style="margin:0;">${esc(ch.character_name || "Unnamed Adventurer")} - ${esc([ch.subclass_name, ch.class_name].filter(Boolean).join(" ") || "Adventurer")} - Lv.${esc(ch.level || 1)} <span class="badge">${esc(c.status || "active")}</span> ${c.is_locked ? '<span class="badge ok">Locked</span>' : '<span class="badge warn">Draft</span>'}</h3>
+            <div class="tile-sub" style="margin-top:4px;">Campaign: <strong>${esc(c.campaign_name)}</strong> · Setting: <strong>${esc(c.setting_name || "Unset")}</strong> · AP: ${esc(c.adventure_path_title || "None")} · Save: <strong>${esc(c.active_save_id || "none")}</strong></div>
             ${c.adventure_hook ? `<div class="tile-sub" style="margin-top:4px;">Hook: ${esc(c.adventure_hook)}</div>` : ""}
             <div style="margin-top:8px;">
-              PC: <strong>${esc(ch.character_name || "None")}</strong> (${esc(ch.species_or_lineage || "")} ${esc(ch.class_name || "")}${ch.subclass_name ? ` — ${esc(ch.subclass_name)}` : ""} Lv.${esc(ch.level || 1)}) · HP ${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)} (Temp ${esc(ch.temp_hp ?? 0)})
+              PC: <strong>${esc(ch.character_name || "None")}</strong> (${esc(ch.species_or_lineage || "")}) · HP ${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)} (Temp ${esc(ch.temp_hp ?? 0)})
             </div>
             <div class="tile-sub" style="margin-top:6px;">
               World: <strong>Day ${esc(ws.in_game_day || 1)}</strong> (${esc(ws.in_game_time || "Morning")}) · <strong>${esc(ws.current_location_name || "Unknown")}</strong> · ${esc(ws.weather || "Clear")}
