@@ -2581,6 +2581,7 @@ function renderDashboard() {
     bodyHtml = locList.map((loc) => {
       const locShops = (d.shops || []).filter((s) => s.location_id === loc.id || (s.location_name && loc.name && s.location_name.toLowerCase() === loc.name.toLowerCase()));
       const locNpcs = (d.npcs || []).filter((n) => n.location_id === loc.id || (n.current_location_name && loc.name && n.current_location_name.toLowerCase() === loc.name.toLowerCase()));
+      const blurb = loc.summary || loc.notes || "";
       return `
       <div class="card" style="cursor:pointer;" onclick="state.popupEntity={type:'location',id:'${esc(loc.id)}',returnTo:null}; render();">
         <div class="row" style="align-items:center; justify-content:space-between; gap:14px;">
@@ -2589,6 +2590,7 @@ function renderDashboard() {
             <div style="min-width:0; flex:1;">
               <div style="font-weight:700;">${esc(loc.name)} <span class="badge">${esc(loc.location_type || "location")}</span></div>
               <div class="tile-sub" style="margin-top:3px;">${locNpcs.length} NPC${locNpcs.length === 1 ? "" : "s"} · ${locShops.length} Shop${locShops.length === 1 ? "" : "s"}</div>
+              ${blurb ? `<div class="tile-sub" style="margin-top:5px; line-height:1.45;">${esc(blurb)}</div>` : ""}
             </div>
           </div>
           <span class="tile-sub" style="font-size:0.82rem; color:var(--accent);">View Details →</span>
