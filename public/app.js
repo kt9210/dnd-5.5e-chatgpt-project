@@ -1985,9 +1985,14 @@ function renderDashboard() {
     const logs = d.session_logs || [];
     bodyHtml = `
       <div class="card">
-        <h3>${esc(c.campaign_name)}</h3>
-        <div class="tile-sub">Setting: ${esc(c.setting_name || "Unset")} · AP: ${esc(c.adventure_path_title || "None")} · Hook: ${esc(c.adventure_hook || "Pending")} · Save: ${esc(c.active_save_id || "none")}</div>
-        <div style="margin-top:8px;">PC: <strong>${esc(ch.character_name || "None")}</strong> (${esc(ch.class_name || "")} Lv.${esc(ch.level || 1)}) · HP ${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)} (Temp ${esc(ch.temp_hp ?? 0)})</div>
+        <div class="row" style="align-items:center; gap:14px;">
+          ${renderArtThumb(ch.character_image_url, ch.character_name || "PC", "pc", "lg")}
+          <div style="min-width:0; flex:1;">
+            <h3 style="margin:0;">${esc(c.campaign_name)}</h3>
+            <div class="tile-sub">Setting: ${esc(c.setting_name || "Unset")} · AP: ${esc(c.adventure_path_title || "None")} · Hook: ${esc(c.adventure_hook || "Pending")} · Save: ${esc(c.active_save_id || "none")}</div>
+            <div style="margin-top:8px;">PC: <strong>${esc(ch.character_name || "None")}</strong> (${esc(ch.class_name || "")} Lv.${esc(ch.level || 1)}) · HP ${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)} (Temp ${esc(ch.temp_hp ?? 0)})</div>
+          </div>
+        </div>
       </div>
       <div class="card">
         <h3>Quests &amp; Campaign Clocks</h3>
