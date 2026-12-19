@@ -4,26 +4,49 @@ export const access = "public";
 export const methods = ["GET", "POST"];
 
 function buildDefaultCampaignName(level, characterName, subclassName, className, settingName, apTitle) {
-  const safeSetting = (settingName || "").trim();
-  const safeAp = (apTitle || "").trim();
-  const safeChar = (characterName || "").trim();
-  const safeClass = (className || "").trim();
-  const safeSubclass = (subclassName || "").trim();
-  const classPart = safeSubclass ? `${safeSubclass} ${safeClass}` : safeClass;
+  const seedText = `${settingName || ""} ${apTitle || ""} ${characterName || ""} ${subclassName || ""} ${className || ""} ${level || 1}`;
+  let hash = 0;
+  for (let i = 0; i < seedText.length; i++) {
+    hash = (hash * 31 + seedText.charCodeAt(i)) >>> 0;
+  }
 
-  if (safeSetting && safeAp) {
-    return `${safeSetting} — ${safeAp}`;
+  const apShortMap = {
+    "phandelver and below": "Obelisk",
+    "curse of strahd": "Mistbound",
+    "dragon of icespire peak": "Frostwyrm",
+    "ghosts of saltmarsh": "Saltmarsh",
+    "rime of the frostmaiden": "Frostmaiden",
+    "tomb of annihilation": "Chult",
+    "waterdeep: dragon heist": "Dragon Heist",
+    "dungeon of the mad mage": "Undermountain",
+    "descent into avernus": "Avernus",
+    "wild beyond the witchlight": "Witchlight",
+    "tyranny of dragons": "Dragonfall",
+    "vecna: eve of ruin": "Eve of Ruin",
+    "shadow of the dragon queen": "Dragonlance"
+  };
+
+  const lowerAp = (apTitle || "").toLowerCase();
+  const matchedApTag = Object.entries(apShortMap).find(([k]) => lowerAp.includes(k))?.[1] || "";
+
+  const settingTitles = {
+    "aetheris spires": ["Skyshard Crown", "Spires of Ash", "Gilded Tempest", "Cloudward Veil"],
+    "eberron": ["Lightning & Rust", "Sharn After Dark", "Brass Cipher", "Cipherfall"],
+    "ravenloft": ["Lanterns in the Fog", "Raven's Vow", "Bleak Nocturne", "Midnight Bell"],
+    "forgotten realms": ["Sword Coast Echoes", "High Road Omen", "Whispering Ports", "Sunless Crown"],
+    "exandria": ["Titan's Wake", "Starfall Accord", "Ashen Horizon", "Marrow Tide"],
+    "greyhawk": ["Cairnwood Crown", "Iron Watch", "Flanaess Ember", "Ruined Keep"],
+    "drakkenheim": ["Delerium Ash", "Crater Vow", "Violet Ruin", "Cathedral Dusk"]
+  };
+
+  const lowerSetting = (settingName || "").toLowerCase();
+  const pool = settingTitles[lowerSetting] || ["Ashen Crown", "Iron Omen", "Starfall Vow", "Gilded Rift"];
+  const baseTitle = pool[hash % pool.length];
+
+  if (matchedApTag && !baseTitle.toLowerCase().includes(matchedApTag.toLowerCase())) {
+    return `${baseTitle}: ${matchedApTag}`;
   }
-  if (safeAp) {
-    return safeChar ? `${safeAp} (${safeChar})` : safeAp;
-  }
-  if (safeSetting) {
-    return safeChar ? `Chronicles of ${safeSetting} — ${safeChar}` : `Chronicles of ${safeSetting}`;
-  }
-  if (safeChar && classPart) {
-    return `Tale of ${safeChar} — ${classPart}`;
-  }
-  return `Campaign (Lv.${Number(level) || 1})`;
+  return baseTitle;
 }
 
 function normalizeStringArray(val) {
