@@ -2120,6 +2120,11 @@ function renderDashboard() {
         </div>
       </div>
       <div class="card">
+        <div style="font-weight:700;">
+          Day ${esc(ws.in_game_day || 1)} - ${esc(ws.current_location_name || "Unknown")} - ${esc(ws.weather || "Clear")}
+        </div>
+      </div>
+      <div class="card">
         <div class="row" style="align-items:flex-start; gap:14px;">
           ${renderArtThumb(ch.character_image_url, ch.character_name || "PC", "pc", "lg", ch.character_image_key || "")}
           <div style="min-width:0; flex:1;">
@@ -2128,10 +2133,7 @@ function renderDashboard() {
               HP <strong>${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)}</strong> (Temp ${esc(ch.temp_hp ?? 0)}) · Spell Slots: <strong>${esc(slotSummary)}</strong>${conditions.length ? ` · Conditions: <span class="badge warn">${esc(condSummary)}</span>` : ""}
             </div>
             <div class="tile-sub" style="margin-top:4px;">
-              <strong>${esc(totalCp)} CP</strong> · <strong>${esc(totalSp)} SP</strong> · <strong>${esc(totalGp.toFixed(0))} GP</strong> (No Coin Weight)
-            </div>
-            <div class="tile-sub" style="margin-top:6px;">
-              Day <strong>${esc(ws.in_game_day || 1)}</strong> · ${esc(ws.weather || "Clear")} · <strong>${esc(ws.current_location_name || "Unknown")}</strong>
+              <strong>${esc(totalGp.toFixed(0))} GP</strong> · <strong>${esc(totalSp)} SP</strong> · <strong>${esc(totalCp)} CP</strong> (No Coin Weight)
             </div>
           </div>
         </div>
