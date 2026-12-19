@@ -2137,7 +2137,7 @@ function renderDashboard() {
             <div style="margin-top:4px;">
               Location:
               ${curLocObj
-                ? `<button type="button" class="link-btn" onclick="state.activeTab='locations'; render();"><strong>${esc(ws.current_location_name || curLocObj.name)}</strong> → Location Card</button>`
+                ? `<button type="button" class="link-btn" onclick="state.focusLocationId='${esc(curLocObj.id)}'; state.activeTab='locations'; render();"><strong>${esc(ws.current_location_name || curLocObj.name)}</strong> → Location Card</button>`
                 : `<strong>${esc(ws.current_location_name || "Unknown")}</strong>`}
               · Day ${esc(ws.in_game_day || 1)} (${esc(ws.in_game_time || "Morning")}) · Weather: ${esc(ws.weather || "Clear")}
             </div>
@@ -2164,14 +2164,15 @@ function renderDashboard() {
   } else if (state.activeTab === "locations") {
     bodyHtml = (d.locations || []).map((loc) => {
       const locShops = (d.shops || []).filter((s) => s.location_id === loc.id || (s.location_name && loc.name && s.location_name.toLowerCase() === loc.name.toLowerCase()));
+      const isFocused = state.focusLocationId && state.focusLocationId === loc.id;
       return `
-      <div class="card row" style="align-items:flex-start; gap:14px;">
+      <div class="card row" style="align-items:flex-start; gap:14px; ${isFocused ? "border:1px solid var(--accent, #c99b4e);" : ""}">
         ${renderArtThumb(loc.image_url, loc.name, "pc", "", loc.image_key || "")}
         <div style="min-width:0; flex:1;">
           <div style="font-weight:700;">${esc(loc.name)} <span class="badge">${esc(loc.location_type || "location")}</span> <span class="badge">${esc(loc.image_status)}</span></div>
           <div class="tile-sub" style="margin-top:4px;">${esc(loc.summary || loc.notes || "No summary recorded yet.")}</div>
           ${loc.notes && loc.summary ? `<div class="tile-sub" style="margin-top:4px;">Notes: ${esc(loc.notes)}</div>` : ""}
-          ${locShops.length ? `<div class="tile-sub" style="margin-top:6px;">Shops here: ${locShops.map((s) => esc(s.shop_name)).join(", ")}</div>` : ""}
+          ${locShops.length ? `<div class="tile-sub" style="margin-top:6px;">Shops here: ${locShops.map((s) => `<button type="button" class="link-btn" onclick="state.focusShopId='${esc(s.id)}'; state.activeTab='shops'; render();">${esc(s.shop_name)} → Shop Card</button>`).join(", ")}</div>` : ""}
         </div>
       </div>
     `;
@@ -2190,7 +2191,7 @@ function renderDashboard() {
           <div class="tile-sub" style="margin-top:4px;">Location: ${esc(npc.current_location_name || "Unknown")} · Companion: ${npc.is_companion ? `Yes (${esc(npc.companion_status || "traveling")})` : "No"}</div>
           ${details.length ? `<ul style="margin:6px 0 0 18px; padding:0;">${details.map((item) => `<li class="tile-sub">${esc(item)}</li>`).join("")}</ul>` : ""}
           ${npc.notes ? `<div class="tile-sub" style="margin-top:6px;">Notes: ${esc(npc.notes)}</div>` : ""}
-          ${ownedShops.length ? `<div class="tile-sub" style="margin-top:6px;">Owns: ${ownedShops.map((s) => `<button type="button" class="link-btn" onclick="state.activeTab='shops'; render();">${esc(s.shop_name)}</button>`).join(", ")}</div>` : ""}
+          ${ownedShops.length ? `<div class="tile-sub" style="margin-top:6px;">Owns: ${ownedShops.map((s) => `<button type="button" class="link-btn" onclick="state.focusShopId='${esc(s.id)}'; state.activeTab='shops'; render();">${esc(s.shop_name)} → Shop Card</button>`).join(", ")}</div>` : ""}
         </div>
       </div>
     `;
@@ -2202,8 +2203,9 @@ function renderDashboard() {
       const ownerLabel = owner?.name || sh.owner_name || "Unassigned";
       const ownerRole = owner?.role_or_title || sh.owner_role || "";
       const stock = Array.isArray(sh.stock_json) ? sh.stock_json : [];
+      const isFocused = state.focusShopId && state.focusShopId === sh.id;
       return `
-      <div class="card row" style="align-items:flex-start; gap:14px;">
+      <div class="card row" style="align-items:flex-start; gap:14px; ${isFocused ? "border:1px solid var(--accent, #c99b4e);" : ""}">
         ${renderArtThumb(sh.image_url, sh.shop_name, "pc", "", sh.image_key || "")}
         <div style="min-width:0; flex:1;">
           <div style="font-weight:700;">${esc(sh.shop_name)} <span class="badge">${esc(sh.image_status)}</span></div>
