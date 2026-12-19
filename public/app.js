@@ -2457,14 +2457,18 @@ function renderDashboard() {
     `;
   } else if (state.activeTab === "rules") {
     const editingField = state.editingRuleField || "";
-    const renderRuleRow = (label, valueHtml, editSpec = null) => {
+    const formatCombatMode = (v) => v === "tactical" ? "Turn-by-Turn Combat" : "Narrative Combat";
+    const formatProgressionMode = (v) => v === "xp" ? "XP Tracking" : "Milestone";
+    const formatDiceRollMode = (v) => v === "dm_rolls" ? "DM Rolls" : "Player Rolls";
+
+    const renderRuleRow = (label, valueHtml, blurb = "", editSpec = null) => {
       const isEditing = editSpec && editingField === editSpec.key;
       let controlHtml = "";
       if (isEditing && editSpec.type === "select") {
         controlHtml = `
           <div class="row" style="align-items:center; gap:8px;">
             <select id="rule-edit-input" style="background:var(--surface-2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:6px 10px;">
-              ${editSpec.options.map((opt) => `<option value="${esc(opt)}" ${String(editSpec.value) === opt ? "selected" : ""}>${esc(opt)}</option>`).join("")}
+              ${editSpec.options.map((opt) => `<option value="${esc(opt.value)}" ${String(editSpec.value) === opt.value ? "selected" : ""}>${esc(opt.label)}</option>`).join("")}
             </select>
             <button type="button" class="primary" onclick="saveRuleField('${esc(editSpec.key)}', 'select');">Save</button>
             <button type="button" onclick="state.editingRuleField=''; render();">Cancel</button>
@@ -2483,9 +2487,10 @@ function renderDashboard() {
       }
       return `
         <div class="row" style="align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
-          <div>
+          <div style="min-width:0; flex:1;">
             <div class="tile-sub">${esc(label)}</div>
             <div style="font-weight:600; margin-top:2px;">${valueHtml}</div>
+            ${blurb ? `<div class="tile-sub" style="margin-top:3px;">${esc(blurb)}</div>` : ""}
           </div>
           ${controlHtml}
         </div>
@@ -2524,18 +2529,74 @@ function renderDashboard() {
         ${renderRuleRow("Adventure Path", esc(c.adventure_path_title || "None"))}
         ${renderRuleRow("Adventure Hook", esc(c.adventure_hook || "None"))}
         ${renderRuleRow("Starting Level", `Level ${esc(ch.starting_level ?? ch.level ?? 1)}`)}
-        ${renderRuleRow("Stat Method", esc(ch.stat_method || "Standard"))}
-        ${renderRuleRow("Starting Gear Mode", esc(ch.starting_gear_mode || "pack_plus_gold"))}
       </div>
       <div class="card">
         <h3>Rules &amp; Bookkeeping</h3>
-        ${renderRuleRow("Combat Mode", esc(ws.combat_mode || "narrative"), { key: "combat_mode", type: "select", value: ws.combat_mode || "narrative", options: ["narrative", "tactical"] })}
-        ${renderRuleRow("Progression Mode", esc(ws.progression_mode || "milestone"), { key: "progression_mode", type: "select", value: ws.progression_mode || "milestone", options: ["milestone", "xp"] })}
-        ${renderRuleRow("Dice Roll Mode", esc(ws.dice_roll_mode || "player_rolls"), { key: "dice_roll_mode", type: "select", value: ws.dice_roll_mode || "player_rolls", options: ["player_rolls", "dm_rolls"] })}
-        ${renderRuleRow("Abstract Ammo &amp; Minor Components (&lt; 10 GP)", ws.abstract_ammo_and_minor_components === false ? "Disabled" : "Enabled", { key: "abstract_ammo_and_minor_components", type: "toggle", value: ws.abstract_ammo_and_minor_components !== false })}
-        ${renderRuleRow("Track Encumbrance", ws.track_encumbrance ? "Enabled" : "Disabled", { key: "track_encumbrance", type: "toggle", value: Boolean(ws.track_encumbrance) })}
-        ${renderRuleRow("Track Everyday Junk", ws.track_everyday_junk ? "Enabled" : "Disabled", { key: "track_everyday_junk", type: "toggle", value: Boolean(ws.track_everyday_junk) })}
-        ${renderRuleRow("Always-On Currency &amp; Weight", "No Coin Weight · CP / SP / GP Only")}
+        ${renderRuleRow(
+          "Combat Mode",
+          esc(formatCombatMode(ws.combat_mode || "narrative")),
+          "Story-paced scenes vs. strict turn-by-turn initiative order.",
+          {
+            key: "combat_mode",
+            type: "select",
+            value: ws.combat_mode || "narrative",
+            options: [
+              { value: "narrative", label: "Narrative Combat" },
+              { value: "tactical", label: "Turn-by-Turn Combat" }
+            ]
+          }
+        )}
+        ${renderRuleRow(
+          "Progression Mode",
+          esc(formatProgressionMode(ws.progression_mode || "milestone")),
+          "Level up at major story beats or by tracking experience points.",
+          {
+            key: "progression_mode",
+            type: "select",
+            value: ws.progression_mode || "milestone",
+            options: [
+              { value: "milestone", label: "Milestone" },
+              { value: "xp", label: "XP Tracking" }
+            ]
+          }
+        )}
+        ${renderRuleRow(
+          "Dice Roll Mode",
+          esc(formatDiceRollMode(ws.dice_roll_mode || "player_rolls")),
+          "Whether the DM rolls for you in chat or you roll your own dice.",
+          {
+            key: "dice_roll_mode",
+            type: "select",
+            value: ws.dice_roll_mode || "player_rolls",
+            options: [
+              { value: "player_rolls", label: "Player Rolls" },
+              { value: "dm_rolls", label: "DM Rolls" }
+            ]
+          }
+        )}
+        ${renderRuleRow(
+          "Abstract Ammo & Minor Components",
+          ws.abstract_ammo_and_minor_components === false ? "Disabled" : "Enabled",
+          "Skip counting arrows and cheap spell parts under 10 gold.",
+          { key: "abstract_ammo_and_minor_components", type: "toggle", value: ws.abstract_ammo_and_minor_components !== false }
+        )}
+        ${renderRuleRow(
+          "Track Encumbrance",
+          ws.track_encumbrance ? "Enabled" : "Disabled",
+          "Enforce carrying weight on gear and packs.",
+          { key: "track_encumbrance", type: "toggle", value: Boolean(ws.track_encumbrance) }
+        )}
+        ${renderRuleRow(
+          "Track Everyday Junk",
+          ws.track_everyday_junk ? "Enabled" : "Disabled",
+          "Keep minor trinkets and odds-and-ends in your inventory.",
+          { key: "track_everyday_junk", type: "toggle", value: Boolean(ws.track_everyday_junk) }
+        )}
+        ${renderRuleRow(
+          "Always-On Currency & Weight",
+          "No Coin Weight · Gold, Silver & Copper Only",
+          "Coins never add weight, and campaigns stick to GP, SP, and CP."
+        )}
       </div>
     `;
   }

@@ -3,13 +3,27 @@ import { db, storage } from "hatchable";
 export const access = "public";
 export const methods = ["GET", "POST"];
 
-function buildDefaultCampaignName(level, characterName, subclassName, className) {
-  const safeLevel = Number(level) || 1;
-  const safeChar = (characterName || "Unnamed Adventurer").trim();
-  const safeClass = (className || "Adventurer").trim();
+function buildDefaultCampaignName(level, characterName, subclassName, className, settingName, apTitle) {
+  const safeSetting = (settingName || "").trim();
+  const safeAp = (apTitle || "").trim();
+  const safeChar = (characterName || "").trim();
+  const safeClass = (className || "").trim();
   const safeSubclass = (subclassName || "").trim();
   const classPart = safeSubclass ? `${safeSubclass} ${safeClass}` : safeClass;
-  return `Level ${safeLevel} — ${safeChar} — ${classPart}`;
+
+  if (safeSetting && safeAp) {
+    return `${safeSetting} — ${safeAp}`;
+  }
+  if (safeAp) {
+    return safeChar ? `${safeAp} (${safeChar})` : safeAp;
+  }
+  if (safeSetting) {
+    return safeChar ? `Chronicles of ${safeSetting} — ${safeChar}` : `Chronicles of ${safeSetting}`;
+  }
+  if (safeChar && classPart) {
+    return `Tale of ${safeChar} — ${classPart}`;
+  }
+  return `Campaign (Lv.${Number(level) || 1})`;
 }
 
 function normalizeStringArray(val) {
