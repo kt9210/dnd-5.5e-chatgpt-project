@@ -10,9 +10,10 @@ const ALLOWED_MIMES = new Set(["image/jpeg", "image/png", "image/webp", "image/g
 export default async function (req, res) {
   const body = req.body || {};
   const campaignId = body.campaign_id ? String(body.campaign_id).trim() : "shared";
-  const scope = ["character", "location", "npc", "shop"].includes(body.scope)
+  const scope = ["character", "location", "npc", "shop", "world"].includes(body.scope)
     ? body.scope
     : "character";
+  const entityId = body.entity_id ? String(body.entity_id).trim() : "";
 
   let buffer = null;
   let mimeType = "image/png";
@@ -61,25 +62,71 @@ export default async function (req, res) {
     permanentUrl = signedUrl;
   }
 
-  if (scope === "character" && campaignId !== "shared") {
-    try {
-      await db.query(
-        `UPDATE characters
-         SET character_image_key = $1,
-             character_image_url = $2,
-             image_status = 'attached',
-             updated_at = NOW()
-         WHERE campaign_id = $3`,
-        [key, permanentUrl, campaignId]
-      );
-    } catch (_err) {
-      // Ignore if character row does not exist yet
+  let attached = false;
+  if (campaignId !== "shared") {
+    if (scope === "character") {
+      try {
+        const result = await db.query(
+          `UPDATE characters
+           SET character_image_key = $1,
+               character_image_url = $2,
+               image_status = 'attached',
+               updated_at = NOW()
+           WHERE campaign_id = $3`,
+          [key, permanentUrl, campaignId]
+        );
+        attached = (result?.changes ?? 0) > 0;
+      } catch (_err) {
+        // Ignore if character row does not exist yet
+      }
+    } else if (scope === "world") {
+      try {
+        const result = await db.query(
+          `UPDATE world_state
+           SET image_key = $1,
+               image_url = $2,
+               image_status = 'attached',
+               updated_at = NOW()
+           WHERE campaign_id = $3`,
+          [key, permanentUrl, campaignId]
+        );
+        attached = (result?.changes ?? 0) > 0;
+      } catch (_err) {
+        // Ignore if world_state row does not exist yet
+      }
+    } else if (entityId) {
+      const tableMap = {
+        location: "locations",
+        npc: "npcs",
+        shop: "shops"
+      };
+      const table = tableMap[scope];
+      if (table) {
+        try {
+          const result = await db.query(
+            `UPDATE ${table}
+             SET image_key = $1,
+                 image_url = $2,
+                 image_status = 'attached',
+                 updated_at = NOW()
+             WHERE campaign_id = $3 AND id = $4`,
+            [key, permanentUrl, campaignId, entityId]
+          );
+          attached = (result?.changes ?? 0) > 0;
+        } catch (_err) {
+          // Ignore if entity row does not exist
+        }
+      }
     }
   }
 
   return res.json({
     key,
+    scope,
+    entity_id: entityId || null,
+    attached,
     url: permanentUrl,
+    image_url: permanentUrl,
     preview_url: signedUrl,
     image_status: "attached",
     bytes: buffer.length,

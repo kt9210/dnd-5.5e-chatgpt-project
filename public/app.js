@@ -1080,6 +1080,84 @@ async function handleImageBrowseChange(fileInput) {
   reader.readAsDataURL(file);
 }
 
+async function handleEntityImageUpload(fileInput, scope, entityId = "") {
+  if (!state.campaignId || !fileInput?.files?.length) return;
+  const file = fileInput.files[0];
+  state.validationError = "";
+
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const rawDataUrl = typeof reader.result === "string" ? reader.result : "";
+    if (!rawDataUrl) return;
+
+    const img = new Image();
+    img.onload = async () => {
+      const maxDim = 1024;
+      let w = img.width || 512;
+      let h = img.height || 512;
+      if (w > maxDim || h > maxDim) {
+        if (w >= h) {
+          h = Math.round((h * maxDim) / w);
+          w = maxDim;
+        } else {
+          w = Math.round((w * maxDim) / h);
+          h = maxDim;
+        }
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.85);
+
+      try {
+        const res = await fetch(`${API}/uploads/image`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            campaign_id: state.campaignId,
+            scope,
+            entity_id: entityId || undefined,
+            data_url: compressedDataUrl
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          state.validationError = data.error || "Could not upload artwork.";
+          render();
+          return;
+        }
+        const nextUrl = data.preview_url || data.url || compressedDataUrl;
+        const nextKey = data.key || "";
+        if (state.detail) {
+          if (scope === "world" && state.detail.world_state) {
+            state.detail.world_state.image_url = nextUrl;
+            state.detail.world_state.image_key = nextKey;
+            state.detail.world_state.image_status = "attached";
+          } else if (scope === "location" && Array.isArray(state.detail.locations)) {
+            const target = state.detail.locations.find((x) => x.id === entityId);
+            if (target) { target.image_url = nextUrl; target.image_key = nextKey; target.image_status = "attached"; }
+          } else if (scope === "npc" && Array.isArray(state.detail.npcs)) {
+            const target = state.detail.npcs.find((x) => x.id === entityId);
+            if (target) { target.image_url = nextUrl; target.image_key = nextKey; target.image_status = "attached"; }
+          } else if (scope === "shop" && Array.isArray(state.detail.shops)) {
+            const target = state.detail.shops.find((x) => x.id === entityId);
+            if (target) { target.image_url = nextUrl; target.image_key = nextKey; target.image_status = "attached"; }
+          }
+        }
+        state.notice = `${scope.charAt(0).toUpperCase() + scope.slice(1)} artwork uploaded and attached.`;
+        render();
+      } catch (_err) {
+        state.validationError = "Network error while uploading artwork.";
+        render();
+      }
+    };
+    img.src = rawDataUrl;
+  };
+  reader.readAsDataURL(file);
+}
+
 function getItemCostGp(item) {
   if (typeof item?.cost_gp === "number") return Number(item.cost_gp) || 0;
   const tag = String(item?.tag_label || "");
@@ -2016,11 +2094,23 @@ function renderDashboard() {
     `;
   } else if (state.activeTab === "world") {
     const worldClocks = (d.quests_or_clocks || []).filter((q) => q.scope === "world");
+    const worldArt = (ws.image_status === "attached" && ws.image_url)
+      ? renderArtThumb(ws.image_url, c.setting_name || "World", "pc", "lg", ws.image_key || "")
+      : renderArtThumb("", c.setting_name || "World", "world", "lg", "");
     bodyHtml = `
       <div class="card">
-        <h3>World State</h3>
-        <div>Location: <strong>${esc(ws.current_location_name || "Unknown")}</strong> · Day ${esc(ws.in_game_day || 1)} (${esc(ws.in_game_time || "Morning")}) · Weather: ${esc(ws.weather || "Clear")}</div>
-        <div style="margin-top:8px;">Always-On: <strong>No Coin Weight</strong> · <strong>CP/SP/GP Only</strong> · Combat: <strong>${esc(ws.combat_mode)}</strong> · Leveling: <strong>${esc(ws.progression_mode)}</strong></div>
+        <div class="row" style="align-items:center; gap:14px;">
+          ${worldArt}
+          <div style="min-width:0; flex:1;">
+            <h3 style="margin:0;">World State <span class="badge">${esc(ws.image_status || "pending")}</span></h3>
+            <div>Location: <strong>${esc(ws.current_location_name || "Unknown")}</strong> · Day ${esc(ws.in_game_day || 1)} (${esc(ws.in_game_time || "Morning")}) · Weather: ${esc(ws.weather || "Clear")}</div>
+            <div style="margin-top:8px;">Always-On: <strong>No Coin Weight</strong> · <strong>CP/SP/GP Only</strong> · Combat: <strong>${esc(ws.combat_mode)}</strong> · Leveling: <strong>${esc(ws.progression_mode)}</strong></div>
+            <div style="margin-top:10px;">
+              <label class="tile-sub" for="upload-world-art" style="display:block; margin-bottom:4px;">Upload DM World Scene Art</label>
+              <input id="upload-world-art" type="file" accept="image/*" onchange="handleEntityImageUpload(this, 'world')" />
+            </div>
+          </div>
+        </div>
       </div>
       <div class="card">
         <h3>World &amp; Faction Clocks</h3>
@@ -2029,31 +2119,40 @@ function renderDashboard() {
     `;
   } else if (state.activeTab === "locations") {
     bodyHtml = (d.locations || []).map((loc) => `
-      <div class="card row" style="align-items:center;">
-        ${renderIcon(loc.image_url, loc.name)}
-        <div>
+      <div class="card row" style="align-items:center; gap:14px;">
+        ${renderArtThumb(loc.image_url, loc.name, "pc", "", loc.image_key || "")}
+        <div style="min-width:0; flex:1;">
           <div style="font-weight:700;">${esc(loc.name)} <span class="badge">${esc(loc.image_status)}</span></div>
           <div class="tile-sub">${esc(loc.location_type)} — ${esc(loc.summary || loc.notes)}</div>
+          <div style="margin-top:8px;">
+            <input type="file" accept="image/*" onchange="handleEntityImageUpload(this, 'location', '${esc(loc.id)}')" />
+          </div>
         </div>
       </div>
     `).join("") || '<div class="empty">No locations discovered yet</div>';
   } else if (state.activeTab === "npcs") {
     bodyHtml = (d.npcs || []).map((npc) => `
-      <div class="card row" style="align-items:center;">
-        ${renderIcon(npc.image_url, npc.name)}
-        <div>
+      <div class="card row" style="align-items:center; gap:14px;">
+        ${renderArtThumb(npc.image_url, npc.name, "pc", "", npc.image_key || "")}
+        <div style="min-width:0; flex:1;">
           <div style="font-weight:700;">${esc(npc.name)} <span class="badge">${esc(npc.relationship_status)}</span> <span class="badge">${esc(npc.image_status)}</span></div>
           <div class="tile-sub">Location: ${esc(npc.current_location_name || "Unknown")} · Companion: ${npc.is_companion ? "Yes" : "No"}</div>
+          <div style="margin-top:8px;">
+            <input type="file" accept="image/*" onchange="handleEntityImageUpload(this, 'npc', '${esc(npc.id)}')" />
+          </div>
         </div>
       </div>
     `).join("") || '<div class="empty">No NPCs met yet</div>';
   } else if (state.activeTab === "shops") {
     bodyHtml = (d.shops || []).map((sh) => `
-      <div class="card row" style="align-items:center;">
-        ${renderIcon(sh.image_url, sh.shop_name)}
-        <div>
+      <div class="card row" style="align-items:center; gap:14px;">
+        ${renderArtThumb(sh.image_url, sh.shop_name, "pc", "", sh.image_key || "")}
+        <div style="min-width:0; flex:1;">
           <div style="font-weight:700;">${esc(sh.shop_name)} <span class="badge">${esc(sh.image_status)}</span></div>
           <div class="tile-sub">Location: ${esc(sh.location_name || "Unknown")} · Stock items: ${Array.isArray(sh.stock_json) ? sh.stock_json.length : 0}</div>
+          <div style="margin-top:8px;">
+            <input type="file" accept="image/*" onchange="handleEntityImageUpload(this, 'shop', '${esc(sh.id)}')" />
+          </div>
         </div>
       </div>
     `).join("") || '<div class="empty">No shops discovered yet</div>';

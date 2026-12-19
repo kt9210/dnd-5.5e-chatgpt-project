@@ -67,6 +67,15 @@ export default async function (req, res) {
       db.query("SELECT * FROM save_logs WHERE campaign_id = $1 ORDER BY created_at DESC LIMIT 25", [campaignId])
     ]);
 
+    const worldState = worldRes.rows[0] || null;
+    if (worldState?.image_key && String(worldState.image_key).startsWith("campaigns/")) {
+      try {
+        worldState.image_url = await storage.url(worldState.image_key, { ttl: 3600 });
+      } catch (_err) {
+        // Keep stored URL if signing fails
+      }
+    }
+
     const character = charRes.rows[0] || null;
     if (character?.character_image_key && String(character.character_image_key).startsWith("campaigns/")) {
       try {
@@ -76,14 +85,33 @@ export default async function (req, res) {
       }
     }
 
+    async function hydrateEntityImages(rows) {
+      for (const row of rows || []) {
+        if (row?.image_key && String(row.image_key).startsWith("campaigns/")) {
+          try {
+            row.image_url = await storage.url(row.image_key, { ttl: 3600 });
+          } catch (_err) {
+            // Keep stored URL if signing fails
+          }
+        }
+      }
+      return rows;
+    }
+
+    const [locations, npcs, shops] = await Promise.all([
+      hydrateEntityImages(locRes.rows),
+      hydrateEntityImages(npcsRes.rows),
+      hydrateEntityImages(shopRes.rows)
+    ]);
+
     return res.json({
       campaign: campRows[0],
-      world_state: worldRes.rows[0] || null,
+      world_state: worldState,
       character,
-      npcs: npcsRes.rows,
+      npcs,
       inventory_items: invRes.rows,
-      locations: locRes.rows,
-      shops: shopRes.rows,
+      locations,
+      shops,
       quests_or_clocks: questRes.rows,
       session_logs: logsRes.rows,
       save_logs: savesRes.rows

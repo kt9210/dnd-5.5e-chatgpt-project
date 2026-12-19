@@ -1,0 +1,4 @@
+ALTER TABLE world_state
+  ADD COLUMN IF NOT EXISTS image_url TEXT,
+  ADD COLUMN IF NOT EXISTS image_key TEXT,
+  ADD COLUMN IF NOT EXISTS image_status TEXT NOT NULL DEFAULT 'pending';

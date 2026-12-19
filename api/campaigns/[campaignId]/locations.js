@@ -1,4 +1,4 @@
-import { db } from "hatchable";
+import { db, storage } from "hatchable";
 
 export const access = "public";
 export const methods = ["GET", "POST"];
@@ -14,6 +14,15 @@ export default async function (req, res) {
       "SELECT * FROM locations WHERE campaign_id = $1 ORDER BY created_at ASC",
       [campaignId]
     );
+    for (const row of rows) {
+      if (row?.image_key && String(row.image_key).startsWith("campaigns/")) {
+        try {
+          row.image_url = await storage.url(row.image_key, { ttl: 3600 });
+        } catch (_err) {
+          // Keep stored URL if signing fails
+        }
+      }
+    }
     return res.json({ locations: rows });
   }
 
