@@ -151,10 +151,48 @@ function getThemePalette(key) {
   return { bg1: "#2a2112", bg2: "#7d581c", fg: "#f7cf73", glyph: "◈" };
 }
 
+const WORLD_ART_MAP = {
+  dark_sun: "/worlds/dark-sun.webp",
+  dragonlance: "/worlds/dragonlance.webp",
+  drakkenheim: "/worlds/drakkenheim.webp",
+  eberron: "/worlds/eberron.webp",
+  exandria: "/worlds/exandria.webp",
+  forgotten_realms: "/worlds/forgotten-realms.webp",
+  greyhawk: "/worlds/greyhawk.webp",
+  ghostfire_grim_hollow: "/worlds/grim-hollow.webp",
+  humblewood: "/worlds/humblewood.webp",
+  planescape: "/worlds/planescape.webp",
+  ravenloft: "/worlds/ravenloft.webp",
+  spelljammer: "/worlds/spelljammer.webp",
+  tal_dorei: "/worlds/tal-dorei.webp",
+  wildemount: "/worlds/wildemount.webp",
+  aetheris_spires: "/worlds/aetheris-spires.webp"
+};
+
+function resolveWorldArtPath(keyOrName) {
+  const raw = String(keyOrName || "").trim().toLowerCase();
+  if (!raw) return "/worlds/homebrew-default.webp";
+  if (WORLD_ART_MAP[raw]) return WORLD_ART_MAP[raw];
+  const slug = raw.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  if (WORLD_ART_MAP[slug]) return WORLD_ART_MAP[slug];
+  if (slug.includes("grim_hollow")) return WORLD_ART_MAP.ghostfire_grim_hollow;
+  if (slug.includes("forgotten_realms")) return WORLD_ART_MAP.forgotten_realms;
+  if (slug.includes("dragonlance")) return WORLD_ART_MAP.dragonlance;
+  if (slug.includes("drakkenheim")) return WORLD_ART_MAP.drakkenheim;
+  if (slug.includes("eberron")) return WORLD_ART_MAP.eberron;
+  if (slug.includes("exandria")) return WORLD_ART_MAP.exandria;
+  if (slug.includes("greyhawk")) return WORLD_ART_MAP.greyhawk;
+  if (slug.includes("humblewood")) return WORLD_ART_MAP.humblewood;
+  if (slug.includes("planescape")) return WORLD_ART_MAP.planescape;
+  if (slug.includes("ravenloft")) return WORLD_ART_MAP.ravenloft;
+  if (slug.includes("spelljammer")) return WORLD_ART_MAP.spelljammer;
+  if (slug.includes("tal_dorei")) return WORLD_ART_MAP.tal_dorei;
+  if (slug.includes("wildemount")) return WORLD_ART_MAP.wildemount;
+  if (slug.includes("aetheris_spires")) return WORLD_ART_MAP.aetheris_spires;
+  return "/worlds/homebrew-default.webp";
+}
+
 function renderArtThumb(url, label, kind = "world", sizeClass = "") {
-  if (url) {
-    return `<div class="art-thumb ${sizeClass}"><img src="${esc(url)}" alt="${esc(label)}" /></div>`;
-  }
   const pal = getThemePalette(`${kind} ${label}`);
   const initial = (label || "?").trim().charAt(0).toUpperCase() || "?";
   const svg = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -166,14 +204,18 @@ function renderArtThumb(url, label, kind = "world", sizeClass = "") {
     <text x="32" y="27" text-anchor="middle" fill="${pal.fg}" font-size="15" font-family="Georgia,serif">${pal.glyph}</text>
     <text x="32" y="47" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700" font-family="system-ui,sans-serif">${esc(initial)}</text>
   </svg>`;
+  const imgSrc = url || (kind === "world" ? resolveWorldArtPath(label) : "");
+  if (imgSrc) {
+    return `<div class="art-thumb ${sizeClass}"><img src="${esc(imgSrc)}" alt="${esc(label)}" onerror="this.parentElement.innerHTML=${JSON.stringify(svg)}" /></div>`;
+  }
   return `<div class="art-thumb ${sizeClass}">${svg}</div>`;
 }
 
 function renderWorldHeroArt(worldName, label) {
   const pal = getThemePalette(`world ${worldName}`);
   const safeLabel = esc(label || worldName || "Setting");
-  return `<div class="world-banner-hero">
-    <svg viewBox="0 0 800 220" xmlns="http://www.w3.org/2000/svg" aria-label="${safeLabel}">
+  const artPath = resolveWorldArtPath(worldName);
+  const fallbackSvg = `<svg viewBox="0 0 800 220" xmlns="http://www.w3.org/2000/svg" aria-label="${safeLabel}">
       <defs>
         <linearGradient id="wb" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stop-color="${pal.bg1}"/>
@@ -188,7 +230,9 @@ function renderWorldHeroArt(worldName, label) {
       <polygon points="90,220 220,145 360,220" fill="${pal.fg}" fill-opacity="0.08"/>
       <text x="28" y="42" fill="${pal.fg}" font-size="14" font-weight="700" letter-spacing="2" font-family="system-ui,sans-serif">${pal.glyph} SETTING ATLAS PREVIEW</text>
       <text x="28" y="186" fill="#ffffff" font-size="28" font-weight="800" font-family="Georgia,serif">${safeLabel}</text>
-    </svg>
+    </svg>`;
+  return `<div class="world-banner-hero">
+    <img src="${esc(artPath)}" alt="${safeLabel} atlas artwork" onerror="this.parentElement.innerHTML=${JSON.stringify(fallbackSvg)}" />
   </div>`;
 }
 
