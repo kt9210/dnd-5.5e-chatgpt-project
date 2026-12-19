@@ -2120,7 +2120,7 @@ function renderDashboard() {
               HP <strong>${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)}</strong> (Temp ${esc(ch.temp_hp ?? 0)}) · Spell Slots: <strong>${esc(slotSummary)}</strong>${conditions.length ? ` · Conditions: <span class="badge warn">${esc(condSummary)}</span>` : ""}
             </div>
             <div class="tile-sub" style="margin-top:4px;">
-              <strong>${esc(totalGp.toFixed(0))} GP</strong> · <strong>${esc(totalSp)} SP</strong> · <strong>${esc(totalCp)} CP</strong> (No Coin Weight)
+              <strong style="color:#d4a017;">${esc(totalGp.toFixed(0))} GP</strong> · <strong style="color:#94a3b8;">${esc(totalSp)} SP</strong> · <strong style="color:#b45309;">${esc(totalCp)} CP</strong> (No Coin Weight)
             </div>
           </div>
         </div>
