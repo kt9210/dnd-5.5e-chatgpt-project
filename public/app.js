@@ -2281,21 +2281,45 @@ function renderDashboard() {
       </div>
     `;
   } else if (state.activeTab === "locations") {
-    bodyHtml = (d.locations || []).map((loc) => {
-      const locShops = (d.shops || []).filter((s) => s.location_id === loc.id || (s.location_name && loc.name && s.location_name.toLowerCase() === loc.name.toLowerCase()));
-      const isFocused = state.focusLocationId && state.focusLocationId === loc.id;
-      return `
-      <div class="card row" style="align-items:flex-start; gap:14px; ${isFocused ? "border:1px solid var(--accent, #c99b4e);" : ""}">
-        ${renderArtThumb(loc.image_url, loc.name, "pc", "", loc.image_key || "")}
-        <div style="min-width:0; flex:1;">
-          <div style="font-weight:700;">${esc(loc.name)} <span class="badge">${esc(loc.location_type || "location")}</span> <span class="badge">${esc(loc.image_status)}</span></div>
-          <div class="tile-sub" style="margin-top:4px;">${esc(loc.summary || loc.notes || "No summary recorded yet.")}</div>
-          ${loc.notes && loc.summary ? `<div class="tile-sub" style="margin-top:4px;">Notes: ${esc(loc.notes)}</div>` : ""}
-          ${locShops.length ? `<div class="tile-sub" style="margin-top:6px;">Shops here: ${locShops.map((s) => `<button type="button" class="link-btn" onclick="state.focusShopId='${esc(s.id)}'; state.activeTab='shops'; render();">${esc(s.shop_name)} → Shop Card</button>`).join(", ")}</div>` : ""}
+    const locList = d.locations || [];
+    const focusedLoc = state.focusLocationId ? locList.find((l) => l.id === state.focusLocationId) : null;
+    if (focusedLoc) {
+      const locShops = (d.shops || []).filter((s) => s.location_id === focusedLoc.id || (s.location_name && focusedLoc.name && s.location_name.toLowerCase() === focusedLoc.name.toLowerCase()));
+      const locNpcs = (d.npcs || []).filter((n) => n.location_id === focusedLoc.id || (n.current_location_name && focusedLoc.name && n.current_location_name.toLowerCase() === focusedLoc.name.toLowerCase()));
+      bodyHtml = `
+        <div class="row" style="align-items:center; justify-content:space-between; margin-bottom:12px;">
+          <button type="button" class="link-btn" onclick="state.focusLocationId=''; render();">← All Locations</button>
+          <span class="tile-sub">Location Page</span>
         </div>
-      </div>
-    `;
-    }).join("") || '<div class="empty">No locations discovered yet</div>';
+        <div class="card row" style="align-items:flex-start; gap:14px; border:1px solid var(--accent, #c99b4e);">
+          ${renderArtThumb(focusedLoc.image_url, focusedLoc.name, "pc", "lg", focusedLoc.image_key || "")}
+          <div style="min-width:0; flex:1;">
+            <h3 style="margin:0;">${esc(focusedLoc.name)} <span class="badge">${esc(focusedLoc.location_type || "location")}</span> <span class="badge">${esc(focusedLoc.image_status)}</span></h3>
+            <div class="tile-sub" style="margin-top:6px;">${esc(focusedLoc.summary || focusedLoc.notes || "No summary recorded yet.")}</div>
+            ${focusedLoc.notes && focusedLoc.summary ? `<div class="tile-sub" style="margin-top:6px;">Notes: ${esc(focusedLoc.notes)}</div>` : ""}
+            ${locNpcs.length ? `<div class="tile-sub" style="margin-top:10px;">NPCs here: ${locNpcs.map((n) => `<button type="button" class="link-btn" onclick="state.focusNpcId='${esc(n.id)}'; state.activeTab='npcs'; render();">${esc(n.name)} → NPC</button>`).join(" ")}</div>` : ""}
+            ${locShops.length ? `<div class="tile-sub" style="margin-top:10px;">Shops here: ${locShops.map((s) => `<button type="button" class="link-btn" onclick="state.focusShopId='${esc(s.id)}'; state.activeTab='shops'; render();">${esc(s.shop_name)} → Shop</button>`).join(" ")}</div>` : ""}
+          </div>
+        </div>
+      `;
+    } else {
+      bodyHtml = locList.map((loc) => {
+        const locShops = (d.shops || []).filter((s) => s.location_id === loc.id || (s.location_name && loc.name && s.location_name.toLowerCase() === loc.name.toLowerCase()));
+        return `
+        <div class="card row" style="align-items:flex-start; gap:14px;">
+          ${renderArtThumb(loc.image_url, loc.name, "pc", "", loc.image_key || "")}
+          <div style="min-width:0; flex:1;">
+            <div class="row" style="align-items:center; justify-content:space-between; gap:10px;">
+              <div style="font-weight:700;">${esc(loc.name)} <span class="badge">${esc(loc.location_type || "location")}</span> <span class="badge">${esc(loc.image_status)}</span></div>
+              <button type="button" class="link-btn" onclick="state.focusLocationId='${esc(loc.id)}'; render();">Open Page →</button>
+            </div>
+            <div class="tile-sub" style="margin-top:4px;">${esc(loc.summary || loc.notes || "No summary recorded yet.")}</div>
+            ${locShops.length ? `<div class="tile-sub" style="margin-top:6px;">Shops here: ${locShops.map((s) => `<button type="button" class="link-btn" onclick="state.focusShopId='${esc(s.id)}'; state.activeTab='shops'; render();">${esc(s.shop_name)} → Shop Card</button>`).join(", ")}</div>` : ""}
+          </div>
+        </div>
+      `;
+      }).join("") || '<div class="empty">No locations discovered yet</div>';
+    }
   } else if (state.activeTab === "npcs") {
     const npcList = d.npcs || [];
     bodyHtml = npcList.map((npc) => {
