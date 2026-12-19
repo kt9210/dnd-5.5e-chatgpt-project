@@ -2063,13 +2063,13 @@ function renderDashboard() {
   const tabList = [
     ["main", "Main Campaign"],
     ["character", "Character"],
-    ["world", "World State"],
     ["factions", "Factions & Standings"],
     ["locations", "Locations"],
     ["npcs", "NPCs"],
     ["shops", "Shops"],
     ["quests", "Quests & Clocks"],
-    ["logs", "Session Logs"]
+    ["logs", "Session Logs"],
+    ["rules", "Rules"]
   ];
 
   let bodyHtml = "";
@@ -2453,6 +2453,89 @@ function renderDashboard() {
       <div class="card">
         <h3>Session Logs (${logs.length})</h3>
         ${logs.map((l) => `<div style="margin-bottom:8px;"><strong>[${esc(l.event_type)}]</strong> ${esc(l.summary)}<div class="tile-sub">${esc(l.created_at || "")}</div></div>`).join("") || '<div class="empty">No session logs recorded yet</div>'}
+      </div>
+    `;
+  } else if (state.activeTab === "rules") {
+    const editingField = state.editingRuleField || "";
+    const renderRuleRow = (label, valueHtml, editSpec = null) => {
+      const isEditing = editSpec && editingField === editSpec.key;
+      let controlHtml = "";
+      if (isEditing && editSpec.type === "select") {
+        controlHtml = `
+          <div class="row" style="align-items:center; gap:8px;">
+            <select id="rule-edit-input" style="background:var(--surface-2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:6px 10px;">
+              ${editSpec.options.map((opt) => `<option value="${esc(opt)}" ${String(editSpec.value) === opt ? "selected" : ""}>${esc(opt)}</option>`).join("")}
+            </select>
+            <button type="button" class="primary" onclick="saveRuleField('${esc(editSpec.key)}', 'select');">Save</button>
+            <button type="button" onclick="state.editingRuleField=''; render();">Cancel</button>
+          </div>
+        `;
+      } else if (isEditing && editSpec.type === "toggle") {
+        const nextVal = !Boolean(editSpec.value);
+        controlHtml = `
+          <div class="row" style="align-items:center; gap:8px;">
+            <button type="button" class="primary" onclick="saveRuleField('${esc(editSpec.key)}', 'toggle', ${nextVal});">Set ${nextVal ? "Enabled" : "Disabled"}</button>
+            <button type="button" onclick="state.editingRuleField=''; render();">Cancel</button>
+          </div>
+        `;
+      } else if (editSpec) {
+        controlHtml = `<button type="button" onclick="state.editingRuleField='${esc(editSpec.key)}'; render();">Edit</button>`;
+      }
+      return `
+        <div class="row" style="align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
+          <div>
+            <div class="tile-sub">${esc(label)}</div>
+            <div style="font-weight:600; margin-top:2px;">${valueHtml}</div>
+          </div>
+          ${controlHtml}
+        </div>
+      `;
+    };
+
+    window.saveRuleField = async function(key, kind, toggleVal) {
+      const el = document.getElementById("rule-edit-input");
+      const payload = { source: "dm" };
+      if (kind === "toggle") {
+        payload[key] = Boolean(toggleVal);
+      } else if (el) {
+        payload[key] = el.value;
+      }
+      const res = await fetch(`/api/campaigns/${encodeURIComponent(state.selectedCampaignId)}/world`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        state.notice = err.error || "Could not update rule setting.";
+        render();
+        return;
+      }
+      state.editingRuleField = "";
+      state.notice = "Updated campaign rule.";
+      await openCampaign(state.selectedCampaignId);
+    };
+
+    bodyHtml = `
+      <div class="card">
+        <h3>Campaign Setup Selections</h3>
+        ${renderRuleRow("Campaign Name", esc(c.campaign_name || "Unset"))}
+        ${renderRuleRow("Setting", esc(c.setting_name || "Unset"))}
+        ${renderRuleRow("Adventure Path", esc(c.adventure_path_title || "None"))}
+        ${renderRuleRow("Adventure Hook", esc(c.adventure_hook || "None"))}
+        ${renderRuleRow("Starting Level", `Level ${esc(ch.starting_level ?? ch.level ?? 1)}`)}
+        ${renderRuleRow("Stat Method", esc(ch.stat_method || "Standard"))}
+        ${renderRuleRow("Starting Gear Mode", esc(ch.starting_gear_mode || "pack_plus_gold"))}
+      </div>
+      <div class="card">
+        <h3>Rules &amp; Bookkeeping</h3>
+        ${renderRuleRow("Combat Mode", esc(ws.combat_mode || "narrative"), { key: "combat_mode", type: "select", value: ws.combat_mode || "narrative", options: ["narrative", "tactical"] })}
+        ${renderRuleRow("Progression Mode", esc(ws.progression_mode || "milestone"), { key: "progression_mode", type: "select", value: ws.progression_mode || "milestone", options: ["milestone", "xp"] })}
+        ${renderRuleRow("Dice Roll Mode", esc(ws.dice_roll_mode || "player_rolls"), { key: "dice_roll_mode", type: "select", value: ws.dice_roll_mode || "player_rolls", options: ["player_rolls", "dm_rolls"] })}
+        ${renderRuleRow("Abstract Ammo &amp; Minor Components (&lt; 10 GP)", ws.abstract_ammo_and_minor_components === false ? "Disabled" : "Enabled", { key: "abstract_ammo_and_minor_components", type: "toggle", value: ws.abstract_ammo_and_minor_components !== false })}
+        ${renderRuleRow("Track Encumbrance", ws.track_encumbrance ? "Enabled" : "Disabled", { key: "track_encumbrance", type: "toggle", value: Boolean(ws.track_encumbrance) })}
+        ${renderRuleRow("Track Everyday Junk", ws.track_everyday_junk ? "Enabled" : "Disabled", { key: "track_everyday_junk", type: "toggle", value: Boolean(ws.track_everyday_junk) })}
+        ${renderRuleRow("Always-On Currency &amp; Weight", "No Coin Weight · CP / SP / GP Only")}
       </div>
     `;
   }
