@@ -2088,6 +2088,22 @@ function renderDashboard() {
     const locList = d.locations || [];
     const npcList = d.npcs || [];
     const shopList = d.shops || [];
+    const conditions = Array.isArray(ch.conditions_json) ? ch.conditions_json : [];
+    const slotsObj = (ch.spell_slots_json && typeof ch.spell_slots_json === "object") ? ch.spell_slots_json : {};
+    const slotEntries = Object.entries(slotsObj)
+      .map(([k, v]) => {
+        if (v && typeof v === "object") {
+          const cur = v.current ?? v.remaining ?? v.left ?? 0;
+          const max = v.max ?? v.total ?? cur;
+          return `${k}:${cur}/${max}`;
+        }
+        return Number(v) > 0 ? `${k}:${v}` : "";
+      })
+      .filter(Boolean);
+    const slotSummary = slotEntries.length ? slotEntries.join(", ") : "None";
+    const condSummary = conditions.length
+      ? conditions.map((cd) => typeof cd === "string" ? cd : cd?.name || "Condition").join(", ")
+      : "None";
 
     bodyHtml = `
       <div class="card" style="border-left:4px solid ${unresolvedSaves.length ? "var(--warn, #d97706)" : "var(--ok, #16a34a)"};">
@@ -2111,13 +2127,13 @@ function renderDashboard() {
             <div class="tile-sub" style="margin-top:4px;">Campaign: <strong>${esc(c.campaign_name)}</strong> · Setting: <strong>${esc(c.setting_name || "Unset")}</strong> · AP: ${esc(c.adventure_path_title || "None")} · Save: <strong>${esc(c.active_save_id || "none")}</strong></div>
             ${c.adventure_hook ? `<div class="tile-sub" style="margin-top:4px;">Hook: ${esc(c.adventure_hook)}</div>` : ""}
             <div style="margin-top:8px;">
-              PC: <strong>${esc(ch.character_name || "None")}</strong> (${esc(ch.species_or_lineage || "")}) · HP ${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)} (Temp ${esc(ch.temp_hp ?? 0)})
+              <strong>${esc(ch.character_name || "None")}</strong> (${esc(ch.species_or_lineage || "")}) · HP <strong>${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)}</strong> (Temp ${esc(ch.temp_hp ?? 0)}) · Spell Slots: <strong>${esc(slotSummary)}</strong>${conditions.length ? ` · Conditions: <span class="badge warn">${esc(condSummary)}</span>` : ""}
             </div>
             <div class="tile-sub" style="margin-top:6px;">
               World: <strong>Day ${esc(ws.in_game_day || 1)}</strong> (${esc(ws.in_game_time || "Morning")}) · <strong>${esc(ws.current_location_name || "Unknown")}</strong> · ${esc(ws.weather || "Clear")}
             </div>
             <div class="tile-sub" style="margin-top:4px;">
-              Coinage (No Weight): <strong>${esc(totalGp.toFixed(0))} gp</strong> · <strong>${esc(totalSp)} sp</strong> · <strong>${esc(totalCp)} cp</strong>
+              <strong>${esc(totalCp)} CP</strong> · <strong>${esc(totalSp)} SP</strong> · <strong>${esc(totalGp.toFixed(0))} GP</strong> (No Coin Weight)
             </div>
           </div>
         </div>
