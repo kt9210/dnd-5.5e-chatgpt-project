@@ -2508,10 +2508,11 @@ function renderDashboard() {
     const renderFactionClockRows = (items, emptyText) => items.length
       ? items.map((q) => {
           const factionTag = resolveFactionTag(q, factions);
+          const safeFactionTag = esc(factionTag).replace(/'/g, "\\'");
           return `
           <div style="padding:8px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
             <div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-              <div><button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.popupEntity={type:'faction',name:'${esc(factionTag)}',returnTo:null}; render();">${esc(q.title)}</button> <span class="badge">${esc(q.status || "active")}</span></div>
+              <div><button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.popupEntity={type:'faction',name:'${safeFactionTag}',returnTo:null,returnTab:'factions'}; render();">${esc(q.title)}</button> <span class="badge">${esc(q.status || "active")}</span></div>
               <span class="badge info">${esc(factionTag)}</span>
             </div>
             <div class="tile-sub" style="margin-top:2px;">${esc(q.progress_current ?? 0)} / ${esc(q.progress_max ?? 1)}${q.notes ? ` · ${esc(q.notes)}` : ""}</div>
