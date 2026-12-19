@@ -1117,7 +1117,9 @@ function renderTileGroup(title, list) {
     const pcParts = [];
     if (c.character_level) pcParts.push(`Lv ${c.character_level}`);
     if (c.character_name) pcParts.push(c.character_name);
-    const classLabel = [c.character_subclass, c.character_class].filter(Boolean).join(" ");
+    const cls = c.character_class || c.class_name || "";
+    const sub = c.character_subclass || c.subclass_name || "";
+    const classLabel = [sub, cls].filter(Boolean).join(" ");
     if (classLabel) pcParts.push(classLabel);
     const pcLine = pcParts.length ? pcParts.join(" · ") : "No PC yet";
     return `
