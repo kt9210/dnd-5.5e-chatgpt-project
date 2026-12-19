@@ -1114,6 +1114,11 @@ function renderTileGroup(title, list) {
     const label = c.character_name || c.campaign_name;
     const status = String(c.status || "active").toLowerCase();
     const statusClass = status === "active" ? "ok" : (status === "paused" ? "warn" : "muted-status");
+    const pcParts = [];
+    if (c.character_level) pcParts.push(`Lv ${c.character_level}`);
+    if (c.character_name) pcParts.push(c.character_name);
+    if (c.character_class) pcParts.push(c.character_class);
+    const pcLine = pcParts.length ? pcParts.join(" · ") : "No PC yet";
     return `
       <div class="tile status-${esc(status)}" onclick="loadCampaign('${esc(c.campaign_id)}', ${c.is_locked ? "'dashboard'" : "'setup'"})">
         ${(c.character_image_status === "attached" && c.character_image_url)
@@ -1122,6 +1127,7 @@ function renderTileGroup(title, list) {
         <div style="min-width:0; flex:1;">
           <div class="tile-title">${esc(c.campaign_name)}</div>
           <div class="tile-sub">${esc(c.setting_name || "Unset World")}</div>
+          <div class="tile-sub" style="margin-top:3px; color:var(--accent);">${esc(pcLine)}</div>
           <div class="choice-tags" style="margin-top:6px;">
             <span class="badge ${statusClass}">${esc(status)}</span>
             <span class="badge ${c.is_locked ? "info" : "warn"}">${c.is_locked ? "Scene 1 Locked" : "Draft"}</span>
