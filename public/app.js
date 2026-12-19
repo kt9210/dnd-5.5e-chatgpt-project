@@ -2111,64 +2111,22 @@ function renderDashboard() {
             <div class="tile-sub" style="margin-top:4px;">Setting: <strong>${esc(c.setting_name || "Unset")}</strong> · AP: ${esc(c.adventure_path_title || "None")} · Save: <strong>${esc(c.active_save_id || "none")}</strong></div>
             ${c.adventure_hook ? `<div class="tile-sub" style="margin-top:4px;">Hook: ${esc(c.adventure_hook)}</div>` : ""}
             <div style="margin-top:8px;">
-              PC: <button type="button" class="link-btn" onclick="state.activeTab='character'; render();"><strong>${esc(ch.character_name || "None")}</strong> → Character Sheet</button>
-              (${esc(ch.species_or_lineage || "")} ${esc(ch.class_name || "")}${ch.subclass_name ? ` — ${esc(ch.subclass_name)}` : ""} Lv.${esc(ch.level || 1)}) · HP ${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)} (Temp ${esc(ch.temp_hp ?? 0)})
+              PC: <strong>${esc(ch.character_name || "None")}</strong> (${esc(ch.species_or_lineage || "")} ${esc(ch.class_name || "")}${ch.subclass_name ? ` — ${esc(ch.subclass_name)}` : ""} Lv.${esc(ch.level || 1)}) · HP ${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)} (Temp ${esc(ch.temp_hp ?? 0)})
             </div>
-            <div class="row" style="flex-wrap:wrap; gap:10px; margin-top:10px;">
-              <button type="button" class="tile" style="cursor:pointer; text-align:left; min-width:140px; border-left:4px solid #854d0e;" onclick="state.activeTab='character'; render();">
-                <div class="tile-sub">Coinage (No Weight)</div>
-                <div style="font-weight:700;">${esc(totalGp.toFixed(0))} gp · ${esc(totalSp)} sp · ${esc(totalCp)} cp</div>
-              </button>
-              <button type="button" class="tile" style="cursor:pointer; text-align:left; min-width:130px; border-left:4px solid #1e3a8a;" onclick="state.activeTab='world'; render();">
-                <div class="tile-sub">World State</div>
-                <div style="font-weight:700;">Day ${esc(ws.in_game_day || 1)} · ${esc(ws.weather || "Clear")}</div>
-              </button>
-              <button type="button" class="tile" style="cursor:pointer; text-align:left; min-width:130px; border-left:4px solid #166534;" onclick="state.activeTab='quests'; render();">
-                <div class="tile-sub">Quests &amp; Clocks</div>
-                <div style="font-weight:700;">${quests.length} active</div>
-              </button>
-              <button type="button" class="tile" style="cursor:pointer; text-align:left; min-width:130px; border-left:4px solid #5b21b6;" onclick="state.activeTab='logs'; render();">
-                <div class="tile-sub">Session Logs</div>
-                <div style="font-weight:700;">${logs.length} entries</div>
-              </button>
+            <div class="tile-sub" style="margin-top:6px;">
+              World: <strong>Day ${esc(ws.in_game_day || 1)}</strong> (${esc(ws.in_game_time || "Morning")}) · <strong>${esc(ws.current_location_name || "Unknown")}</strong> · ${esc(ws.weather || "Clear")}
             </div>
-            ${companions.length ? `<div class="row" style="flex-wrap:wrap; gap:8px; margin-top:10px;">${companions.map((n) => `<button type="button" class="tile" style="cursor:pointer; padding:6px 10px; border-left:3px solid #9a3412;" onclick="state.focusNpcId='${esc(n.id)}'; state.activeTab='npcs'; render();">Companion: <strong>${esc(n.name)}</strong></button>`).join("")}</div>` : ""}
+            <div class="tile-sub" style="margin-top:4px;">
+              Coinage (No Weight): <strong>${esc(totalGp.toFixed(0))} gp</strong> · <strong>${esc(totalSp)} sp</strong> · <strong>${esc(totalCp)} cp</strong>
+            </div>
           </div>
         </div>
       </div>
       <div class="card">
-        <h3>Campaign Atlas</h3>
-        <div class="tile-sub" style="margin-bottom:10px;">
-          Current World: <button type="button" class="link-btn" onclick="state.activeTab='world'; render();"><strong>${esc(c.setting_name || "World State")}</strong></button>
-          · Current Location: <strong>${esc(ws.current_location_name || "Unknown")}</strong>
-        </div>
-        <div class="row" style="align-items:flex-start; gap:14px;">
-          <div style="min-width:0; flex:1;">
-            <div style="font-weight:700; margin-bottom:4px;">Locations (${locList.length})</div>
-            ${locList.map((loc) => `<div style="margin-bottom:4px;"><button type="button" class="link-btn" onclick="state.focusLocationId='${esc(loc.id)}'; state.activeTab='locations'; render();">${esc(loc.name)}</button> <span class="badge">${esc(loc.location_type || "location")}</span></div>`).join("") || '<div class="empty">No locations yet</div>'}
-          </div>
-          <div style="min-width:0; flex:1;">
-            <div style="font-weight:700; margin-bottom:4px;">NPCs (${npcList.length})</div>
-            ${npcList.map((npc) => `<div style="margin-bottom:4px;"><button type="button" class="link-btn" onclick="state.focusNpcId='${esc(npc.id)}'; state.activeTab='npcs'; render();">${esc(npc.name)}</button> ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""}</div>`).join("") || '<div class="empty">No NPCs yet</div>'}
-          </div>
-          <div style="min-width:0; flex:1;">
-            <div style="font-weight:700; margin-bottom:4px;">Shops (${shopList.length})</div>
-            ${shopList.map((sh) => {
-              const owner = sh.owner_npc_id ? npcById.get(sh.owner_npc_id) : null;
-              const ownerName = owner?.name || sh.owner_name || "";
-              return `<div style="margin-bottom:4px;"><button type="button" class="link-btn" onclick="state.focusShopId='${esc(sh.id)}'; state.activeTab='shops'; render();">${esc(sh.shop_name)}</button>${ownerName ? ` <span class="tile-sub">(${esc(ownerName)})</span>` : ""}</div>`;
-            }).join("") || '<div class="empty">No shops yet</div>'}
-          </div>
-        </div>
-      </div>
-      <div class="card">
-        <div class="row" style="align-items:center; justify-content:space-between;">
-          <h3 style="margin:0;">Quests &amp; Campaign Clocks</h3>
-          <button type="button" class="link-btn" onclick="state.activeTab='quests'; render();">Open Quests Tab →</button>
-        </div>
-        <div style="margin-top:8px;">
-          ${quests.map((q) => `<div style="margin-bottom:4px;"><strong>[${esc(q.entry_type)}]</strong> ${esc(q.title)} (${esc(q.progress_current)}/${esc(q.progress_max)}) — <span class="badge">${esc(q.status)}</span>${q.notes ? `<div class="tile-sub">${esc(q.notes)}</div>` : ""}</div>`).join("") || '<div class="empty">No campaign quests or clocks yet</div>'}
-        </div>
+        <h3>Current Quest</h3>
+        ${quests.length
+          ? quests.slice(0, 2).map((q) => `<div style="margin-bottom:4px;"><strong>${esc(q.title)}</strong> (${esc(q.progress_current)}/${esc(q.progress_max)}) — <span class="badge">${esc(q.status)}</span>${q.notes ? `<div class="tile-sub">${esc(q.notes)}</div>` : ""}</div>`).join("")
+          : '<div class="empty">No active quest yet</div>'}
       </div>
       <div class="card">
         <div class="row" style="align-items:center; justify-content:space-between;">
