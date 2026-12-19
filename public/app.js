@@ -3249,6 +3249,8 @@ function renderEntityPopup() {
   const pop = state.popupEntity;
   const d = state.detail;
   if (!pop || !d) return "";
+  const c = d.campaign || {};
+  const ws = d.world_state || {};
   const closeFn = "state.popupEntity=null; render();";
 
   const backBtn = (returnTo) => {
