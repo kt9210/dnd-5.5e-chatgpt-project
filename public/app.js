@@ -3263,10 +3263,17 @@ function renderEntityPopup() {
     if (!loc) return "";
     const locShops = (d.shops || []).filter((s) => s.location_id === loc.id || (s.location_name && loc.name && s.location_name.toLowerCase() === loc.name.toLowerCase()));
     const locNpcs = (d.npcs || []).filter((n) => n.location_id === loc.id || (n.current_location_name && loc.name && n.current_location_name.toLowerCase() === loc.name.toLowerCase()));
+    const locClocks = (d.quests_or_clocks || []).filter((q) => {
+      const hay = `${q.title || ""} ${q.notes || ""}`.toLowerCase();
+      const locTokens = String(loc.name || "").toLowerCase().split(/\s+/).filter((t) => t.length >= 5);
+      return locTokens.some((tok) => hay.includes(tok));
+    });
+    const isCurrentLoc = (ws.current_location_id && ws.current_location_id === loc.id)
+      || (ws.current_location_name && loc.name && ws.current_location_name.toLowerCase() === loc.name.toLowerCase());
     const locReturn = JSON.stringify({ type: "location", id: loc.id, label: loc.name }).replace(/"/g, "&quot;");
     return `
       <div style="position:fixed; inset:0; z-index:997; background:rgba(7,9,14,0.82); backdrop-filter:blur(6px); overflow-y:auto; padding:24px 16px;" onclick="${closeFn}">
-        <div class="card" style="max-width:680px; margin:24px auto; border:1px solid var(--accent, #c99b4e); background:#111622;" onclick="event.stopPropagation();">
+        <div class="card" style="max-width:720px; margin:24px auto; border:1px solid var(--accent, #c99b4e); background:#111622;" onclick="event.stopPropagation();">
           <div class="row" style="align-items:flex-start; justify-content:space-between; gap:14px;">
             <div class="row" style="align-items:center; gap:12px;">
               ${renderArtThumb(loc.image_url, loc.name, "pc", "lg", loc.image_key || "")}
@@ -3274,6 +3281,7 @@ function renderEntityPopup() {
                 <h3 style="margin:0;">${esc(loc.name)}</h3>
                 <div class="choice-tags" style="margin-top:6px;">
                   <span class="badge">${esc(loc.location_type || "location")}</span>
+                  ${isCurrentLoc ? '<span class="badge ok">Current Location</span>' : ""}
                   <span class="badge">${esc(loc.image_status)}</span>
                 </div>
               </div>
@@ -3283,8 +3291,43 @@ function renderEntityPopup() {
               <button type="button" class="link-btn" onclick="${closeFn}">✕ Close</button>
             </div>
           </div>
-          <div class="tile-sub" style="margin-top:14px; line-height:1.6;">${esc(loc.summary || loc.notes || "No summary recorded yet.")}</div>
-          ${loc.notes && loc.summary ? `<div class="tile-sub" style="margin-top:8px;">Notes: ${esc(loc.notes)}</div>` : ""}
+
+          <div class="row" style="gap:10px; flex-wrap:wrap; margin-top:14px; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.55); border:1px solid rgba(148,163,184,0.16); font-size:0.84rem;">
+            <span><strong>Setting:</strong> ${esc(c.setting_name || "Homebrew")}</span>
+            <span>·</span>
+            <span><strong>Day ${esc(ws.in_game_day || 1)}</strong> (${esc(ws.in_game_time || "Morning")})</span>
+            <span>·</span>
+            <span><strong>Weather:</strong> ${esc(ws.weather || "Clear")}</span>
+            <span>·</span>
+            <span><strong>Presence:</strong> ${locNpcs.length} NPC${locNpcs.length === 1 ? "" : "s"}, ${locShops.length} Shop${locShops.length === 1 ? "" : "s"}</span>
+          </div>
+
+          <div style="margin-top:14px;">
+            <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent); font-weight:700;">District Overview</div>
+            <div style="margin-top:4px; line-height:1.65; color:var(--text);">${esc(loc.summary || loc.notes || "No summary recorded yet.")}</div>
+          </div>
+
+          ${loc.notes ? `
+            <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.14);">
+              <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent); font-weight:700;">Field Notes &amp; Hazards</div>
+              <div class="tile-sub" style="margin-top:4px; line-height:1.55;">${esc(loc.notes)}</div>
+            </div>
+          ` : ""}
+
+          ${locClocks.length ? `
+            <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.14);">
+              <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:#7dd3fc; font-weight:700;">Active Threads &amp; Clocks (${locClocks.length})</div>
+              <div style="margin-top:6px;">
+                ${locClocks.map((q) => `
+                  <div class="row" style="justify-content:space-between; align-items:center; gap:8px; padding:4px 0;">
+                    <button type="button" class="link-btn" style="color:#7dd3fc;" onclick="state.popupEntity=null; state.questReturnTab='locations'; state.focusQuestId='${esc(q.id)}'; state.activeTab='quests'; render();">${esc(q.title)}</button>
+                    <span class="badge">${esc(q.progress_current ?? 0)}/${esc(q.progress_max ?? 1)} · ${esc(q.status || "active")}</span>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          ` : ""}
+
           ${locNpcs.length ? `
             <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.18);">
               <div class="tile-sub" style="font-weight:700; margin-bottom:6px; color:var(--accent);">NPCs Here (${locNpcs.length})</div>
