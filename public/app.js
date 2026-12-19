@@ -346,10 +346,18 @@ function getWorldDescriptor(worldName) {
   };
 }
 
+function isHomebrewWorldName(worldName) {
+  if (!worldName || worldName === "__homebrew__") return true;
+  const raw = String(worldName).trim().toLowerCase();
+  const worlds = Array.isArray(state.presets?.preset_worlds) ? state.presets.preset_worlds : [];
+  const matched = worlds.find((w) => w.world_name && w.world_name.toLowerCase() === raw);
+  return Boolean(matched?.is_custom_homebrew);
+}
+
 function getFilteredAps(worldName) {
+  if (isHomebrewWorldName(worldName)) return [];
   const aps = state.presets.preset_adventure_paths || [];
-  if (!worldName || worldName === "__homebrew__") return [];
-  const rawLower = worldName.toLowerCase().trim();
+  const rawLower = String(worldName || "").toLowerCase().trim();
   const aliasMap = {
     "tal'dorei": "exandria",
     "wildemount": "exandria",
@@ -583,6 +591,12 @@ function closeNewCampaignModal() {
 function onNewWorldChange(val) {
   state.draftNew.worldSelection = val;
   state.draftNew.isHomebrew = val === "__homebrew__";
+  if (isHomebrewWorldName(val)) {
+    state.draftNew.adventurePathKey = "";
+    state.draftNew.hookMode = "random_hook";
+    render();
+    return;
+  }
   const aps = getFilteredAps(val);
   if (state.draftNew.adventurePathKey && !aps.some((a) => a.ap_key === state.draftNew.adventurePathKey)) {
     state.draftNew.adventurePathKey = "";

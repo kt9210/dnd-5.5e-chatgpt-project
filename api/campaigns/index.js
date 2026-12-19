@@ -140,8 +140,26 @@ export default async function (req, res) {
     : "active";
 
   const adventureTier = normalizeAdventureTier(body.adventure_tier);
-  const apKey = body.adventure_path_key ? String(body.adventure_path_key).trim() : null;
-  let apTitle = body.adventure_path_title ? String(body.adventure_path_title).trim() : null;
+  const rawSettingName = body.setting_name ? String(body.setting_name).trim() : null;
+  let isSavedHomebrewWorld = false;
+  if (rawSettingName) {
+    try {
+      const worldRes = await db.query(
+        "SELECT is_custom_homebrew FROM preset_worlds WHERE LOWER(world_name) = LOWER($1) LIMIT 1",
+        [rawSettingName]
+      );
+      isSavedHomebrewWorld = Boolean(worldRes.rows?.[0]?.is_custom_homebrew);
+    } catch (_err) {
+      isSavedHomebrewWorld = false;
+    }
+  }
+  const isHomebrewCampaign = Boolean(body.save_homebrew_world || body.is_homebrew || isSavedHomebrewWorld);
+  const apKey = isHomebrewCampaign
+    ? null
+    : (body.adventure_path_key ? String(body.adventure_path_key).trim() : null);
+  let apTitle = isHomebrewCampaign
+    ? null
+    : (body.adventure_path_title ? String(body.adventure_path_title).trim() : null);
   let hookText = body.adventure_hook ? String(body.adventure_hook).trim() : null;
 
   let matchedAp = null;
