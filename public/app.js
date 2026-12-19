@@ -2456,15 +2456,35 @@ function renderDashboard() {
       </div>
     `;
   } else if (state.activeTab === "factions") {
+    const resolveFactionTag = (item, factionList) => {
+      if (item?.faction_name) return String(item.faction_name).trim();
+      if (item?.faction) return String(item.faction).trim();
+      const hay = `${item?.title || ""} ${item?.notes || ""}`.toLowerCase();
+      for (const f of factionList) {
+        const fname = typeof f === "string" ? f : (f?.name || f?.faction || "");
+        if (!fname) continue;
+        const tokens = fname.toLowerCase().split(/\s+/).filter((t) => t.length >= 4 && !["patent", "house", "guild", "union", "keepers", "of", "the", "and"].includes(t));
+        if (fname.toLowerCase().includes("patent") && hay.includes("patent")) return fname;
+        if (tokens.some((tok) => hay.includes(tok))) return fname;
+      }
+      return item?.scope === "world" ? "World / Multi-Faction" : "Faction";
+    };
+    const allQuestsForTags = d.quests_or_clocks || [];
     const factions = Array.isArray(ws.faction_state_json) ? ws.faction_state_json : [];
-    const factionClocks = (d.quests_or_clocks || []).filter((q) => q.scope === "faction" || q.scope === "world");
+    const factionClocks = allQuestsForTags.filter((q) => q.scope === "faction" || q.scope === "world");
     const renderFactionClockRows = (items, emptyText) => items.length
-      ? items.map((q) => `
+      ? items.map((q) => {
+          const factionTag = resolveFactionTag(q, factions);
+          return `
           <div style="padding:8px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
-            <div><button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.questReturnTab='factions'; state.activeTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button> <span class="badge">${esc(q.status || "active")}</span></div>
+            <div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+              <div><button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.questReturnTab='factions'; state.activeTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button> <span class="badge">${esc(q.status || "active")}</span></div>
+              <span class="badge info">${esc(factionTag)}</span>
+            </div>
             <div class="tile-sub" style="margin-top:2px;">${esc(q.progress_current ?? 0)} / ${esc(q.progress_max ?? 1)}${q.notes ? ` · ${esc(q.notes)}` : ""}</div>
           </div>
-        `).join("")
+        `;
+        }).join("")
       : `<div class="empty">${emptyText}</div>`;
     const renderStandingBar = (standingRaw) => {
       const s = String(standingRaw || "neutral").toLowerCase();
@@ -2673,7 +2693,7 @@ function renderDashboard() {
                       ${q.isFactionQuest
                         ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.activeTab='factions'; state.focusQuestId=''; state.questReturnTab='quests'; render();">${esc(q.title)}</button>`
                         : `<button type="button" class="link-btn" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`}
-                      ${q.isFactionQuest ? '<span class="badge info">Faction Quest</span>' : ""}
+                      ${q.isFactionQuest ? `<span class="badge info">Faction Quest · ${esc(resolveFactionTag(q, factions))}</span>` : ""}
                     </div>
                     <div><span class="badge">${esc(q.progress_current ?? 0)}/${esc(q.progress_max ?? 1)}</span> <span class="badge">${esc(q.status || "active")}</span></div>
                   </div>
