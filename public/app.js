@@ -2745,14 +2745,22 @@ function renderDashboard() {
       const renderClockRows = (items, emptyText, clickable = false) => items.length
         ? items.map((q) => {
             const accent = clickable ? "#7dd3fc" : "var(--accent, #c99b4e)";
+            const cur = Number(q.progress_current ?? 0);
+            const max = Math.max(1, Number(q.progress_max ?? 1));
+            const remaining = Math.max(0, max - cur);
+            const scopeHint = clickable
+              ? "Faction clock: advances on rival moves, charter audits, or ignored faction hooks; filling it triggers the faction payoff/lockdown in notes."
+              : "Quest clock: advances on storm nights, missed windows, or failed leads; filling it triggers the local hazard/twist in notes.";
             return `
-            <div class="row" style="align-items:center; gap:12px; padding:9px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
-              ${renderClockDialSvg(q.progress_current ?? 0, q.progress_max ?? 1, accent)}
+            <div class="row" style="align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
+              ${renderClockDialSvg(cur, max, accent)}
               <div style="min-width:0; flex:1;">
                 <div>${clickable
                   ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`
                   : `<strong>${esc(q.title)}</strong>`} <span class="badge">${esc(q.status || "active")}</span></div>
-                <div class="tile-sub" style="margin-top:2px;">${esc(q.progress_current ?? 0)} / ${esc(q.progress_max ?? 1)}${q.notes ? ` · ${esc(q.notes)}` : ""}</div>
+                <div class="tile-sub" style="margin-top:3px;"><strong>${cur} / ${max} ticks</strong> (${remaining} left until full)</div>
+                ${q.notes ? `<div class="tile-sub" style="margin-top:3px; line-height:1.45;">${esc(q.notes)}</div>` : ""}
+                <div class="tile-sub" style="margin-top:3px; font-size:0.78rem; color:var(--muted);">${esc(scopeHint)}</div>
               </div>
             </div>
           `;
