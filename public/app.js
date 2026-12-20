@@ -1385,6 +1385,31 @@ function isArrayStatMethod(methodKey) {
   return preset?.method_family === "array" || Boolean(getArrayPoolForMethod(methodKey));
 }
 
+function isRolledStatMethod(methodKey) {
+  const preset = getStatMethodsList().find((m) => m.method_key === methodKey) || null;
+  return preset?.method_family === "rolled" || String(methodKey || "").startsWith("rolled_");
+}
+
+function getActiveStatPool(form) {
+  if (!form) return null;
+  if (isRolledStatMethod(form.statMethod)) {
+    const sets = Array.isArray(form.rolledSets) && form.rolledSets.length ? form.rolledSets : null;
+    if (sets) {
+      const idx = Math.max(0, Math.min(sets.length - 1, Number(form.rolledSetIndex) || 0));
+      if (Array.isArray(sets[idx]) && sets[idx].length === 6) {
+        return sets[idx].map((n) => Number(n));
+      }
+    }
+  }
+  if (isArrayStatMethod(form.statMethod)) {
+    if (Array.isArray(form.arrayPool) && form.arrayPool.length === 6) {
+      return form.arrayPool.map((n) => Number(n));
+    }
+    return getArrayPoolForMethod(form.statMethod);
+  }
+  return null;
+}
+
 function assignArrayStatValue(abilityKey, newValue, isLocked) {
   if (!state.setupForm || isLocked) return;
   const f = state.setupForm;
@@ -2157,9 +2182,9 @@ function renderSetup() {
 
       <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:8px;">
         <label>Ability Scores (Total: ${statTotal}${pbBudget ? ` · Points: ${pbSpent}/${pbBudget.pool}` : ""})</label>
-        <span class="badge">${pbBudget ? "Step +/- within pool" : (isArrayStatMethod(f.statMethod) ? "Pick from dropdown or bubbles (auto-swaps)" : "Click - / + to swap assigned scores")}</span>
+        <span class="badge">${pbBudget ? "Step +/- within pool" : (getActiveStatPool(f) ? "Pick from dropdown or bubbles (auto-swaps)" : "Click - / + to swap assigned scores")}</span>
       </div>
-      ${String(f.statMethod || "").startsWith("rolled_") ? (() => {
+      ${isRolledStatMethod(f.statMethod) ? (() => {
         const sets = Array.isArray(f.rolledSets) && f.rolledSets.length ? f.rolledSets : [];
         const activeIdx = Number(f.rolledSetIndex) || 0;
         return `
@@ -2174,17 +2199,15 @@ function renderSetup() {
         `;
       })() : ""}
       ${(() => {
-        const arrayPool = isArrayStatMethod(f.statMethod)
-          ? (Array.isArray(f.arrayPool) && f.arrayPool.length === 6 ? f.arrayPool : getArrayPoolForMethod(f.statMethod))
-          : null;
-        if (arrayPool) {
+        const activePool = getActiveStatPool(f);
+        if (activePool) {
           const remainingCounts = {};
-          arrayPool.forEach((n) => { remainingCounts[n] = (remainingCounts[n] || 0) + 1; });
+          activePool.forEach((n) => { remainingCounts[n] = (remainingCounts[n] || 0) + 1; });
           ABILITY_KEYS.forEach((k) => {
             const v = Number(f.stats[k]);
             if (remainingCounts[v] > 0) remainingCounts[v] -= 1;
           });
-          const uniquePool = Array.from(new Set(arrayPool)).sort((a, b) => b - a);
+          const uniquePool = Array.from(new Set(activePool)).sort((a, b) => b - a);
           return `
             <div class="stat-slot-grid">
               ${ABILITY_KEYS.map((k) => {
@@ -2196,7 +2219,7 @@ function renderSetup() {
                       <span class="badge">${calcMod(val)}</span>
                     </div>
                     <select ${isLocked ? "disabled" : ""} onchange="assignArrayStatValue('${k}', this.value, ${isLocked})" style="width:100%; margin:6px 0 8px; padding:6px 8px; border-radius:8px; background:#0d1118; color:var(--text); border:1px solid var(--border);">
-                      ${arrayPool.map((opt) => `<option value="${opt}" ${opt === val ? "selected" : ""}>${opt} (${calcMod(opt)})</option>`).join("")}
+                      ${activePool.map((opt) => `<option value="${opt}" ${opt === val ? "selected" : ""}>${opt} (${calcMod(opt)})</option>`).join("")}
                     </select>
                     <div class="row" style="gap:4px; flex-wrap:wrap;">
                       ${uniquePool.map((opt) => {
