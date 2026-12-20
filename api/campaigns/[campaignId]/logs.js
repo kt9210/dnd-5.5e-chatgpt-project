@@ -11,7 +11,7 @@ export default async function (req, res) {
 
   if (req.method === "GET") {
     const { rows } = await db.query(
-      "SELECT * FROM session_logs WHERE campaign_id = $1 ORDER BY created_at DESC LIMIT 50",
+      "SELECT * FROM session_logs WHERE campaign_id = $1 ORDER BY created_at DESC LIMIT 250",
       [campaignId]
     );
     return res.json({ session_logs: rows });
