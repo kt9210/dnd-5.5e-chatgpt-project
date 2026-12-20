@@ -4492,13 +4492,53 @@ function renderEntityPopup() {
   return "";
 }
 
+function getLevelUpSpellLimits(className, nextLevel) {
+  const cls = String(className || "").toLowerCase();
+  const lvl = Math.max(2, Number(nextLevel) || 2);
+  if (cls.includes("wizard")) {
+    const maxCantrips = (lvl === 4 || lvl === 10) ? 1 : 0;
+    return { maxCantrips, maxSpells: 2 };
+  }
+  if (cls.includes("bard") || cls.includes("sorcerer") || cls.includes("warlock")) {
+    const maxCantrips = (lvl === 4 || lvl === 10 || lvl === 17) ? 1 : 0;
+    return { maxCantrips, maxSpells: 2 };
+  }
+  if (cls.includes("cleric") || cls.includes("druid")) {
+    const maxCantrips = (lvl === 4 || lvl === 10) ? 1 : 0;
+    return { maxCantrips, maxSpells: 2 };
+  }
+  if (cls.includes("paladin") || cls.includes("ranger") || cls.includes("artificer")) {
+    return { maxCantrips: 0, maxSpells: 2 };
+  }
+  return { maxCantrips: 0, maxSpells: 0 };
+}
+
 function toggleLevelUpCantrip(name) {
   const target = String(name || "").trim();
   if (!target) return;
+  const d = state.detail || {};
+  const ch = d.character || {};
+  const nextLevel = Math.max(2, (Number(ch.level) || 1) + 1);
+  const { maxCantrips } = getLevelUpSpellLimits(ch.class_name, nextLevel);
   const cur = Array.isArray(state.levelUpSelectedCantrips) ? [...state.levelUpSelectedCantrips] : [];
   const idx = cur.findIndex((x) => String(x).toLowerCase() === target.toLowerCase());
-  if (idx >= 0) cur.splice(idx, 1);
-  else cur.push(target);
+  if (idx >= 0) {
+    cur.splice(idx, 1);
+    state.levelUpSpellCapMsg = "";
+  } else {
+    if (maxCantrips <= 0) {
+      state.levelUpSpellCapMsg = `No new cantrips can be chosen at Level ${nextLevel} for ${ch.class_name || "this class"}.`;
+      render();
+      return;
+    }
+    if (cur.length >= maxCantrips) {
+      state.levelUpSpellCapMsg = `You can choose up to ${maxCantrips} cantrip${maxCantrips === 1 ? "" : "s"} at Level ${nextLevel}. Uncheck one first.`;
+      render();
+      return;
+    }
+    cur.push(target);
+    state.levelUpSpellCapMsg = "";
+  }
   state.levelUpSelectedCantrips = cur;
   render();
 }
@@ -4506,10 +4546,29 @@ function toggleLevelUpCantrip(name) {
 function toggleLevelUpSpell(name) {
   const target = String(name || "").trim();
   if (!target) return;
+  const d = state.detail || {};
+  const ch = d.character || {};
+  const nextLevel = Math.max(2, (Number(ch.level) || 1) + 1);
+  const { maxSpells } = getLevelUpSpellLimits(ch.class_name, nextLevel);
   const cur = Array.isArray(state.levelUpSelectedSpells) ? [...state.levelUpSelectedSpells] : [];
   const idx = cur.findIndex((x) => String(x).toLowerCase() === target.toLowerCase());
-  if (idx >= 0) cur.splice(idx, 1);
-  else cur.push(target);
+  if (idx >= 0) {
+    cur.splice(idx, 1);
+    state.levelUpSpellCapMsg = "";
+  } else {
+    if (maxSpells <= 0) {
+      state.levelUpSpellCapMsg = `No new spells can be chosen at Level ${nextLevel} for ${ch.class_name || "this class"}.`;
+      render();
+      return;
+    }
+    if (cur.length >= maxSpells) {
+      state.levelUpSpellCapMsg = `You can choose up to ${maxSpells} spell${maxSpells === 1 ? "" : "s"} at Level ${nextLevel}. Uncheck one first.`;
+      render();
+      return;
+    }
+    cur.push(target);
+    state.levelUpSpellCapMsg = "";
+  }
   state.levelUpSelectedSpells = cur;
   render();
 }
@@ -4851,14 +4910,21 @@ function renderLevelUpPopup() {
     `;
   } else if (step === 3) {
     const spellTab = state.levelUpSpellTab || "cantrips";
+    const { maxCantrips, maxSpells } = getLevelUpSpellLimits(ch.class_name, nextLevel);
     const knownCantrips = new Set((Array.isArray(res.cantrips) ? res.cantrips : []).map((s) => String(s || "").toLowerCase()));
     const knownSpells = new Set((Array.isArray(res.spellbook) ? res.spellbook : []).map((s) => String(s || "").toLowerCase()));
-    const selectedCantrips = Array.isArray(state.levelUpSelectedCantrips)
+    const rawCantrips = Array.isArray(state.levelUpSelectedCantrips)
       ? state.levelUpSelectedCantrips
       : (state.levelUpCantrip ? [state.levelUpCantrip] : []);
-    const selectedSpells = Array.isArray(state.levelUpSelectedSpells)
+    const selectedCantrips = rawCantrips
+      .filter((s) => !knownCantrips.has(String(s || "").toLowerCase()))
+      .slice(0, Math.max(0, maxCantrips));
+    const rawSpells = Array.isArray(state.levelUpSelectedSpells)
       ? state.levelUpSelectedSpells
       : (String(state.levelUpSpellbook || "").split(",").map((s) => s.trim()).filter(Boolean));
+    const selectedSpells = rawSpells
+      .filter((s) => !knownSpells.has(String(s || "").toLowerCase()))
+      .slice(0, Math.max(0, maxSpells));
     const cantripCatalog = [
       { name: "Minor Illusion", desc: "Sound or image sensory trick." },
       { name: "Prestidigitation", desc: "Minor utility & sensory effects." },
@@ -4872,7 +4938,7 @@ function renderLevelUpPopup() {
       { name: "Chill Touch", desc: "Necrotic touch + block healing." },
       { name: "Acid Splash", desc: "Save-based acid burst." },
       { name: "Blade Ward", desc: "Defensive ward cantrip." }
-    ];
+    ].filter((entry) => !knownCantrips.has(entry.name.toLowerCase()));
     const spellCatalogByLevel = [
       {
         level: "Level 1 Spells",
@@ -4926,54 +4992,63 @@ function renderLevelUpPopup() {
           { name: "Summon Construct", desc: "Conjure a construct ally." }
         ]
       }
-    ];
+    ]
+      .map((group) => ({
+        ...group,
+        spells: group.spells.filter((entry) => !knownSpells.has(entry.name.toLowerCase()))
+      }))
+      .filter((group) => group.spells.length > 0);
     const selCantripSet = new Set(selectedCantrips.map((s) => String(s).toLowerCase()));
     const selSpellSet = new Set(selectedSpells.map((s) => String(s).toLowerCase()));
+    const cantripAtMax = selectedCantrips.length >= maxCantrips;
+    const spellAtMax = selectedSpells.length >= maxSpells;
     stepBody = `
       <div style="font-weight:700; margin-bottom:6px;">Cantrips &amp; Spellbook Additions</div>
       <div class="row" style="gap:8px; margin-bottom:10px; flex-wrap:wrap; align-items:center;">
-        <button type="button" class="btn ${spellTab === "cantrips" ? "primary" : ""}" style="cursor:pointer;" onclick="state.levelUpSpellTab='cantrips'; render();">Cantrips (${selectedCantrips.length})</button>
-        <button type="button" class="btn ${spellTab === "spellbook" ? "primary" : ""}" style="cursor:pointer;" onclick="state.levelUpSpellTab='spellbook'; render();">Spellbook by Level (${selectedSpells.length})</button>
+        <button type="button" class="btn ${spellTab === "cantrips" ? "primary" : ""}" style="cursor:pointer;" onclick="state.levelUpSpellTab='cantrips'; state.levelUpSpellCapMsg=''; render();">Cantrips (${selectedCantrips.length}/${maxCantrips})</button>
+        <button type="button" class="btn ${spellTab === "spellbook" ? "primary" : ""}" style="cursor:pointer;" onclick="state.levelUpSpellTab='spellbook'; state.levelUpSpellCapMsg=''; render();">Spellbook by Level (${selectedSpells.length}/${maxSpells})</button>
       </div>
+      ${state.levelUpSpellCapMsg ? `<div class="tile-sub" style="color:#fcd34d; margin-bottom:8px;">${esc(state.levelUpSpellCapMsg)}</div>` : ""}
       ${spellTab === "cantrips" ? `
-        <div class="tile-sub" style="margin-bottom:8px;">All available cantrips—check any to add for Lv.${nextLevel}:</div>
-        <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; max-height:250px; overflow:auto; padding-right:2px;">
-          ${cantripCatalog.map((entry) => {
-            const key = entry.name.toLowerCase();
-            const isKnown = knownCantrips.has(key);
-            const isChecked = selCantripSet.has(key);
-            return `
-              <label data-spell="${esc(entry.name)}" style="display:block; cursor:pointer; padding:7px 9px; border-radius:8px; border:1px solid ${isChecked ? "rgba(245,158,11,0.75)" : "rgba(148,163,184,0.2)"}; background:${isChecked ? "rgba(245,158,11,0.12)" : "rgba(15,23,42,0.55)"}; ${isKnown ? "opacity:0.72;" : ""}" onclick="event.preventDefault(); toggleLevelUpCantrip(this.dataset.spell);">
-                <div class="row" style="justify-content:space-between; align-items:center; gap:6px;">
-                  <span class="row" style="gap:6px; align-items:center;">
-                    <input type="checkbox" ${isChecked ? "checked" : ""} tabindex="-1" style="pointer-events:none;" />
-                    <strong style="font-size:0.85rem;">${esc(entry.name)}</strong>
-                  </span>
-                  ${isKnown ? `<span class="badge" style="font-size:0.66rem;">Known</span>` : ""}
-                </div>
-                <div class="tile-sub" style="font-size:0.73rem; margin-top:3px; line-height:1.3;">${esc(entry.desc)}</div>
-              </label>
-            `;
-          }).join("")}
-        </div>
+        <div class="tile-sub" style="margin-bottom:8px;">Choose up to <strong>${maxCantrips}</strong> new cantrip${maxCantrips === 1 ? "" : "s"} for Lv.${nextLevel} (already-known cantrips hidden):</div>
+        ${cantripCatalog.length ? `
+          <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; max-height:250px; overflow:auto; padding-right:2px;">
+            ${cantripCatalog.map((entry) => {
+              const key = entry.name.toLowerCase();
+              const isChecked = selCantripSet.has(key);
+              const isLocked = !isChecked && cantripAtMax;
+              return `
+                <label data-spell="${esc(entry.name)}" style="display:block; cursor:${isLocked ? "not-allowed" : "pointer"}; padding:7px 9px; border-radius:8px; border:1px solid ${isChecked ? "rgba(245,158,11,0.75)" : "rgba(148,163,184,0.2)"}; background:${isChecked ? "rgba(245,158,11,0.12)" : "rgba(15,23,42,0.55)"}; ${isLocked ? "opacity:0.45;" : ""}" onclick="event.preventDefault(); toggleLevelUpCantrip(this.dataset.spell);">
+                  <div class="row" style="justify-content:space-between; align-items:center; gap:6px;">
+                    <span class="row" style="gap:6px; align-items:center;">
+                      <input type="checkbox" ${isChecked ? "checked" : ""} ${isLocked ? "disabled" : ""} tabindex="-1" style="pointer-events:none;" />
+                      <strong style="font-size:0.85rem;">${esc(entry.name)}</strong>
+                    </span>
+                  </div>
+                  <div class="tile-sub" style="font-size:0.73rem; margin-top:3px; line-height:1.3;">${esc(entry.desc)}</div>
+                </label>
+              `;
+            }).join("")}
+          </div>
+        ` : `<div class="empty">All available cantrips are already known.</div>`}
       ` : `
+        <div class="tile-sub" style="margin-bottom:8px;">Choose up to <strong>${maxSpells}</strong> new spell${maxSpells === 1 ? "" : "s"} across any level below (already-known spells hidden):</div>
         <div style="display:flex; flex-direction:column; gap:10px; max-height:260px; overflow:auto; padding-right:4px;">
-          ${spellCatalogByLevel.map((group) => `
+          ${spellCatalogByLevel.length ? spellCatalogByLevel.map((group) => `
             <div style="padding:8px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.2); background:rgba(15,23,42,0.5);">
               <div class="tile-sub" style="font-weight:700; color:#7dd3fc; margin-bottom:6px;">${esc(group.level)}</div>
               <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px;">
                 ${group.spells.map((entry) => {
                   const key = entry.name.toLowerCase();
-                  const isKnown = knownSpells.has(key);
                   const isChecked = selSpellSet.has(key);
+                  const isLocked = !isChecked && spellAtMax;
                   return `
-                    <label data-spell="${esc(entry.name)}" style="display:block; cursor:pointer; padding:6px 8px; border-radius:8px; border:1px solid ${isChecked ? "rgba(245,158,11,0.75)" : "rgba(148,163,184,0.2)"}; background:${isChecked ? "rgba(245,158,11,0.12)" : "rgba(15,23,42,0.65)"}; ${isKnown ? "opacity:0.72;" : ""}" onclick="event.preventDefault(); toggleLevelUpSpell(this.dataset.spell);">
+                    <label data-spell="${esc(entry.name)}" style="display:block; cursor:${isLocked ? "not-allowed" : "pointer"}; padding:6px 8px; border-radius:8px; border:1px solid ${isChecked ? "rgba(245,158,11,0.75)" : "rgba(148,163,184,0.2)"}; background:${isChecked ? "rgba(245,158,11,0.12)" : "rgba(15,23,42,0.65)"}; ${isLocked ? "opacity:0.45;" : ""}" onclick="event.preventDefault(); toggleLevelUpSpell(this.dataset.spell);">
                       <div class="row" style="justify-content:space-between; align-items:center; gap:6px;">
                         <span class="row" style="gap:6px; align-items:center;">
-                          <input type="checkbox" ${isChecked ? "checked" : ""} tabindex="-1" style="pointer-events:none;" />
+                          <input type="checkbox" ${isChecked ? "checked" : ""} ${isLocked ? "disabled" : ""} tabindex="-1" style="pointer-events:none;" />
                           <strong style="font-size:0.82rem;">${esc(entry.name)}</strong>
                         </span>
-                        ${isKnown ? `<span class="badge" style="font-size:0.64rem;">Known</span>` : ""}
                       </div>
                       <div class="tile-sub" style="font-size:0.72rem; margin-top:2px; line-height:1.25;">${esc(entry.desc)}</div>
                     </label>
@@ -4981,7 +5056,7 @@ function renderLevelUpPopup() {
                 }).join("")}
               </div>
             </div>
-          `).join("")}
+          `).join("") : `<div class="empty">All available spells are already in your spellbook.</div>`}
         </div>
       `}
     `;
