@@ -2417,17 +2417,25 @@ function renderDashboard() {
             const cons = consequenceOf(q);
             return `<div style="margin-bottom:5px; padding:4px 8px; border-radius:6px; background:${isFailed ? "rgba(239,68,68,0.08)" : "rgba(16,185,129,0.08)"}; font-size:0.82rem;">${titleHtml} <span class="badge" style="color:${accent}; border-color:${isFailed ? "rgba(248,113,113,0.45)" : "rgba(52,211,153,0.45)"};">${isFailed ? "Failed" : "Completed"}</span>${cons ? `<div style="color:${accent}; font-size:0.76rem; margin-top:2px;">Consequence: ${esc(cons)}</div>` : ""}</div>`;
           };
-          const miniBuckets = [
-            { key: "active", label: "Active", color: "#38bdf8", bg: "rgba(56,189,248,0.07)", items: activeQuests, empty: "No active quests" },
-            { key: "failed", label: "Failed", color: "#f87171", bg: "rgba(239,68,68,0.07)", items: failedQuests, empty: "No failed quests" },
-            { key: "completed", label: "Completed", color: "#6ee7b7", bg: "rgba(16,185,129,0.07)", items: completedQuests, empty: "No completed quests" }
-          ];
-          return miniBuckets.map((b) => `
-            <div style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.18); border-left:3px solid ${b.color}; background:${b.bg}; margin-bottom:8px;">
-              <div style="font-weight:700; font-size:0.82rem; color:${b.color}; margin-bottom:4px;">${esc(b.label)} (${b.items.length})</div>
-              ${b.items.length ? b.items.map((q) => renderMiniQuest(q, b.key)).join("") : `<div class="tile-sub" style="font-size:0.78rem;">${esc(b.empty)}</div>`}
+          const activeCard = `
+            <div style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.18); border-left:3px solid #38bdf8; background:rgba(56,189,248,0.07); margin-bottom:8px;">
+              <div style="font-weight:700; font-size:0.82rem; color:#38bdf8; margin-bottom:4px;">Active (${activeQuests.length})</div>
+              ${activeQuests.length ? activeQuests.map((q) => renderMiniQuest(q, "active")).join("") : '<div class="tile-sub" style="font-size:0.78rem;">No active quests</div>'}
             </div>
-          `).join("");
+          `;
+          const failedCard = `
+            <div style="padding:8px 10px; border-radius:8px; border:1px solid rgba(248,113,113,0.35); border-left:3px solid #f87171; background:rgba(239,68,68,0.07); min-width:0;">
+              <div style="font-weight:700; font-size:0.82rem; color:#f87171; margin-bottom:4px;">Failed (${failedQuests.length})</div>
+              ${failedQuests.length ? failedQuests.map((q) => renderMiniQuest(q, "failed")).join("") : '<div class="tile-sub" style="font-size:0.78rem;">No failed quests</div>'}
+            </div>
+          `;
+          const completedCard = `
+            <div style="padding:8px 10px; border-radius:8px; border:1px solid rgba(52,211,153,0.35); border-left:3px solid #6ee7b7; background:rgba(16,185,129,0.07); min-width:0;">
+              <div style="font-weight:700; font-size:0.82rem; color:#6ee7b7; margin-bottom:4px;">Completed (${completedQuests.length})</div>
+              ${completedQuests.length ? completedQuests.map((q) => renderMiniQuest(q, "completed")).join("") : '<div class="tile-sub" style="font-size:0.78rem;">No completed quests</div>'}
+            </div>
+          `;
+          return `${activeCard}<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:8px; align-items:start;">${completedCard}${failedCard}</div>`;
         })()}
       </div>
       <button type="button" class="card" style="display:block; width:100%; text-align:left; cursor:pointer; border-left:4px solid ${unresolvedSaves.length ? "var(--warn, #d97706)" : "var(--ok, #16a34a)"};" onclick="state.activeTab='logs'; render();">
@@ -3701,23 +3709,25 @@ function renderDashboard() {
             ? activeOrOtherQuests.map((q) => renderQuestRow(q, "active")).join("")
             : '<div class="empty">No active quests in this filter yet</div>'}
         </div>
-        <div class="card" style="margin-top:14px; border-top:3px solid #ef4444;">
-          <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
-            <h3 style="margin:0; color:#fca5a5;">Failed Quests (${failedQuests.length})</h3>
-            <span class="badge" style="border:1px solid rgba(248,113,113,0.5); background:rgba(239,68,68,0.14); color:#fca5a5;">Fallout Ledger</span>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:14px; margin-top:14px; align-items:start;">
+          <div class="card" style="margin:0; border-top:3px solid #10b981; min-width:0;">
+            <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+              <h3 style="margin:0; color:#6ee7b7;">Completed Quests (${completedQuests.length})</h3>
+              <span class="badge" style="border:1px solid rgba(52,211,153,0.45); background:rgba(16,185,129,0.12); color:#6ee7b7;">Archive Ledger</span>
+            </div>
+            ${completedQuests.length
+              ? completedQuests.map((q) => renderQuestRow(q, "completed")).join("")
+              : '<div class="empty">No completed quests in this filter yet</div>'}
           </div>
-          ${failedQuests.length
-            ? failedQuests.map((q) => renderQuestRow(q, "failed")).join("")
-            : '<div class="empty">No failed quests in this filter yet</div>'}
-        </div>
-        <div class="card" style="margin-top:14px; border-top:3px solid #10b981;">
-          <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
-            <h3 style="margin:0; color:#6ee7b7;">Completed Quests (${completedQuests.length})</h3>
-            <span class="badge" style="border:1px solid rgba(52,211,153,0.45); background:rgba(16,185,129,0.12); color:#6ee7b7;">Archive Ledger</span>
+          <div class="card" style="margin:0; border-top:3px solid #ef4444; min-width:0;">
+            <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+              <h3 style="margin:0; color:#fca5a5;">Failed Quests (${failedQuests.length})</h3>
+              <span class="badge" style="border:1px solid rgba(248,113,113,0.5); background:rgba(239,68,68,0.14); color:#fca5a5;">Fallout Ledger</span>
+            </div>
+            ${failedQuests.length
+              ? failedQuests.map((q) => renderQuestRow(q, "failed")).join("")
+              : '<div class="empty">No failed quests in this filter yet</div>'}
           </div>
-          ${completedQuests.length
-            ? completedQuests.map((q) => renderQuestRow(q, "completed")).join("")
-            : '<div class="empty">No completed quests in this filter yet</div>'}
         </div>
       `;
     }
