@@ -1369,26 +1369,49 @@ function onAdventureTierChange(tierKey, isLocked) {
   render();
 }
 
+function getArrayPoolForMethod(methodKey) {
+  const preset = getStatMethodsList().find((m) => m.method_key === methodKey) || null;
+  if (Array.isArray(preset?.fixed_array_json) && preset.fixed_array_json.length === 6) {
+    return preset.fixed_array_json.map((n) => Number(n));
+  }
+  if (methodKey === "avantris_array") return [18, 17, 16, 14, 12, 10];
+  if (methodKey === "high_fantasy_array") return [17, 16, 14, 13, 11, 8];
+  if (methodKey === "standard_array") return [15, 14, 13, 12, 10, 8];
+  return null;
+}
+
+function isArrayStatMethod(methodKey) {
+  const preset = getStatMethodsList().find((m) => m.method_key === methodKey) || null;
+  return preset?.method_family === "array" || Boolean(getArrayPoolForMethod(methodKey));
+}
+
+function assignArrayStatValue(abilityKey, newValue, isLocked) {
+  if (!state.setupForm || isLocked) return;
+  const f = state.setupForm;
+  const nextVal = Number(newValue);
+  if (!Number.isFinite(nextVal)) return;
+  const prevVal = Number(f.stats[abilityKey] ?? 10);
+  if (prevVal === nextVal) return;
+
+  // Swap with another ability that currently holds nextVal so the 6-value array stays intact
+  const donorKey = ABILITY_KEYS.find((k) => k !== abilityKey && Number(f.stats[k]) === nextVal);
+  f.stats[abilityKey] = nextVal;
+  if (donorKey) {
+    f.stats[donorKey] = prevVal;
+  }
+  render();
+}
+
 function applyStatMethodPreset(methodKey, isLocked) {
   if (!state.setupForm || isLocked) return;
   const f = state.setupForm;
   f.statMethod = methodKey;
   const preset = getStatMethodsList().find((m) => m.method_key === methodKey) || null;
-  const fixedArr = Array.isArray(preset?.fixed_array_json) && preset.fixed_array_json.length === 6
-    ? preset.fixed_array_json.map((n) => Number(n))
-    : null;
+  const fixedArr = getArrayPoolForMethod(methodKey);
 
   if (fixedArr) {
+    f.arrayPool = fixedArr.slice();
     ABILITY_KEYS.forEach((k, idx) => { f.stats[k] = fixedArr[idx]; });
-  } else if (methodKey === "standard_array") {
-    const vals = [15, 14, 13, 12, 10, 8];
-    ABILITY_KEYS.forEach((k, idx) => { f.stats[k] = vals[idx]; });
-  } else if (methodKey === "avantris_array") {
-    const vals = [18, 17, 16, 14, 12, 10];
-    ABILITY_KEYS.forEach((k, idx) => { f.stats[k] = vals[idx]; });
-  } else if (methodKey === "high_fantasy_array") {
-    const vals = [17, 16, 14, 13, 11, 8];
-    ABILITY_KEYS.forEach((k, idx) => { f.stats[k] = vals[idx]; });
   } else if (String(methodKey || "").startsWith("rolled_")) {
     const floor = Number(preset?.min_total_floor) || 0;
     const sets = [];
@@ -2134,7 +2157,7 @@ function renderSetup() {
 
       <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:8px;">
         <label>Ability Scores (Total: ${statTotal}${pbBudget ? ` · Points: ${pbSpent}/${pbBudget.pool}` : ""})</label>
-        <span class="badge">${pbBudget ? "Step +/- within pool" : "Click - / + to swap assigned scores"}</span>
+        <span class="badge">${pbBudget ? "Step +/- within pool" : (isArrayStatMethod(f.statMethod) ? "Pick from dropdown or bubbles (auto-swaps)" : "Click - / + to swap assigned scores")}</span>
       </div>
       ${String(f.statMethod || "").startsWith("rolled_") ? (() => {
         const sets = Array.isArray(f.rolledSets) && f.rolledSets.length ? f.rolledSets : [];
@@ -2150,24 +2173,65 @@ function renderSetup() {
           </div>
         `;
       })() : ""}
-      <div class="stat-slot-grid">
-        ${ABILITY_KEYS.map((k) => {
-          const val = Number(f.stats[k] ?? 10);
+      ${(() => {
+        const arrayPool = isArrayStatMethod(f.statMethod)
+          ? (Array.isArray(f.arrayPool) && f.arrayPool.length === 6 ? f.arrayPool : getArrayPoolForMethod(f.statMethod))
+          : null;
+        if (arrayPool) {
+          const remainingCounts = {};
+          arrayPool.forEach((n) => { remainingCounts[n] = (remainingCounts[n] || 0) + 1; });
+          ABILITY_KEYS.forEach((k) => {
+            const v = Number(f.stats[k]);
+            if (remainingCounts[v] > 0) remainingCounts[v] -= 1;
+          });
+          const uniquePool = Array.from(new Set(arrayPool)).sort((a, b) => b - a);
           return `
-            <div class="stat-slot-card">
-              <div class="stat-slot-header">
-                <span>${k.toUpperCase()}</span>
-                <span class="badge">${calcMod(val)}</span>
-              </div>
-              <div class="stat-stepper">
-                <button type="button" ${isLocked ? "disabled" : ""} onclick="adjustStat('${k}', -1, ${isLocked})">-</button>
-                <span class="stat-val">${val}</span>
-                <button type="button" ${isLocked ? "disabled" : ""} onclick="adjustStat('${k}', 1, ${isLocked})">+</button>
-              </div>
+            <div class="stat-slot-grid">
+              ${ABILITY_KEYS.map((k) => {
+                const val = Number(f.stats[k] ?? 10);
+                return `
+                  <div class="stat-slot-card">
+                    <div class="stat-slot-header">
+                      <span>${k.toUpperCase()}</span>
+                      <span class="badge">${calcMod(val)}</span>
+                    </div>
+                    <select ${isLocked ? "disabled" : ""} onchange="assignArrayStatValue('${k}', this.value, ${isLocked})" style="width:100%; margin:6px 0 8px; padding:6px 8px; border-radius:8px; background:#0d1118; color:var(--text); border:1px solid var(--border);">
+                      ${arrayPool.map((opt) => `<option value="${opt}" ${opt === val ? "selected" : ""}>${opt} (${calcMod(opt)})</option>`).join("")}
+                    </select>
+                    <div class="row" style="gap:4px; flex-wrap:wrap;">
+                      ${uniquePool.map((opt) => {
+                        const isCurrent = opt === val;
+                        const isUnused = (remainingCounts[opt] || 0) > 0;
+                        return `<button type="button" class="filter-chip ${isCurrent ? "active" : ""}" style="padding:2px 8px; font-size:0.78rem; ${!isCurrent && !isUnused ? "opacity:0.65;" : ""}" ${isLocked ? "disabled" : ""} onclick="assignArrayStatValue('${k}', ${opt}, ${isLocked})">${opt}</button>`;
+                      }).join("")}
+                    </div>
+                  </div>
+                `;
+              }).join("")}
             </div>
           `;
-        }).join("")}
-      </div>
+        }
+        return `
+          <div class="stat-slot-grid">
+            ${ABILITY_KEYS.map((k) => {
+              const val = Number(f.stats[k] ?? 10);
+              return `
+                <div class="stat-slot-card">
+                  <div class="stat-slot-header">
+                    <span>${k.toUpperCase()}</span>
+                    <span class="badge">${calcMod(val)}</span>
+                  </div>
+                  <div class="stat-stepper">
+                    <button type="button" ${isLocked ? "disabled" : ""} onclick="adjustStat('${k}', -1, ${isLocked})">-</button>
+                    <span class="stat-val">${val}</span>
+                    <button type="button" ${isLocked ? "disabled" : ""} onclick="adjustStat('${k}', 1, ${isLocked})">+</button>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+      })()}
     </div>
     <div class="row" style="justify-content:space-between;">
       <button onclick="state.setupTab='background'; render();">← Back to Background &amp; Feat</button>
