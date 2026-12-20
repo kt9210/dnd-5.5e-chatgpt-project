@@ -1555,12 +1555,32 @@ function renderTileGroup(title, list) {
 }
 
 function renderOverview() {
-  const g = state.campaignsGrouped;
+  const g = state.campaignsGrouped || {};
+  const active = Array.isArray(g.active) ? g.active : [];
+  const paused = Array.isArray(g.paused) ? g.paused : [];
+  const archived = Array.isArray(g.archived_and_completed) ? g.archived_and_completed : [];
+  const totalCount = active.length + paused.length + archived.length;
+
+  const emptyCampaignsBanner = totalCount === 0
+    ? `
+      <div class="card" style="border-color: var(--accent); margin-bottom: 14px;">
+        <div class="row" style="justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+          <div>
+            <h3 style="margin:0 0 4px;">No Campaigns Yet</h3>
+            <div class="tile-sub">Start a new D&amp;D 5.5e campaign to pick your world, Adventure Path, hook, and character sheet.</div>
+          </div>
+          <button type="button" class="primary" onclick="openNewCampaignModal();">+ New Campaign</button>
+        </div>
+      </div>
+    `
+    : "";
+
   document.getElementById("app").innerHTML = `
+    ${emptyCampaignsBanner}
     ${renderNewCampaignPanel()}
-    ${renderTileGroup("Active Campaigns", g.active)}
-    ${renderTileGroup("Paused Campaigns", g.paused)}
-    ${renderTileGroup("Archived & Completed", g.archived_and_completed)}
+    ${renderTileGroup("Active Campaigns", active)}
+    ${renderTileGroup("Paused Campaigns", paused)}
+    ${renderTileGroup("Archived & Completed", archived)}
   `;
 }
 
