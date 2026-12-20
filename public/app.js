@@ -1881,6 +1881,7 @@ function renderSetup() {
               <div class="visual-card-head">
                 ${renderArtThumb("", sp.display_name, "species", "sm")}
                 <div class="visual-card-title">${esc(sp.display_name)}</div>
+                <button type="button" class="filter-chip" onclick="event.stopPropagation(); openSpeciesReader('${esc(sp.species_key || sp.display_name)}', '${esc(sp.display_name)}');">Pop Up \u2197</button>
               </div>
               <div class="visual-card-sub">${esc(sp.blurb || sp.summary || "")}</div>
               <div class="visual-card-meta">
@@ -4656,6 +4657,214 @@ function closeApReader() {
   render();
 }
 
+const SPECIES_SUBSPECIES_CATALOG = {
+  elf: [
+    {
+      key: "high_elf",
+      name: "High Elf",
+      label: "Elf — High Elf",
+      art: "/species/high_elf.webp",
+      blurb: "Arcane-touched scholar-nobles with silver-lit eyes, sigil-trimmed robes, and a quiet, commanding poise."
+    },
+    {
+      key: "wood_elf",
+      name: "Wood Elf",
+      label: "Elf — Wood Elf",
+      art: "/species/wood_elf.webp",
+      blurb: "Canopy-born scouts with moss-toned garb, weathered bows, and alert, unhurried eyes."
+    },
+    {
+      key: "drow",
+      name: "Drow",
+      label: "Elf — Drow",
+      art: "/species/drow.webp",
+      blurb: "Underdark-born tacticians with pale skin, stark hair, obsidian or spider-silk trim, and razor-sharp poise."
+    }
+  ],
+  gnome: [
+    {
+      key: "forest_gnome",
+      name: "Forest Gnome",
+      label: "Gnome — Forest Gnome",
+      art: "/species/forest_gnome.webp",
+      blurb: "Woodland illusionists with leaf-cloaked gear, small glowing trinkets, and a mischievous grin."
+    },
+    {
+      key: "rock_gnome",
+      name: "Rock Gnome",
+      label: "Gnome — Rock Gnome",
+      art: "/species/rock_gnome.webp",
+      blurb: "Brass-stained tinkerers with goggles, clockwork tools, and soot-smudged hands."
+    }
+  ],
+  tiefling: [
+    {
+      key: "abyssal_tiefling",
+      name: "Abyssal Tiefling",
+      label: "Tiefling — Abyssal",
+      art: "/species/abyssal_tiefling.webp",
+      blurb: "Chaotic fiend-blooded casters with jagged horns, spark-flecked skin, and volatile energy."
+    },
+    {
+      key: "chthonic_tiefling",
+      name: "Chthonic Tiefling",
+      label: "Tiefling — Chthonic",
+      art: "/species/chthonic_tiefling.webp",
+      blurb: "Underworld-marked travelers with pale or ash-toned skin, grave-iron accents, and calm intensity."
+    },
+    {
+      key: "infernal_tiefling",
+      name: "Infernal Tiefling",
+      label: "Tiefling — Infernal",
+      art: "/species/infernal_tiefling.webp",
+      blurb: "Hellfire-lined operatives with swept horns, crimson-gold trim, and composed authority."
+    }
+  ],
+  genasi: [
+    {
+      key: "air_genasi",
+      name: "Air Genasi",
+      label: "Genasi — Air",
+      art: "/species/air_genasi.webp",
+      blurb: "Wind-swept nomads with flowing, draft-like hair, pale sky-blue skin, and a weightless stance."
+    },
+    {
+      key: "earth_genasi",
+      name: "Earth Genasi",
+      label: "Genasi — Earth",
+      art: "/species/earth_genasi.webp",
+      blurb: "Stone-grained guardians with fractured slate accents, mossy seams, and an immovable presence."
+    },
+    {
+      key: "fire_genasi",
+      name: "Fire Genasi",
+      label: "Genasi — Fire",
+      art: "/species/fire_genasi.webp",
+      blurb: "Ember-veined strikers with flickering crown-sparks, bronze armor, and intense heat."
+    },
+    {
+      key: "water_genasi",
+      name: "Water Genasi",
+      label: "Genasi — Water",
+      art: "/species/water_genasi.webp",
+      blurb: "Tide-marked wayfarers with sea-glass skin, drifting fins or hair, and fluid posture."
+    }
+  ],
+  dhampir_reborn: [
+    {
+      key: "dhampir",
+      name: "Dhampir",
+      label: "Dhampir",
+      art: "/species/dhampir.webp",
+      blurb: "Fanged, dusk-haunted hunters with porcelain pallor, crimson accents, and predatory stillness."
+    },
+    {
+      key: "reborn",
+      name: "Reborn",
+      label: "Reborn",
+      art: "/species/reborn.webp",
+      blurb: "Stitched or bone-ash returnees with hollow-lit eyes, relic bindings, and eerie calm."
+    }
+  ],
+  mapach_corvum: [
+    {
+      key: "mapach",
+      name: "Mapach",
+      label: "Mapach",
+      art: "/species/mapach.webp",
+      blurb: "Mask-faced raccoon scavengers with nimble paws, patchwork satchels, and sharp street smarts."
+    },
+    {
+      key: "corvum",
+      name: "Corvum",
+      label: "Corvum",
+      art: "/species/corvum.webp",
+      blurb: "Feather-cloaked corvid folk with dark plumage, trinket-braided talismans, and watchful eyes."
+    }
+  ]
+};
+
+function openSpeciesReader(speciesKey, displayName = "") {
+  state.speciesDetailKey = speciesKey || displayName || null;
+  if (displayName) state.speciesDetailTitle = displayName;
+  render();
+}
+
+function closeSpeciesReader() {
+  state.speciesDetailKey = null;
+  state.speciesDetailTitle = "";
+  render();
+}
+
+function selectSpeciesFromReader(speciesLabel) {
+  if (state.setupForm) {
+    state.setupForm.speciesName = speciesLabel;
+  }
+  closeSpeciesReader();
+}
+
+function renderSpeciesReaderOverlay() {
+  if (!state.speciesDetailKey) return "";
+  const speciesList = state.presets?.preset_species || [];
+  const keyLower = String(state.speciesDetailKey).toLowerCase();
+  const meta = speciesList.find(
+    (sp) => (sp.species_key && String(sp.species_key).toLowerCase() === keyLower)
+      || (sp.display_name && sp.display_name.toLowerCase() === keyLower)
+  );
+  const title = state.speciesDetailTitle || meta?.display_name || state.speciesDetailKey;
+  const resolvedKey = (meta?.species_key || keyLower).replace(/[^a-z0-9]+/g, "_");
+  const subList = SPECIES_SUBSPECIES_CATALOG[resolvedKey] || [];
+  const traits = Array.isArray(meta?.traits_json) ? meta.traits_json : [];
+  const heroArt = resolveSpeciesArtPath(resolvedKey || title) || "/worlds/homebrew-default.webp";
+  const blurb = meta?.blurb || meta?.summary || "5.5e character species ready for table play.";
+  const isLocked = Boolean(state.campaign?.id && state.setupLocked);
+
+  const subCardsHtml = subList.length
+    ? `<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-top:10px;">
+        ${subList.map((sub) => `
+          <div style="padding:12px; border-radius:12px; background:rgba(255,255,255,0.03); border:1px solid rgba(212,175,55,0.22); display:flex; flex-direction:column; gap:8px;">
+            <div style="width:100%; aspect-ratio:16/10; border-radius:8px; overflow:hidden; background:#0d1118;">
+              <img src="${esc(sub.art)}" alt="${esc(sub.name)}" style="width:100%; height:100%; object-fit:cover; object-position:center 20%; display:block;" />
+            </div>
+            <div style="font-weight:700; font-size:0.98rem;">${esc(sub.name)}</div>
+            <div class="tile-sub" style="color:var(--text); line-height:1.45;">${esc(sub.blurb)}</div>
+            ${!isLocked ? `<button type="button" class="btn" style="margin-top:auto; cursor:pointer;" onclick="selectSpeciesFromReader('${esc(sub.label)}');">Select ${esc(sub.name)}</button>` : ""}
+          </div>
+        `).join("")}
+      </div>`
+    : `<div class="tile-sub" style="color:var(--text); margin-top:6px;">Single-lineage species in 5.5e — no separate subspecies variants to split out.</div>`;
+
+  return `
+    <div style="position:fixed; inset:0; z-index:999; background:rgba(7,9,14,0.84); backdrop-filter:blur(6px); overflow-y:auto; padding:24px 16px;" onclick="closeSpeciesReader();">
+      <div class="card" style="max-width:860px; margin:0 auto; padding:20px; border:1px solid rgba(212,175,55,0.35); background:#121620;" onclick="event.stopPropagation();">
+        <div class="row" style="justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:14px;">
+          <div>
+            <div class="badge info" style="margin-bottom:6px;">5.5e Species Dossier</div>
+            <h3 style="margin:0;">${esc(title)}</h3>
+          </div>
+          <button type="button" class="btn" style="cursor:pointer;" onclick="closeSpeciesReader();">Close</button>
+        </div>
+        <div style="width:100%; max-height:260px; border-radius:12px; overflow:hidden; margin-bottom:14px; background:#0b0e14;">
+          <img src="${esc(heroArt)}" alt="${esc(title)}" style="width:100%; height:260px; object-fit:cover; object-position:center 20%; display:block;" />
+        </div>
+        <p style="margin:0 0 12px; line-height:1.55;">${esc(blurb)}</p>
+        <div class="row" style="gap:6px; flex-wrap:wrap; margin-bottom:16px;">
+          <span class="badge">${esc(meta?.size_category || "Medium")}</span>
+          <span class="badge">${esc(meta?.speed_ft || 30)} ft</span>
+          ${traits.map((t) => `<span class="badge">${esc(t)}</span>`).join("")}
+        </div>
+        <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:14px;">
+          <div class="row" style="justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong>Subspecies &amp; Lineages (${subList.length || 1})</strong>
+            ${!isLocked ? `<button type="button" class="primary" style="cursor:pointer;" onclick="selectSpeciesFromReader('${esc(title)}');">Use ${esc(title)}</button>` : ""}
+          </div>
+          ${subCardsHtml}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function openWorldReader(worldKey, title = "") {
   state.worldDetailKey = worldKey || title || null;
   if (title) state.worldDetailTitle = title;
@@ -6495,6 +6704,8 @@ function render() {
   if (host) {
     const worldOverlay = renderWorldReaderOverlay();
     if (worldOverlay) host.insertAdjacentHTML("beforeend", worldOverlay);
+    const speciesOverlay = renderSpeciesReaderOverlay();
+    if (speciesOverlay) host.insertAdjacentHTML("beforeend", speciesOverlay);
     const apOverlay = renderApReaderOverlay();
     if (apOverlay) host.insertAdjacentHTML("beforeend", apOverlay);
     const entityPopup = renderEntityPopup();
