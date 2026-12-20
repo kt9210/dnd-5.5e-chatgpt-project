@@ -2528,9 +2528,32 @@ function renderDashboard() {
       if (cat === "currency") return "currency";
       return cat;
     };
+    const resolvePrimaryInvCat = (it) => {
+      const rawCat = String(it?.item_category || "").toLowerCase().trim();
+      const name = String(it?.item_name || "").toLowerCase().trim();
+      const hay = `${rawCat} ${name}`;
+      if (/\b(shield|aegis|buckler|plate|mail|breastplate|hauberk|helm|helmet|gauntlets|bracers)\b/.test(hay) && !/\b(potion|scroll|ring)\b/.test(name)) {
+        return "armor";
+      }
+      if (/\b(sunblade|sword|blade|longsword|greatsword|dagger|halberd|axe|greataxe|mace|hammer|warhammer|spear|bow|crossbow|rapier|glaive|lance|flail)\b/.test(hay)) {
+        return "weapon";
+      }
+      if (/\b(potion|draught|elixir|antitoxin|salve|ration|food|drink|tea)\b/.test(hay)) {
+        return "consumable";
+      }
+      if (/\b(cloak|mantle|ring|amulet|talisman|wand|staff|rod|scroll|orb|focus|grimoire|spellbook|astrolabe)\b/.test(hay)) {
+        return "arcane";
+      }
+      if (rawCat === "currency" || /\b(gp|sp|cp|gold|silver|copper|coin|ledger|charter)\b/.test(rawCat)) {
+        return "currency";
+      }
+      const base = normalizeInvCat(rawCat);
+      if (base === "gear" && /\b(ingot|shard|pearl|ore|gem|trade)\b/.test(name)) return "special";
+      return base;
+    };
     const filteredInvItems = activeInvTab === "all"
       ? invItems
-      : invItems.filter((it) => normalizeInvCat(it.item_category) === activeInvTab);
+      : invItems.filter((it) => resolvePrimaryInvCat(it) === activeInvTab);
 
     const isMilestone = String(ws.progression_mode || "milestone").toLowerCase() === "milestone";
     const slotsObj = (ch.spell_slots_json && typeof ch.spell_slots_json === "object") ? ch.spell_slots_json : {};
@@ -3010,7 +3033,7 @@ function renderDashboard() {
           ${invCategoryTabs.map(([key, label]) => {
             const count = key === "all"
               ? invItems.length
-              : invItems.filter((it) => normalizeInvCat(it.item_category) === key).length;
+              : invItems.filter((it) => resolvePrimaryInvCat(it) === key).length;
             const isActive = activeInvTab === key;
             const tabColorMap = {
               weapon: "border-color:rgba(239,68,68,0.55); color:#fca5a5; background:rgba(239,68,68,0.12);",
@@ -3075,7 +3098,7 @@ function renderDashboard() {
                 return "background:rgba(148,163,184,0.16); color:#cbd5e1; border:1px solid rgba(148,163,184,0.35);";
               };
               const isEquippableItem = (it) => {
-                const cat = normalizeInvCat(it?.item_category);
+                const cat = resolvePrimaryInvCat(it);
                 if (["weapon", "armor"].includes(cat)) return true;
                 const raw = String(it?.item_category || "").toLowerCase();
                 return /\b(shield|cloak|ring|amulet|boots|gauntlets|gloves|helm|circlet|wondrous|focus|belt|bracers|robe|staff|wand)\b/.test(raw);
@@ -3084,7 +3107,7 @@ function renderDashboard() {
               const seenMap = new Map();
               for (const it of filteredInvItems) {
                 const normName = String(it?.item_name || "").trim().toLowerCase();
-                const normCat = normalizeInvCat(it?.item_category);
+                const normCat = resolvePrimaryInvCat(it);
                 const key = `${normName}::${normCat}`;
                 if (!seenMap.has(key)) {
                   const copy = { ...it, quantity: Number(it?.quantity ?? 1) };
@@ -3098,13 +3121,13 @@ function renderDashboard() {
                   if (!prev.notes && it?.notes) prev.notes = it.notes;
                 }
               }
-              const renderInvRow = (it) => {
+              const renderInvRow = (it, hideTypeBadge = false) => {
                 const parts = [];
                 if (Number(it.value_gp) > 0) parts.push(`${esc(it.value_gp)} gp`);
                 if (Number(it.value_sp) > 0) parts.push(`${esc(it.value_sp)} sp`);
                 if (Number(it.value_cp) > 0) parts.push(`${esc(it.value_cp)} cp`);
                 const desc = resolveItemDescription(it);
-                const cat = String(it.item_category || "gear").toLowerCase();
+                const cat = resolvePrimaryInvCat(it);
                 const isEquipped = Boolean(it.is_equipped);
                 const isAttuned = Boolean(it.is_attuned);
                 const equippable = isEquippableItem(it);
@@ -3114,13 +3137,16 @@ function renderDashboard() {
                 const attuneBadge = isAttuned
                   ? `<span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.45);">Attuned</span>`
                   : "";
+                const typeBadge = hideTypeBadge
+                  ? ""
+                  : ` <span class="badge" style="${categoryBadgeStyle(cat)}">${esc(formatCategoryLabel(cat))}</span>`;
                 const equipControl = equippable
                   ? `<button type="button" class="subtab-btn ${isEquipped ? "active" : ""}" style="cursor:pointer; font-size:0.75rem; padding:3px 8px;" onclick="toggleInventoryEquipped('${esc(it.id)}', ${!isEquipped});">${isEquipped ? "Unequip" : "Equip"}</button>`
                   : "";
-                return `<div style="margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid rgba(148,163,184,0.12);"><div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;"><div><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity ?? 1)} <span class="badge" style="${categoryBadgeStyle(cat)}">${esc(formatCategoryLabel(cat))}</span> ${statusBadge}${attuneBadge ? ` ${attuneBadge}` : ""}${parts.length ? ` · ${parts.join(", ")}` : ""}</div>${equipControl}</div><div class="tile-sub" style="margin-top:2px;">${esc(desc)}</div></div>`;
+                return `<div style="margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid rgba(148,163,184,0.12);"><div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;"><div><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity ?? 1)}${typeBadge} ${statusBadge}${attuneBadge ? ` ${attuneBadge}` : ""}${parts.length ? ` · ${parts.join(", ")}` : ""}</div>${equipControl}</div><div class="tile-sub" style="margin-top:2px;">${esc(desc)}</div></div>`;
               };
               if (activeInvTab !== "all") {
-                return dedupedItems.map(renderInvRow).join("");
+                return dedupedItems.map((it) => renderInvRow(it, true)).join("");
               }
               const groupOrder = [
                 ["weapon", "Weapons"],
@@ -3134,7 +3160,7 @@ function renderDashboard() {
               ];
               const groups = new Map(groupOrder.map(([k]) => [k, []]));
               for (const it of dedupedItems) {
-                const k = normalizeInvCat(it.item_category);
+                const k = resolvePrimaryInvCat(it);
                 if (!groups.has(k)) groups.set(k, []);
                 groups.get(k).push(it);
               }
@@ -3142,7 +3168,7 @@ function renderDashboard() {
                 .filter(([, items]) => items.length > 0)
                 .map(([k, items]) => {
                   const title = groupOrder.find(([key]) => key === k)?.[1] || formatCategoryLabel(k);
-                  return `<div style="margin-bottom:12px; padding:10px 12px; border-radius:8px; border:1px solid rgba(148,163,184,0.18); background:rgba(15,23,42,0.35);"><div style="font-weight:700; font-size:0.84rem; color:#e2e8f0; margin-bottom:8px;">${esc(title)} <span class="badge" style="margin-left:4px;">${items.length}</span></div>${items.map(renderInvRow).join("")}</div>`;
+                  return `<div style="margin-bottom:12px; padding:10px 12px; border-radius:8px; border:1px solid rgba(148,163,184,0.18); background:rgba(15,23,42,0.35);"><div style="font-weight:700; font-size:0.84rem; color:#e2e8f0; margin-bottom:8px;">${esc(title)} <span class="badge" style="margin-left:4px;">${items.length}</span></div>${items.map((it) => renderInvRow(it, true)).join("")}</div>`;
                 }).join("");
             })()
           : `<div class="empty">${activeInvTab === "all" ? "No inventory items recorded yet" : "No items in this category"}</div>`}
