@@ -4518,7 +4518,13 @@ async function commitLevelUpWizard(campaignId) {
   const nextMaxHp = baseMaxHp + hpGain;
   const nextCurHp = Math.min(nextMaxHp, baseCurHp + hpGain);
 
-  const asiChoice = state.levelUpAsiChoice || "int_plus_2";
+  const asiMode = state.levelUpAsiMode || "asi";
+  const asiPrimary = state.levelUpAsiPrimary || "int";
+  const asiSecondary = state.levelUpAsiSecondary || "int";
+  const asiChoice = state.levelUpAsiChoice || "asi_int_2";
+  const featChoice = state.levelUpFeatChoice || "war_caster";
+  const featAbility = state.levelUpFeatAbility || "int";
+
   const abilities = {
     str_score: Number(ch.str_score ?? ch.base_str ?? 10),
     dex_score: Number(ch.dex_score ?? ch.base_dex ?? 10),
@@ -4528,12 +4534,43 @@ async function commitLevelUpWizard(campaignId) {
     cha_score: Number(ch.cha_score ?? ch.base_cha ?? 10)
   };
   const feats = Array.isArray(res.feats) ? [...res.feats] : [];
-  if (asiChoice === "int_plus_2") abilities.int_score += 2;
-  else if (asiChoice === "fey_touched") {
-    abilities.int_score += 1;
-    if (!feats.includes("Fey-Touched (5.5e)")) feats.push("Fey-Touched (5.5e)");
-  } else if (asiChoice === "war_caster") {
-    if (!feats.includes("War Caster (5.5e)")) feats.push("War Caster (5.5e)");
+  const abKeyMap = { str: "str_score", dex: "dex_score", con: "con_score", int: "int_score", wis: "wis_score", cha: "cha_score" };
+  let asiSummaryLabel = "";
+  if (asiMode === "asi") {
+    if (asiChoice === "split_1_1") {
+      const k1 = abKeyMap[asiPrimary] || "int_score";
+      const k2 = abKeyMap[asiSecondary] || "dex_score";
+      abilities[k1] += 1;
+      abilities[k2] += 1;
+      asiSummaryLabel = `ASI: +1 ${asiPrimary.toUpperCase()} / +1 ${asiSecondary.toUpperCase()}`;
+    } else {
+      const abCode = asiChoice.replace(/^asi_/, "").replace(/_2$/, "");
+      const k = abKeyMap[abCode] || "int_score";
+      abilities[k] += 2;
+      asiSummaryLabel = `ASI: +2 ${abCode.toUpperCase()}`;
+    }
+  } else {
+    const featMap = {
+      war_caster: { name: "War Caster (5.5e)", halfStat: null },
+      fey_touched: { name: "Fey-Touched (5.5e)", halfStat: true },
+      shadow_touched: { name: "Shadow-Touched (5.5e)", halfStat: true },
+      telekinetic: { name: "Telekinetic (5.5e)", halfStat: true },
+      telepathic: { name: "Telepathic (5.5e)", halfStat: true },
+      resilient: { name: "Resilient (5.5e)", halfStat: true },
+      elemental_adept: { name: "Elemental Adept (5.5e)", halfStat: false },
+      ritual_caster: { name: "Ritual Caster (5.5e)", halfStat: false },
+      alert: { name: "Alert (5.5e)", halfStat: false },
+      lucky: { name: "Lucky (5.5e)", halfStat: false },
+      inspiring_leader: { name: "Inspiring Leader (5.5e)", halfStat: false },
+      tough: { name: "Tough (5.5e)", halfStat: false }
+    };
+    const picked = featMap[featChoice] || featMap.war_caster;
+    if (picked.halfStat) {
+      const k = abKeyMap[featAbility] || "int_score";
+      abilities[k] += 1;
+    }
+    if (!feats.includes(picked.name)) feats.push(picked.name);
+    asiSummaryLabel = picked.halfStat ? `Feat: ${picked.name} (+1 ${featAbility.toUpperCase()})` : `Feat: ${picked.name}`;
   }
 
   const spellbook = Array.isArray(res.spellbook) ? [...res.spellbook] : [];
@@ -4566,7 +4603,8 @@ async function commitLevelUpWizard(campaignId) {
       to: nextLevel,
       hp_method: hpMethod,
       hp_gain: hpGain,
-      asi_choice: asiChoice,
+      asi_choice: asiMode === "asi" ? asiChoice : `feat:${featChoice}`,
+      asi_summary: asiSummaryLabel,
       cantrip: newCantrip || null,
       spellbook_added: extraSpells,
       applied_at: new Date().toISOString()
@@ -4600,7 +4638,7 @@ async function commitLevelUpWizard(campaignId) {
       body: JSON.stringify({
         entry_type: "level_up",
         title: `Leveled up to Level ${nextLevel}`,
-        summary: `${ch.character_name || "PC"} advanced from Lv.${curLevel} to Lv.${nextLevel} (+${hpGain} HP via ${hpMethod === "roll" ? "roll" : "average"}, ${asiChoice.replace(/_/g, " ")}${newCantrip ? `, +cantrip ${newCantrip}` : ""}${extraSpells.length ? `, +spells: ${extraSpells.join(", ")}` : ""}).`
+        summary: `${ch.character_name || "PC"} advanced from Lv.${curLevel} to Lv.${nextLevel} (+${hpGain} HP via ${hpMethod === "roll" ? "roll" : "average"}, ${asiSummaryLabel}${newCantrip ? `, +cantrip ${newCantrip}` : ""}${extraSpells.length ? `, +spells: ${extraSpells.join(", ")}` : ""}).`
       })
     }).catch(() => {});
 
@@ -4663,15 +4701,90 @@ function renderLevelUpPopup() {
       </div>
     `;
   } else if (step === 2) {
-    const curInt = Number(ch.int_score ?? ch.base_int ?? 10);
+    const asiMode = state.levelUpAsiMode || "asi";
+    const asiChoice = state.levelUpAsiChoice || "asi_int_2";
+    const asiPrimary = state.levelUpAsiPrimary || "int";
+    const asiSecondary = state.levelUpAsiSecondary || "dex";
+    const featChoice = state.levelUpFeatChoice || "war_caster";
+    const featAbility = state.levelUpFeatAbility || "int";
+    const abilityEntries = [
+      ["str", "STR", Number(ch.str_score ?? ch.base_str ?? 10)],
+      ["dex", "DEX", Number(ch.dex_score ?? ch.base_dex ?? 10)],
+      ["con", "CON", Number(ch.con_score ?? ch.base_con ?? 10)],
+      ["int", "INT", Number(ch.int_score ?? ch.base_int ?? 10)],
+      ["wis", "WIS", Number(ch.wis_score ?? ch.base_wis ?? 10)],
+      ["cha", "CHA", Number(ch.cha_score ?? ch.base_cha ?? 10)]
+    ];
+    const featCatalog = [
+      { id: "war_caster", name: "War Caster", tag: "General", halfStat: false, desc: "Advantage on concentration saves, somatic casting with hands full, reactive spell." },
+      { id: "fey_touched", name: "Fey-Touched", tag: "+1 Ability", halfStat: true, desc: "Misty Step + 1st-level divination/enchantment spell (1/long rest)." },
+      { id: "shadow_touched", name: "Shadow-Touched", tag: "+1 Ability", halfStat: true, desc: "Invisibility + 1st-level illusion/necromancy spell (1/long rest)." },
+      { id: "telekinetic", name: "Telekinetic", tag: "+1 Ability", halfStat: true, desc: "Invisible Mage Hand + bonus-action 5 ft shove/pull." },
+      { id: "telepathic", name: "Telepathic", tag: "+1 Ability", halfStat: true, desc: "One-way telepathy + Detect Thoughts (1/long rest)." },
+      { id: "resilient", name: "Resilient", tag: "+1 Ability", halfStat: true, desc: "Gain proficiency in one chosen saving throw." },
+      { id: "elemental_adept", name: "Elemental Adept", tag: "General", halfStat: false, desc: "Spells ignore resistance to one damage type; 1s become 2s." },
+      { id: "ritual_caster", name: "Ritual Caster", tag: "General", halfStat: false, desc: "Cast ritual spells from a prepared/known list." },
+      { id: "alert", name: "Alert", tag: "Origin / General", halfStat: false, desc: "Add Proficiency Bonus to Initiative; swap initiative with an ally." },
+      { id: "lucky", name: "Lucky", tag: "Origin / General", halfStat: false, desc: "Luck Points equal to Proficiency Bonus for Advantage/Disadvantage." },
+      { id: "inspiring_leader", name: "Inspiring Leader", tag: "General", halfStat: false, desc: "Grant temporary HP to allies after a short or long rest." },
+      { id: "tough", name: "Tough", tag: "Origin / General", halfStat: false, desc: "+2 Max HP per character level." }
+    ];
+    const pickedFeat = featCatalog.find((f) => f.id === featChoice) || featCatalog[0];
+
     stepBody = `
       <div style="font-weight:700; margin-bottom:6px;">Ability Score Improvement or 5.5e Feat</div>
-      <div class="tile-sub" style="margin-bottom:10px;">Current INT: <strong>${curInt}</strong>. Choose how to spend your advancement boon:</div>
-      <div style="display:flex; flex-direction:column; gap:8px;">
-        <label class="row" style="gap:8px; align-items:center; cursor:pointer;"><input type="radio" name="luAsi" ${asiChoice === "int_plus_2" ? "checked" : ""} onchange="state.levelUpAsiChoice='int_plus_2'; render();" /> <span><strong>+2 Intelligence</strong> (${curInt} → ${curInt + 2})</span></label>
-        <label class="row" style="gap:8px; align-items:center; cursor:pointer;"><input type="radio" name="luAsi" ${asiChoice === "fey_touched" ? "checked" : ""} onchange="state.levelUpAsiChoice='fey_touched'; render();" /> <span><strong>Feat: Fey-Touched (5.5e)</strong> (+1 INT → ${curInt + 1}, Misty Step + 1st-level spell)</span></label>
-        <label class="row" style="gap:8px; align-items:center; cursor:pointer;"><input type="radio" name="luAsi" ${asiChoice === "war_caster" ? "checked" : ""} onchange="state.levelUpAsiChoice='war_caster'; render();" /> <span><strong>Feat: War Caster (5.5e)</strong> (Advantage on concentration &amp; somatic casting)</span></label>
+      <div class="row" style="gap:8px; margin-bottom:12px;">
+        <button type="button" class="btn ${asiMode === "asi" ? "primary" : ""}" style="cursor:pointer;" onclick="state.levelUpAsiMode='asi'; render();">Ability Score Improvement (+2)</button>
+        <button type="button" class="btn ${asiMode === "feat" ? "primary" : ""}" style="cursor:pointer;" onclick="state.levelUpAsiMode='feat'; render();">5.5e Feat</button>
       </div>
+      ${asiMode === "asi" ? `
+        <div class="tile-sub" style="margin-bottom:8px;">All 6 abilities are selectable—no class-only filter:</div>
+        <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; margin-bottom:10px;">
+          ${abilityEntries.map(([code, abbr, val]) => `
+            <label class="row" style="gap:6px; align-items:center; cursor:pointer; padding:6px 8px; border-radius:8px; border:1px solid rgba(148,163,184,0.2); background:rgba(15,23,42,0.55);">
+              <input type="radio" name="luAsi" ${asiChoice === `asi_${code}_2` ? "checked" : ""} onchange="state.levelUpAsiChoice='asi_${code}_2'; render();" />
+              <span><strong>+2 ${abbr}</strong> (${val} → ${val + 2})</span>
+            </label>
+          `).join("")}
+        </div>
+        <div style="padding:8px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.2); background:rgba(15,23,42,0.45);">
+          <label class="row" style="gap:6px; align-items:center; cursor:pointer; margin-bottom:6px;">
+            <input type="radio" name="luAsi" ${asiChoice === "split_1_1" ? "checked" : ""} onchange="state.levelUpAsiChoice='split_1_1'; render();" />
+            <span><strong>Split +1 / +1</strong> across any two abilities</span>
+          </label>
+          <div class="row" style="gap:8px; flex-wrap:wrap;">
+            <select onchange="state.levelUpAsiPrimary=this.value; state.levelUpAsiChoice='split_1_1'; render();" style="padding:5px 8px; border-radius:6px; background:#0f172a; color:#e2e8f0; border:1px solid rgba(148,163,184,0.35);">
+              ${abilityEntries.map(([code, abbr]) => `<option value="${code}" ${asiPrimary === code ? "selected" : ""}>+1 ${abbr}</option>`).join("")}
+            </select>
+            <select onchange="state.levelUpAsiSecondary=this.value; state.levelUpAsiChoice='split_1_1'; render();" style="padding:5px 8px; border-radius:6px; background:#0f172a; color:#e2e8f0; border:1px solid rgba(148,163,184,0.35);">
+              ${abilityEntries.map(([code, abbr]) => `<option value="${code}" ${asiSecondary === code ? "selected" : ""}>+1 ${abbr}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+      ` : `
+        <div class="tile-sub" style="margin-bottom:8px;">All available 5.5e feats (separate from ASI):</div>
+        <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; max-height:220px; overflow:auto; padding-right:2px; margin-bottom:10px;">
+          ${featCatalog.map((f) => `
+            <label style="display:block; cursor:pointer; padding:7px 9px; border-radius:8px; border:1px solid ${featChoice === f.id ? "rgba(245,158,11,0.75)" : "rgba(148,163,184,0.2)"}; background:${featChoice === f.id ? "rgba(245,158,11,0.12)" : "rgba(15,23,42,0.55)"};">
+              <div class="row" style="justify-content:space-between; align-items:center; gap:6px;">
+                <span class="row" style="gap:6px; align-items:center;">
+                  <input type="radio" name="luFeat" ${featChoice === f.id ? "checked" : ""} onchange="state.levelUpFeatChoice='${f.id}'; render();" />
+                  <strong style="font-size:0.86rem;">${esc(f.name)}</strong>
+                </span>
+                <span class="badge" style="font-size:0.68rem;">${esc(f.tag)}</span>
+              </div>
+              <div class="tile-sub" style="font-size:0.74rem; margin-top:3px; line-height:1.35;">${esc(f.desc)}</div>
+            </label>
+          `).join("")}
+        </div>
+        ${pickedFeat.halfStat ? `
+          <label class="tile-sub">Choose +1 Ability for ${esc(pickedFeat.name)}:
+            <select onchange="state.levelUpFeatAbility=this.value; render();" style="margin-left:6px; padding:5px 8px; border-radius:6px; background:#0f172a; color:#e2e8f0; border:1px solid rgba(148,163,184,0.35);">
+              ${abilityEntries.map(([code, abbr, val]) => `<option value="${code}" ${featAbility === code ? "selected" : ""}>${abbr} (${val} → ${val + 1})</option>`).join("")}
+            </select>
+          </label>
+        ` : ""}
+      `}
     `;
   } else if (step === 3) {
     stepBody = `
@@ -4703,7 +4816,7 @@ function renderLevelUpPopup() {
       <ul class="tile-sub" style="margin:0; padding-left:18px; line-height:1.65;">
         <li><strong>Character:</strong> ${esc(ch.character_name)} (${esc(ch.class_name || "Adventurer")})</li>
         <li><strong>Max HP:</strong> ${esc(ch.max_hp ?? 0)} → <strong>${nextMaxHp}</strong> (+${hpGain} HP, ${hpMethod === "roll" ? "rolled" : "average"})</li>
-        <li><strong>ASI / Feat:</strong> ${esc(asiChoice.replace(/_/g, " "))}</li>
+        <li><strong>ASI / Feat:</strong> ${esc(asiSummaryLabel || asiChoice.replace(/_/g, " "))}</li>
         <li><strong>Cantrip:</strong> ${esc(cantripVal || "None")}</li>
         <li><strong>Spells Added:</strong> ${esc(spellbookVal || "None")}</li>
       </ul>
