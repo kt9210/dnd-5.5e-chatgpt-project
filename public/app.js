@@ -2383,7 +2383,7 @@ function renderDashboard() {
                     body: JSON.stringify({
                       is_level_up: true,
                       partial_update: true,
-                      class_resources_json: { ...(${JSON.stringify(existingRes)}), level_up_pending: false }
+                      class_resources_json: { ...(${JSON.stringify(resObj)}), level_up_pending: false }
                     })
                   });
                   await loadCampaign('${esc(c.campaign_id)}', 'dashboard');
@@ -2665,7 +2665,7 @@ function renderDashboard() {
                 body: JSON.stringify({
                   is_level_up: true,
                   partial_update: true,
-                  class_resources_json: { ...(${JSON.stringify(existingRes)}), level_up_pending: nextPending }
+                  class_resources_json: { ...(${JSON.stringify(resObj)}), level_up_pending: nextPending }
                 })
               });
               await loadCampaign('${esc(c.campaign_id)}', 'dashboard');
