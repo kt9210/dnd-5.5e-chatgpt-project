@@ -3077,18 +3077,18 @@ function renderDashboard() {
       const score = Number(scoreRaw ?? 0);
       const st = String(statusRaw || "").toLowerCase();
       if (score <= -2 || st.includes("hostil") || st.includes("enemy")) {
-        return { pos: 14, color: "#ef4444" };
+        return { pos: 14, color: "#ef4444", bg: "rgba(239,68,68,0.16)", border: "rgba(239,68,68,0.45)", text: "#fca5a5" };
       }
       if (score < 0 || st.includes("cautio") || st.includes("wary")) {
-        return { pos: 32, color: "#f97316" };
+        return { pos: 32, color: "#f97316", bg: "rgba(249,115,22,0.16)", border: "rgba(249,115,22,0.45)", text: "#fdba74" };
       }
       if (score >= 2 || st.includes("allied") || st.includes("devoted")) {
-        return { pos: 88, color: "#22c55e" };
+        return { pos: 88, color: "#22c55e", bg: "rgba(34,197,94,0.16)", border: "rgba(34,197,94,0.45)", text: "#86efac" };
       }
       if (score > 0 || st.includes("friend")) {
-        return { pos: 72, color: "#4ade80" };
+        return { pos: 72, color: "#4ade80", bg: "rgba(74,222,128,0.16)", border: "rgba(74,222,128,0.45)", text: "#86efac" };
       }
-      return { pos: 50, color: "#eab308" };
+      return { pos: 50, color: "#eab308", bg: "rgba(234,179,8,0.16)", border: "rgba(234,179,8,0.45)", text: "#fde047" };
     };
     const renderTrustBar = (scoreRaw, statusRaw) => {
       const score = Number(scoreRaw ?? 0);
@@ -3119,7 +3119,7 @@ function renderDashboard() {
             ${renderArtThumb(npc.image_url, npc.name, "pc", "", npc.image_key || "")}
             <div style="min-width:0; flex:1;">
               <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-                <div style="font-weight:700;">${esc(npc.name)} ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""} <span class="badge">${esc(npc.relationship_status)}</span></div>
+                <div style="font-weight:700;">${esc(npc.name)} ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""} <span class="badge" style="border:1px solid ${tStyle.border}; background:${tStyle.bg}; color:${tStyle.text};">${esc(npc.relationship_status)}</span></div>
                 ${renderTrustBar(trustScore, npc.relationship_status)}
               </div>
               <div class="tile-sub" style="margin-top:3px;">${esc(npc.current_location_name || "Unknown")}${npc.is_companion ? ` · Companion (${esc(npc.companion_status || "traveling")})` : ""}</div>
