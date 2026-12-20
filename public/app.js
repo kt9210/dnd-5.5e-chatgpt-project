@@ -441,8 +441,70 @@ function getOriginFeatsList() {
   return (state.presets.preset_backgrounds_and_feats || []).filter((x) => x.entry_type === "origin_feat");
 }
 
+const EXPANDED_GEAR_CATALOG = [
+  // Kits & Packs
+  { item_key: "pack_burglar", entry_type: "gear", category: "kit", display_name: "Burglar's Pack", tag_label: "16 gp · Kit", cost_gp: 16, summary: "Backpack, ball bearings, string, bell, candles, crowbar, hammer, pitons, lantern, oil, rations, tinderbox, waterskin, rope." },
+  { item_key: "pack_diplomat", entry_type: "gear", category: "kit", display_name: "Diplomat's Pack", tag_label: "39 gp · Kit", cost_gp: 39, summary: "Chest, fine clothes, ink, ink pens, lamp, oil, paper, perfume, sealing wax, soap." },
+  { item_key: "pack_dungeoneer", entry_type: "gear", category: "kit", display_name: "Dungeoneer's Pack", tag_label: "12 gp · Kit", cost_gp: 12, summary: "Backpack, crowbar, hammer, pitons, torches, tinderbox, rations, waterskin, hempen rope." },
+  { item_key: "pack_entertainer", entry_type: "gear", category: "kit", display_name: "Entertainer's Pack", tag_label: "40 gp · Kit", cost_gp: 40, summary: "Backpack, bedroll, costumes, candles, rations, waterskin, disguise kit." },
+  { item_key: "pack_priest", entry_type: "gear", category: "kit", display_name: "Priest's Pack", tag_label: "19 gp · Kit", cost_gp: 19, summary: "Backpack, blanket, candles, tinderbox, alms box, incense, censer, vestments, rations, waterskin." },
+  { item_key: "pack_scholar", entry_type: "gear", category: "kit", display_name: "Scholar's Pack", tag_label: "40 gp · Kit", cost_gp: 40, summary: "Backpack, lore book, ink, ink pen, parchment, sand, small knife." },
+  { item_key: "kit_healer", entry_type: "gear", category: "kit", display_name: "Healer's Kit", tag_label: "5 gp · 10 Uses", cost_gp: 5, summary: "Pouch of bandages and salves; stabilize a dying creature without a Medicine check (10 uses)." },
+  { item_key: "kit_disguise", entry_type: "gear", category: "kit", display_name: "Disguise Kit", tag_label: "25 gp · Kit", cost_gp: 25, summary: "Cosmetics, hair dye, and prosthetics for crafting identities and theatrical covers." },
+  { item_key: "kit_forgery", entry_type: "gear", category: "kit", display_name: "Forgery Kit", tag_label: "15 gp · Kit", cost_gp: 15, summary: "Parchments, inks, seals, and nibs for replicating documents, charters, and signatures." },
+  { item_key: "kit_poisoner", entry_type: "gear", category: "kit", display_name: "Poisoner's Kit", tag_label: "50 gp · Kit", cost_gp: 50, summary: "Vials, mortar, and glass pipettes for harvesting and applying toxins." },
+  { item_key: "kit_herbalism", entry_type: "gear", category: "kit", display_name: "Herbalism Kit", tag_label: "5 gp · Kit", cost_gp: 5, summary: "Pouches and shears for identifying flora and brewing antitoxins or potions of healing." },
+  // Tools
+  { item_key: "tool_smith", entry_type: "gear", category: "tool", display_name: "Smith's Tools", tag_label: "20 gp · Artisan", cost_gp: 20, summary: "Hammers, tongs, and charcoal gear for forging, repairing armor, and crafting metal weapons." },
+  { item_key: "tool_tinker", entry_type: "gear", category: "tool", display_name: "Tinker's Tools", tag_label: "50 gp · Artisan", cost_gp: 50, summary: "Precision drivers, wire, and solder for clockwork devices, locks, and gadgets." },
+  { item_key: "tool_alchemist", entry_type: "gear", category: "tool", display_name: "Alchemist's Supplies", tag_label: "50 gp · Artisan", cost_gp: 50, summary: "Glassware, burners, and reagents for distilling acids, solvents, and alchemical fire." },
+  { item_key: "tool_cartographer", entry_type: "gear", category: "tool", display_name: "Cartographer's Tools", tag_label: "15 gp · Artisan", cost_gp: 15, summary: "Drafting pens, dividers, and vellum for charting ruins, coastlines, and travel routes." },
+  { item_key: "tool_navigator", entry_type: "gear", category: "tool", display_name: "Navigator's Tools", tag_label: "25 gp · Tool", cost_gp: 25, summary: "Sextant, compass, and star tables for sea, sky-rail, and wildspace bearings." },
+  { item_key: "tool_lute", entry_type: "gear", category: "tool", display_name: "Lute / Musical Instrument", tag_label: "35 gp · Instrument", cost_gp: 35, summary: "Stringed or wind instrument for tavern performances, morale, and bardic casting." },
+  // Armor & Shields
+  { item_key: "armor_padded", entry_type: "gear", category: "armor", display_name: "Padded Armor", tag_label: "AC 11 + DEX · Light · 5 gp", cost_gp: 5, summary: "Light quilted armor (Disadvantage on Stealth) · 5 gp" },
+  { item_key: "armor_hide", entry_type: "gear", category: "armor", display_name: "Hide Armor", tag_label: "AC 12 + DEX (max 2) · Medium · 10 gp", cost_gp: 10, summary: "Thick pelts for frontier bruisers · 10 gp" },
+  { item_key: "armor_chain_shirt", entry_type: "gear", category: "armor", display_name: "Chain Shirt", tag_label: "AC 13 + DEX (max 2) · Medium · 50 gp", cost_gp: 50, summary: "Flexible mail shirt with no Stealth disadvantage · 50 gp" },
+  { item_key: "armor_half_plate", entry_type: "gear", category: "armor", display_name: "Half Plate Armor", tag_label: "AC 15 + DEX (max 2) · Medium · 750 gp", cost_gp: 750, summary: "Heavy-duty contoured plates (Disadvantage on Stealth) · 750 gp" },
+  { item_key: "armor_chain_mail", entry_type: "gear", category: "armor", display_name: "Chain Mail", tag_label: "AC 16 · Heavy · 75 gp", cost_gp: 75, summary: "Interlocking steel rings (STR 13, Disadvantage on Stealth) · 75 gp" },
+  { item_key: "armor_splint", entry_type: "gear", category: "armor", display_name: "Splint Armor", tag_label: "AC 17 · Heavy · 200 gp", cost_gp: 200, summary: "Metal strips riveted to backing (STR 15) · 200 gp" },
+  { item_key: "armor_plate", entry_type: "gear", category: "armor", display_name: "Plate Armor", tag_label: "AC 18 · Heavy · 1500 gp", cost_gp: 1500, summary: "Full articulated knight plate (STR 15) · 1500 gp" },
+  { item_key: "armor_shield", entry_type: "gear", category: "armor", display_name: "Shield", tag_label: "+2 AC · 10 gp", cost_gp: 10, summary: "Strapped or strapped-buckler shield for +2 Armor Class · 10 gp" },
+  // Weapons
+  { item_key: "weapon_greatsword", entry_type: "gear", category: "weapon", display_name: "Greatsword", tag_label: "2d6 slashing · Heavy, Two-Handed · Graze · 50 gp", cost_gp: 50, summary: "Two-handed blade with Graze mastery · 50 gp" },
+  { item_key: "weapon_battleaxe", entry_type: "gear", category: "weapon", display_name: "Battleaxe", tag_label: "1d8 slashing · Versatile · Topple · 10 gp", cost_gp: 10, summary: "One- or two-handed axe with Topple mastery · 10 gp" },
+  { item_key: "weapon_longbow", entry_type: "gear", category: "weapon", display_name: "Longbow", tag_label: "1d8 piercing · Ammunition (150/600) · Slow · 50 gp", cost_gp: 50, summary: "Long-range war bow with Slow mastery · 50 gp" },
+  { item_key: "weapon_hand_crossbow", entry_type: "gear", category: "weapon", display_name: "Hand Crossbow", tag_label: "1d6 piercing · Light, Loading · Vex · 75 gp", cost_gp: 75, summary: "Concealable one-handed crossbow with Vex mastery · 75 gp" },
+  { item_key: "weapon_quarterstaff", entry_type: "gear", category: "weapon", display_name: "Quarterstaff", tag_label: "1d6 bludgeoning · Versatile · Topple · 2 sp", cost_gp: 1, summary: "Simple staff usable as arcane focus or Topple melee · ~1 gp" },
+  // Adventuring Gear
+  { item_key: "gear_rope_hempen", entry_type: "gear", category: "gear", display_name: "Hempen Rope (50 ft)", tag_label: "1 gp · Gear", cost_gp: 1, summary: "Sturdy climbing and binding rope · 1 gp" },
+  { item_key: "gear_lantern_hooded", entry_type: "gear", category: "gear", display_name: "Hooded Lantern", tag_label: "5 gp · Gear", cost_gp: 5, summary: "Shutterable lamp casting 30 ft bright light · 5 gp" },
+  { item_key: "gear_crowbar", entry_type: "gear", category: "gear", display_name: "Crowbar", tag_label: "2 gp · Gear", cost_gp: 2, summary: "Grants advantage on Strength checks where leverage applies · 2 gp" },
+  { item_key: "gear_potion_healing", entry_type: "gear", category: "gear", display_name: "Potion of Healing", tag_label: "50 gp · Consumable", cost_gp: 50, summary: "Restores 2d4 + 2 hit points when consumed · 50 gp" },
+  { item_key: "gear_grappling_hook", entry_type: "gear", category: "gear", display_name: "Grappling Hook", tag_label: "2 gp · Gear", cost_gp: 2, summary: "Steel anchor hook for battlements, rooftops, and shafts · 2 gp" },
+  // Components
+  { item_key: "comp_spell_focus", entry_type: "component", category: "component", display_name: "Arcane Focus (Crystal / Wand)", tag_label: "10 gp · Focus", cost_gp: 10, summary: "Channels arcane spells without non-costed material components · 10 gp" },
+  { item_key: "comp_holy_symbol", entry_type: "component", category: "component", display_name: "Holy Symbol (Amulet / Reliquary)", tag_label: "5 gp · Focus", cost_gp: 5, summary: "Divine focus for clerics and paladins · 5 gp" },
+  { item_key: "comp_diamond_300", entry_type: "component", category: "component", display_name: "300 gp Diamond (Revivify / Raise)", tag_label: "300 gp · Material", cost_gp: 300, summary: "High-tier diamond for resurrection rites · 300 gp" },
+  // Spells (expanded 5.5e starters)
+  { item_key: "spell_guidance", entry_type: "spell", category: "cantrip", display_name: "Guidance (Cantrip)", tag_label: "Divination · Cantrip", cost_gp: 0, summary: "Add 1d4 to an ability check once before the spell ends." },
+  { item_key: "spell_eldritch_blast", entry_type: "spell", category: "cantrip", display_name: "Eldritch Blast (Cantrip)", tag_label: "Evocation · Cantrip", cost_gp: 0, summary: "Beam of crackling force dealing 1d10 force damage." },
+  { item_key: "spell_shield", entry_type: "spell", category: "spell", display_name: "Shield (1st Level)", tag_label: "Abjuration · Reaction", cost_gp: 0, summary: "+5 AC reaction against an incoming hit and Magic Missile immunity." },
+  { item_key: "spell_bless", entry_type: "spell", category: "spell", display_name: "Bless (1st Level)", tag_label: "Enchantment · Concentration", cost_gp: 0, summary: "Up to three creatures add 1d4 to attack rolls and saving throws." }
+];
+
 function getSpellsAndGearList() {
-  return state.presets.preset_spells_and_gear || [];
+  const dbList = Array.isArray(state.presets.preset_spells_and_gear) ? state.presets.preset_spells_and_gear : [];
+  const seen = new Set(dbList.map((it) => String(it.display_name || "").toLowerCase()));
+  const merged = dbList.slice();
+  for (const extra of EXPANDED_GEAR_CATALOG) {
+    const key = String(extra.display_name || "").toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      merged.push(extra);
+    }
+  }
+  return merged;
 }
 
 function getWorldDescriptor(worldName) {
@@ -469,6 +531,67 @@ function isHomebrewWorldName(worldName) {
   return Boolean(matched?.is_custom_homebrew);
 }
 
+function getSettingCustomRules(worldName, apKey = "") {
+  const s = `${worldName || ""} ${apKey || ""}`.toLowerCase();
+  if (s.includes("feywild") || s.includes("prismeer") || s.includes("witchlight")) {
+    return {
+      label: "Feywild & Prismeer Rules",
+      bullets: [
+        "Fae bargains, memory thefts, and hospitality laws carry real social/mechanical stakes.",
+        "Time-warps and shifting domain moods can alter travel pacing and rest recovery.",
+        "Whimsical hazards favor cleverness, riddles, and charms over straight attrition."
+      ]
+    };
+  }
+  if (s.includes("strixhaven")) {
+    return {
+      label: "Strixhaven Academy Rules",
+      bullets: [
+        "Campus terms, exams, jobs, and extracurricular clubs run alongside adventure arcs.",
+        "College standing and relationship points shape NPC allies and rivals.",
+        "Mage Tower / intramural challenges reward creative spellcraft and teamwork."
+      ]
+    };
+  }
+  if (s.includes("ravenloft") || s.includes("barovia") || s.includes("strahd")) {
+    return {
+      label: "Domains of Dread Rules",
+      bullets: [
+        "Mists, Dark Gifts, fear/stress pressure, and fragile sanctuaries define survival.",
+        "Relics and folklore clues matter more than brute-force dungeon clearing."
+      ]
+    };
+  }
+  if (s.includes("eberron") || s.includes("sharn") || s.includes("khorvaire")) {
+    return {
+      label: "Eberron Magitech & Noir Rules",
+      bullets: [
+        "Dragonmarked houses, lightning rails, airships, and espionage clocks drive leads.",
+        "Wide-magic utility is common; high-level arcana remains rare and politicized."
+      ]
+    };
+  }
+  if (s.includes("drakkenheim") || s.includes("delerium")) {
+    return {
+      label: "Drakkenheim Contamination Rules",
+      bullets: [
+        "Haze exposure, delerium mutations, and 5-faction clocks shape ruin delves.",
+        "Extraction timing and faction leverage are as important as combat HP."
+      ]
+    };
+  }
+  if (s.includes("grim_hollow") || s.includes("etharis")) {
+    return {
+      label: "Grim Hollow Transformation Rules",
+      bullets: [
+        "Transformations, corruption/strain, and grim frontier supply scarcity apply.",
+        "Moral compromises and lingering scars carry long-term narrative weight."
+      ]
+    };
+  }
+  return null;
+}
+
 function getFilteredAps(worldName) {
   if (isHomebrewWorldName(worldName)) return [];
   const aps = state.presets.preset_adventure_paths || [];
@@ -478,14 +601,26 @@ function getFilteredAps(worldName) {
     "wildemount": "exandria",
     "ghostfire grim hollow": "ghostfire_grim_hollow",
     "grim hollow": "ghostfire_grim_hollow",
-    "dungeons of drakkenheim": "drakkenheim"
+    "dungeons of drakkenheim": "drakkenheim",
+    "strixhaven (arcavios academy)": "strixhaven",
+    "radiant citadel (concord jewels)": "radiant_citadel",
+    "multiverse & anthology hubs (infinite staircase / golden vault)": "wildspace_multiverse"
   };
   const keyGuess = aliasMap[rawLower] || rawLower.replace(/[^a-z0-9]+/g, "_");
-  return aps.filter((ap) => {
+  const matches = aps.filter((ap) => {
     const sameName = ap.world_name && ap.world_name.toLowerCase() === rawLower;
     const sameKey = ap.world_key && ap.world_key.toLowerCase() === keyGuess;
     return sameName || sameKey;
   });
+  if (matches.length) return matches;
+  if (rawLower.includes("feywild") || rawLower.includes("prismeer")) {
+    return aps.filter((ap) => {
+      const k = String(ap.ap_key || "").toLowerCase();
+      const t = String(ap.ap_title || "").toLowerCase();
+      return k.includes("witchlight") || k.includes("feywild") || t.includes("witchlight") || t.includes("prismeer");
+    });
+  }
+  return matches;
 }
 
 function getClassKeyByName(className) {
@@ -1178,6 +1313,18 @@ function renderNewCampaignPanel() {
   `;
 
   const hookTabHtml = `
+    ${(() => {
+      const settingRules = getSettingCustomRules(d.isHomebrew ? d.homebrewName : d.worldSelection, d.adventurePathKey);
+      if (!settingRules) return "";
+      return `
+        <div class="descriptor-box" style="margin-bottom:12px;">
+          <div style="font-weight:700; margin-bottom:4px;">${esc(settingRules.label)}</div>
+          <ul style="margin:0; padding-left:18px; line-height:1.5;">
+            ${settingRules.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}
+          </ul>
+        </div>
+      `;
+    })()}
     <div class="field">
       <label>Hook Mode (No manual custom hook typing)</label>
       <div class="visual-card-grid">
@@ -1647,11 +1794,23 @@ function getItemCostGp(item) {
 
 function getItemCategoryGroup(item) {
   const cat = String(item?.category || item?.entry_type || "gear").toLowerCase();
-  if (cat.includes("armor")) return "armor";
-  if (cat.includes("weapon")) return "weapon";
+  const name = String(item?.display_name || "").toLowerCase();
+  if (cat.includes("armor") || name.includes("armor") || name.includes("shield") || name.includes("chain mail") || name.includes("plate")) return "armor";
+  if (cat.includes("weapon") || name.includes("sword") || name.includes("axe") || name.includes("bow") || name.includes("crossbow") || name.includes("dagger") || name.includes("rapier") || name.includes("quarterstaff")) return "weapon";
+  if (cat.includes("kit") || cat.includes("pack") || name.includes("pack") || name.includes("kit")) return "kit";
+  if (cat.includes("tool") || name.includes("tools") || name.includes("supplies") || name.includes("instrument") || name.includes("lute")) return "tool";
   if (cat.includes("component") || item?.entry_type === "component") return "component";
-  if (cat.includes("spell") || item?.entry_type === "spell") return "spell";
+  if (cat.includes("spell") || item?.entry_type === "spell" || cat.includes("cantrip")) return "spell";
   return "gear";
+}
+
+function sellGearItem(itemName, isLocked) {
+  if (!state.setupForm || isLocked) return;
+  const list = Array.isArray(state.setupForm.selectedGearAndSpells) ? state.setupForm.selectedGearAndSpells : [];
+  const idx = list.indexOf(itemName);
+  if (idx === -1) return;
+  list.splice(idx, 1);
+  render();
 }
 
 function estimateStartingBudgetGp(f) {
@@ -1742,17 +1901,21 @@ function getAffordableGearItems(f) {
     (name) => allSpellItems.some((sp) => sp.display_name === name) && !eligibleSpellNames.has(name)
   );
 
+  const searchQuery = String(f?.gearSearch || "").trim().toLowerCase();
   const affordable = all.filter((it) => {
     const matchesCat = activeCat === "all" || getItemCategoryGroup(it) === activeCat;
     if (!matchesCat) return false;
+    if (searchQuery) {
+      const hay = `${it.display_name || ""} ${it.summary || ""} ${it.tag_label || ""}`.toLowerCase();
+      if (!hay.includes(searchQuery)) return false;
+    }
     const isSelected = selectedNames.includes(it.display_name);
     if (getItemCategoryGroup(it) === "spell") {
       const spLvl = getSpellItemLevel(it);
       const matchesBubble = spellLevelFilter === "all" || String(spLvl) === String(spellLevelFilter);
       return matchesBubble && (isSelected || eligibleSpellNames.has(it.display_name));
     }
-    const fitsMaxBudget = getItemCostGp(it) <= budget;
-    return isSelected || fitsMaxBudget;
+    return true;
   });
 
   return {
