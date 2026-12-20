@@ -2463,11 +2463,10 @@ function renderDashboard() {
               }).join("");
               return `
                 <div style="padding:8px 10px; border-radius:8px; border:1px solid rgba(125,211,252,0.22); background:rgba(15,23,42,0.55);">
-                  <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:4px;">
+                  <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:6px;">
                     <span style="font-weight:700; font-size:0.82rem; color:#e2e8f0;">${esc(sl.label)}</span>
                     <span class="tile-sub" style="font-size:0.76rem;">${sl.cur}/${sl.max}</span>
                   </div>
-                  <div class="tile-sub" style="font-size:0.71rem; margin-bottom:6px; color:#93c5fd;">${sl.max} slot${sl.max === 1 ? "" : "s"} max${prepAtLevel ? ` · ${prepAtLevel} prepped` : ""}</div>
                   <div class="row" style="gap:6px; align-items:center; flex-wrap:wrap;">${pips}</div>
                 </div>
               `;
@@ -2530,10 +2529,21 @@ function renderDashboard() {
             spellRecords.filter((s) => s.levelNum === lvl).length
           ])
         ];
+        const intModNum = Math.floor((Number(ch.int_score ?? ch.base_int ?? 10) - 10) / 2);
         const spellMod = fmtMod(ch.int_score ?? ch.base_int ?? 10);
-        const spellSaveDc = 8 + Number(ch.proficiency_bonus || 2) + Math.floor((Number(ch.int_score ?? ch.base_int ?? 10) - 10) / 2);
-        const spellAttack = Number(ch.proficiency_bonus || 2) + Math.floor((Number(ch.int_score ?? ch.base_int ?? 10) - 10) / 2);
-        const preparedSpellsList = spellRecords.filter((sp) => sp.isPrepared);
+        const spellSaveDc = 8 + Number(ch.proficiency_bonus || 2) + intModNum;
+        const spellAttack = Number(ch.proficiency_bonus || 2) + intModNum;
+        const charLevel = Math.max(1, Number(ch.level || 1));
+        const clsLower = String(ch.class_name || "").toLowerCase();
+        const defaultPrepLimit = clsLower.includes("wizard")
+          ? Math.max(1, charLevel + intModNum)
+          : Math.max(2, charLevel + Math.max(0, intModNum));
+        const prepLimit = Number.isFinite(Number(res.prepared_spells_max)) && Number(res.prepared_spells_max) > 0
+          ? Number(res.prepared_spells_max)
+          : defaultPrepLimit;
+        const allowPrepSwaps = res.allow_prep_swaps !== false;
+        const preparedSpellsList = spellRecords.filter((sp) => sp.isPrepared && !sp.isCantrip);
+        const overPrepLimit = preparedSpellsList.length > prepLimit;
         const groupedSpells = Array.from(
           filteredSpells.reduce((acc, sp) => {
             const key = sp.levelNum;
@@ -2542,32 +2552,108 @@ function renderDashboard() {
             return acc;
           }, new Map()).values()
         );
+        if (typeof window !== "undefined") {
+          window.__togglePreparedSpell = async (spellName, nextChecked) => {
+            const campId = state.selectedCampaignId || c.campaign_id;
+            if (!campId) return;
+            const curRes = (state.detail?.character?.class_resources_json && typeof state.detail.character.class_resources_json === "object")
+              ? state.detail.character.class_resources_json
+              : {};
+            const curPrep = Array.isArray(curRes.prepared_spells) ? [...curRes.prepared_spells] : [];
+            const lowerTarget = String(spellName || "").toLowerCase();
+            const isCurrentlyPrep = curPrep.some((s) => String(s || "").toLowerCase() === lowerTarget);
+            if (nextChecked && !isCurrentlyPrep) {
+              if (curPrep.length >= prepLimit) {
+                state.spellPrepNotice = `Prepared spells limit reached (${curPrep.length}/${prepLimit}). Uncheck a spell first to swap it out.`;
+                render();
+                return;
+              }
+              curPrep.push(spellName);
+            } else if (!nextChecked && isCurrentlyPrep) {
+              const idx = curPrep.findIndex((s) => String(s || "").toLowerCase() === lowerTarget);
+              if (idx >= 0) curPrep.splice(idx, 1);
+            }
+            const nextRes = { ...curRes, prepared_spells: curPrep };
+            state.detail.character.class_resources_json = nextRes;
+            state.spellPrepNotice = "";
+            render();
+            try {
+              const resp = await fetch(`${API}/campaigns/${encodeURIComponent(campId)}/character`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ class_resources_json: nextRes })
+              });
+              if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            } catch (err) {
+              state.spellPrepNotice = `Could not save prepared spells: ${err.message || err}`;
+              render();
+            }
+          };
+          window.__togglePrepSwapMode = async (enabled) => {
+            const campId = state.selectedCampaignId || c.campaign_id;
+            if (!campId) return;
+            const curRes = (state.detail?.character?.class_resources_json && typeof state.detail.character.class_resources_json === "object")
+              ? state.detail.character.class_resources_json
+              : {};
+            const nextRes = { ...curRes, allow_prep_swaps: Boolean(enabled) };
+            state.detail.character.class_resources_json = nextRes;
+            render();
+            try {
+              await fetch(`${API}/campaigns/${encodeURIComponent(campId)}/character`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ class_resources_json: nextRes })
+              });
+            } catch (_) {}
+          };
+        }
+        const renderSpellCheckbox = (sp) => {
+          if (sp.isCantrip) return '<span class="badge">At-Will</span>';
+          const checked = sp.isPrepared;
+          const disabled = !allowPrepSwaps && checked;
+          const safeName = JSON.stringify(sp.name).replace(/"/g, "&quot;");
+          return `<label style="display:inline-flex; align-items:center; gap:5px; cursor:${disabled ? "not-allowed" : "pointer"}; font-size:0.78rem; color:${checked ? "#86efac" : "var(--muted)"};" title="${disabled ? "Prep swapping locked (Long Rest required)" : "Toggle prepared spell"}"><input type="checkbox" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""} onchange="window.__togglePreparedSpell(${safeName}, this.checked);" /> ${checked ? "Prepped" : "Prep"}</label>`;
+        };
         return `
           <div class="card" style="padding:12px 14px;">
             <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
               <h3 style="margin:0; font-size:0.95rem;">Spells</h3>
-              <div class="row" style="gap:6px; flex-wrap:wrap;">
+              <div class="row" style="gap:6px; flex-wrap:wrap; align-items:center;">
+                <span class="badge ${overPrepLimit ? "warn" : "ok"}">Prepped ${preparedSpellsList.length}/${prepLimit}</span>
                 <span class="badge info">Spell DC ${esc(spellSaveDc)}</span>
                 <span class="badge info">Spell Atk +${esc(spellAttack)}</span>
                 <span class="badge">INT Mod ${esc(spellMod)}</span>
               </div>
             </div>
-            <div class="row" style="gap:6px; flex-wrap:wrap; margin-bottom:12px;">
-              ${spellTabs.map(([k, lbl, cnt]) => {
-                const active = activeSpellFilter === k;
-                return `<button type="button" class="subtab-btn ${active ? "active" : ""}" style="cursor:pointer;" onclick="state.spellFilterTab='${k}'; render();">${esc(lbl)} <span class="badge" style="margin-left:4px;">${cnt}</span></button>`;
-              }).join("")}
+            <div class="row" style="justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+              <div class="row" style="gap:6px; flex-wrap:wrap;">
+                ${spellTabs.map(([k, lbl, cnt]) => {
+                  const active = activeSpellFilter === k;
+                  return `<button type="button" class="subtab-btn ${active ? "active" : ""}" style="cursor:pointer;" onclick="state.spellFilterTab='${k}'; render();">${esc(lbl)} <span class="badge" style="margin-left:4px;">${cnt}</span></button>`;
+                }).join("")}
+              </div>
+              <label class="tile-sub" style="display:inline-flex; align-items:center; gap:5px; font-size:0.76rem; cursor:pointer;">
+                <input type="checkbox" ${allowPrepSwaps ? "checked" : ""} onchange="window.__togglePrepSwapMode(this.checked);" />
+                Allow Prep Swaps (Rest/Table)
+              </label>
             </div>
+            ${state.spellPrepNotice ? `<div class="badge warn" style="display:block; margin-bottom:10px; padding:7px 10px;">${esc(state.spellPrepNotice)}</div>` : ""}
             ${(activeSpellFilter === "all" || activeSpellFilter === "prepared") ? `
               <div style="margin-bottom:12px; padding:10px 12px; border-radius:8px; border:1px solid rgba(34,197,94,0.32); background:rgba(20,83,45,0.18);">
-                <div class="tile-sub" style="font-weight:700; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.07em; color:#86efac; margin-bottom:6px;">Prepared Spells <span class="badge ok" style="margin-left:4px;">${preparedSpellsList.length}</span></div>
+                <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:6px;">
+                  <div class="tile-sub" style="font-weight:700; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.07em; color:#86efac;">Prepared Spells <span class="badge ok" style="margin-left:4px;">${preparedSpellsList.length}/${prepLimit}</span></div>
+                  <span class="tile-sub" style="font-size:0.74rem;">${clsLower.includes("wizard") ? `Wizard formula: Lv.${charLevel} + INT (${spellMod})` : `Max prepared: ${prepLimit}`}</span>
+                </div>
                 ${preparedSpellsList.length
                   ? preparedSpellsList.map((sp) => `
                     <div style="margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid rgba(134,239,172,0.14);">
-                      <div class="row" style="align-items:center; gap:6px; flex-wrap:wrap;">
-                        <strong>${esc(sp.name)}</strong>
-                        <span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);">${esc(sp.levelLabel)}</span>
-                        <span class="badge">${esc(sp.schoolLabel)}</span>
+                      <div class="row" style="align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                        <div class="row" style="align-items:center; gap:6px; flex-wrap:wrap;">
+                          <strong>${esc(sp.name)}</strong>
+                          <span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);">${esc(sp.levelLabel)}</span>
+                          <span class="badge">${esc(sp.schoolLabel)}</span>
+                        </div>
+                        ${renderSpellCheckbox(sp)}
                       </div>
                       <div class="tile-sub" style="margin-top:2px;">${esc(sp.summary)}</div>
                     </div>
@@ -2581,12 +2667,14 @@ function renderDashboard() {
                   <div class="tile-sub" style="font-weight:700; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.07em; color:#c4b5fd; margin-bottom:5px; padding-bottom:3px; border-bottom:1px solid rgba(168,85,247,0.28);">${esc(grp.label)} <span class="badge" style="margin-left:4px;">${grp.items.length}</span></div>
                   ${grp.items.map((sp) => `
                     <div style="margin-bottom:7px; padding-bottom:7px; border-bottom:1px solid rgba(148,163,184,0.12);">
-                      <div class="row" style="align-items:center; gap:6px; flex-wrap:wrap;">
-                        <strong>${esc(sp.name)}</strong>
-                        <span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);">${esc(sp.levelLabel)}</span>
-                        <span class="badge">${esc(sp.schoolLabel)}</span>
-                        ${sp.isPrepared && !sp.isCantrip ? '<span class="badge ok">Prepared</span>' : ""}
-                        ${sp.inBook ? '<span class="badge info">Spellbook</span>' : ""}
+                      <div class="row" style="align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                        <div class="row" style="align-items:center; gap:6px; flex-wrap:wrap;">
+                          <strong>${esc(sp.name)}</strong>
+                          <span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);">${esc(sp.levelLabel)}</span>
+                          <span class="badge">${esc(sp.schoolLabel)}</span>
+                          ${sp.inBook ? '<span class="badge info">Spellbook</span>' : ""}
+                        </div>
+                        ${renderSpellCheckbox(sp)}
                       </div>
                       <div class="tile-sub" style="margin-top:2px;">${esc(sp.summary)}</div>
                     </div>
