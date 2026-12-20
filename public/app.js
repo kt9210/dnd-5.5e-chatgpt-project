@@ -3560,15 +3560,37 @@ function renderDashboard() {
       }
       return { key: "other", label: rawType || "Event", border: "rgba(148,163,184,0.42)", bg: "rgba(148,163,184,0.12)", text: "#cbd5e1", dot: "#94a3b8" };
     };
-    const enrichedLogs = logs.map((l) => ({ ...l, meta: logTypeMeta(l.event_type) }));
-    const filteredLogs = enrichedLogs.filter((l) => activeLogFilter === "all" || l.meta.key === activeLogFilter);
+    const enrichedLogs = logs.map((l) => {
+      const det = (l.details_json && typeof l.details_json === "object") ? l.details_json : {};
+      const isHighlight = Boolean(det.highlight || l.event_type === "level_up" || l.event_type === "milestone");
+      return { ...l, meta: logTypeMeta(l.event_type), isHighlight };
+    });
+    const highlightLogs = enrichedLogs.filter((l) => l.isHighlight);
+    const filteredLogs = activeLogFilter === "highlights"
+      ? highlightLogs
+      : enrichedLogs.filter((l) => activeLogFilter === "all" || l.meta.key === activeLogFilter);
     const logTabs = [
       ["all", "All", enrichedLogs.length],
+      ["highlights", "Story Highlights", highlightLogs.length],
       ["scene", "Scenes", enrichedLogs.filter((l) => l.meta.key === "scene").length],
       ["combat", "Combat", enrichedLogs.filter((l) => l.meta.key === "combat").length],
       ["progression", "Milestones", enrichedLogs.filter((l) => l.meta.key === "progression").length],
       ["rest", "Rests", enrichedLogs.filter((l) => l.meta.key === "rest").length]
     ];
+    const highlightsStripHtml = (activeLogFilter === "all" && highlightLogs.length)
+      ? `<div style="margin-bottom:12px; padding:10px 12px; border-radius:8px; border:1px solid rgba(245,158,11,0.35); background:rgba(245,158,11,0.07);">
+          <div class="row" style="justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+            <span style="font-weight:700; font-size:0.84rem; color:#fcd34d;">Story Highlights (${highlightLogs.length})</span>
+            <button type="button" class="link-btn" style="font-size:0.78rem; color:#fcd34d;" onclick="state.logFilterTab='highlights'; render();">Open Highlights View →</button>
+          </div>
+          <div class="row" style="gap:6px; flex-wrap:wrap;">
+            ${highlightLogs.slice(0, 4).map((h) => {
+              const hDet = (h.details_json && typeof h.details_json === "object") ? h.details_json : {};
+              return `<span class="badge" style="border:1px solid rgba(245,158,11,0.45); background:rgba(15,23,42,0.75); color:#fde68a;">${esc(hDet.title || h.event_type || "Highlight")}</span>`;
+            }).join("")}
+          </div>
+        </div>`
+      : "";
     bodyHtml = `
       <div class="card">
         <h3>Save Continuity Log (${saves.length}) <span class="badge ${unresolvedSaves.length ? "warn" : "ok"}">${unresolvedSaves.length ? `${unresolvedSaves.length} Unresolved` : "Healthy"}</span></h3>
@@ -3576,7 +3598,7 @@ function renderDashboard() {
       </div>
       <div class="card">
         <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
-          <h3 style="margin:0;">Session Logs (${filteredLogs.length})</h3>
+          <h3 style="margin:0;">${activeLogFilter === "highlights" ? "Story Highlights" : "Session Logs"} (${filteredLogs.length})</h3>
           <div class="row" style="gap:6px; flex-wrap:wrap;">
             ${logTabs.map(([k, lbl, cnt]) => {
               const active = activeLogFilter === k;
@@ -3584,6 +3606,7 @@ function renderDashboard() {
             }).join("")}
           </div>
         </div>
+        ${highlightsStripHtml}
         ${filteredLogs.map((l) => {
           const m = l.meta;
           const det = (l.details_json && typeof l.details_json === "object") ? l.details_json : {};
