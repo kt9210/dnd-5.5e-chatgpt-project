@@ -1128,23 +1128,29 @@ function renderTileGroup(title, list) {
     const hasLevelUpBubble = Boolean(
       c.level_up_pending ||
       c.pending_level_up ||
+      c.level_up_available ||
       (state.levelUpSimPreview && state.levelUpSimPreview.campaignId === c.campaign_id) ||
       (state.levelUpBannerVisible && state.campaignId === c.campaign_id)
     );
     const nextLvl = (Number(c.character_level) || 1) + 1;
+    const levelUpBubbleHtml = hasLevelUpBubble
+      ? `<span class="badge warn" style="border:1px solid rgba(245,158,11,0.65); background:rgba(245,158,11,0.18); color:#fcd34d;">Level Up → Lv.${nextLvl}</span>`
+      : "";
     return `
       <div class="tile status-${esc(status)}" onclick="loadCampaign('${esc(c.campaign_id)}', ${c.is_locked ? "'dashboard'" : "'setup'"})">
         ${(c.character_image_status === "attached" && c.character_image_url)
           ? renderArtThumb(c.character_image_url, label, "pc", "", c.character_image_key || "")
           : renderArtThumb("", c.setting_name || label, "world", "", "")}
         <div style="min-width:0; flex:1;">
-          <div class="tile-title">${esc(c.campaign_name)}</div>
+          <div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <div class="tile-title" style="margin:0;">${esc(c.campaign_name)}</div>
+            ${levelUpBubbleHtml}
+          </div>
           <div class="tile-sub">${esc(c.setting_name || "Unset World")}</div>
           <div class="tile-sub" style="margin-top:3px; color:var(--accent);">${esc(pcLine)}</div>
           <div class="choice-tags" style="margin-top:6px;">
             <span class="badge ${statusClass}">${esc(status)}</span>
             <span class="badge ${c.is_locked ? "info" : "warn"}">${c.is_locked ? "Scene 1 Locked" : "Draft"}</span>
-            ${hasLevelUpBubble ? `<span class="badge warn" style="border:1px solid rgba(245,158,11,0.65); background:rgba(245,158,11,0.18); color:#fcd34d;">Level Up → Lv.${nextLvl}</span>` : ""}
           </div>
         </div>
       </div>
