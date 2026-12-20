@@ -2789,6 +2789,7 @@ function renderDashboard() {
                 ? Number(res.prepared_spells_max)
                 : defaultPrepLimit;
               const isKnownCaster = subLower.includes("eldritch knight") || subLower.includes("arcane trickster") || clsLower.includes("sorcerer") || clsLower.includes("bard") || clsLower.includes("warlock") || clsLower.includes("ranger");
+              const prepLimit = (isKnownCaster && knownMax > 0) ? Math.min(rawPrepLimit, knownMax) : rawPrepLimit;
               const preparedList = Array.isArray(res.prepared_spells) ? res.prepared_spells.filter(Boolean) : [];
               const cantripsList = Array.isArray(res.cantrips) ? res.cantrips.filter(Boolean) : [];
               const spellbookList = Array.isArray(res.spellbook_spells) ? res.spellbook_spells.filter(Boolean) : [];
