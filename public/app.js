@@ -1316,6 +1316,9 @@ function renderTileGroup(title, list) {
             <span class="badge ${c.is_locked ? "info" : "warn"}">${c.is_locked ? "Scene 1 Locked" : "Draft"}</span>
             ${hasLevelUpBubble ? `<span class="badge warn" style="border:1px solid rgba(245,158,11,0.65); background:rgba(245,158,11,0.18); color:#fcd34d;">Level Up → Lv.${nextLvl}</span>` : ""}
           </div>
+          <div class="row" style="margin-top:8px; justify-content:flex-end;">
+            <button type="button" class="btn" style="padding:4px 10px; font-size:0.78rem; color:#fca5a5; border-color:rgba(239,68,68,0.45); background:rgba(127,29,29,0.22); cursor:pointer;" onclick="event.stopPropagation(); openDeleteCampaignModal('${esc(c.campaign_id)}', '${esc(c.campaign_name || "Untitled Campaign")}');">Delete</button>
+          </div>
         </div>
       </div>
     `;
@@ -4821,6 +4824,75 @@ function closeSpeciesReader() {
   render();
 }
 
+function openDeleteCampaignModal(campaignId, campaignName = "") {
+  state.deleteCampaignTarget = {
+    campaign_id: String(campaignId || ""),
+    campaign_name: String(campaignName || "Untitled Campaign"),
+    busy: false,
+    error: ""
+  };
+  render();
+}
+
+function closeDeleteCampaignModal() {
+  state.deleteCampaignTarget = null;
+  render();
+}
+
+async function executeDeleteCampaign() {
+  const target = state.deleteCampaignTarget;
+  if (!target || !target.campaign_id || target.busy) return;
+  target.busy = true;
+  target.error = "";
+  render();
+  try {
+    const res = await fetch(`${API}/campaigns/${encodeURIComponent(target.campaign_id)}`, {
+      method: "DELETE"
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      target.busy = false;
+      target.error = data.error || "Failed to delete campaign.";
+      render();
+      return;
+    }
+    if (state.campaignId === target.campaign_id) {
+      state.campaignId = null;
+      state.detail = null;
+      state.view = "overview";
+    }
+    state.deleteCampaignTarget = null;
+    await loadCampaigns();
+  } catch (_err) {
+    if (state.deleteCampaignTarget) {
+      state.deleteCampaignTarget.busy = false;
+      state.deleteCampaignTarget.error = "Network error while deleting campaign.";
+      render();
+    }
+  }
+}
+
+function renderDeleteCampaignModal() {
+  const target = state.deleteCampaignTarget;
+  if (!target || !target.campaign_id) return "";
+  return `
+    <div style="position:fixed; inset:0; z-index:1001; background:rgba(7,9,14,0.84); backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; padding:20px;" onclick="closeDeleteCampaignModal();">
+      <div class="card" style="max-width:460px; width:100%; padding:20px; border:1px solid rgba(239,68,68,0.45); background:#141822;" onclick="event.stopPropagation();">
+        <div class="badge warn" style="margin-bottom:8px;">Confirm Deletion</div>
+        <h3 style="margin:0 0 8px;">Delete Campaign?</h3>
+        <p style="margin:0 0 12px; line-height:1.55; color:var(--text);">
+          This permanently deletes <strong>${esc(target.campaign_name)}</strong> along with its character sheet, world state, NPCs, inventory, saves, and session logs. This cannot be undone.
+        </p>
+        ${target.error ? `<div class="tile-sub" style="color:#fca5a5; margin-bottom:12px;">${esc(target.error)}</div>` : ""}
+        <div class="row" style="justify-content:flex-end; gap:8px;">
+          <button type="button" class="btn" style="cursor:pointer;" ${target.busy ? "disabled" : ""} onclick="closeDeleteCampaignModal();">Cancel</button>
+          <button type="button" class="btn" style="cursor:pointer; color:#fff; border-color:rgba(239,68,68,0.75); background:rgba(185,28,28,0.85);" ${target.busy ? "disabled" : ""} onclick="executeDeleteCampaign();">${target.busy ? "Deleting..." : "Delete Campaign"}</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function findSpeciesSubspeciesKeyForSelection(selectedLabel, explicitKey = "") {
   const key = String(explicitKey || "").trim().toLowerCase();
   if (key) {
@@ -6767,8 +6839,10 @@ function render() {
     if (entityPopup) host.insertAdjacentHTML("beforeend", entityPopup);
     const spellPicker = renderSpellPickerWindow();
     const diaryModal = renderDiaryEntryWindow();
+    const deleteModal = renderDeleteCampaignModal();
     if (spellPicker) host.insertAdjacentHTML("beforeend", spellPicker);
     if (diaryModal) host.insertAdjacentHTML("beforeend", diaryModal);
+    if (deleteModal) host.insertAdjacentHTML("beforeend", deleteModal);
   }
 }
 
