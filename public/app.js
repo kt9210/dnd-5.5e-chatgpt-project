@@ -2710,11 +2710,18 @@ function renderDashboard() {
                 (slotsObj && Object.keys(slotsObj).some((k) => Number(slotsObj[k] || 0) > 0))
               );
               const isSpellcaster = hasSpellSlots || preparedList.length > 0 || cantripsList.length > 0 || spellbookList.length > 0 || knownList.length > 0;
+              const cantripMax = Number.isFinite(Number(res.cantrips_max)) && Number(res.cantrips_max) >= 0
+                ? Number(res.cantrips_max)
+                : (subLower.includes("eldritch knight") ? (charLevel >= 10 ? 3 : (charLevel >= 3 ? 2 : 0)) : 0);
               const knownMax = Number.isFinite(Number(res.known_spells_max)) && Number(res.known_spells_max) > 0
                 ? Number(res.known_spells_max)
-                : (subLower.includes("eldritch knight") ? (charLevel >= 20 ? 13 : (charLevel >= 19 ? 13 : (charLevel >= 16 ? 11 : (charLevel >= 13 ? 10 : (charLevel >= 10 ? 7 : (charLevel >= 7 ? 5 : (charLevel >= 3 ? 3 : 0))))))) : 0);
+                : (subLower.includes("eldritch knight") ? (charLevel >= 19 ? 13 : (charLevel >= 16 ? 11 : (charLevel >= 13 ? 10 : (charLevel >= 10 ? 7 : (charLevel >= 7 ? 5 : (charLevel >= 3 ? 3 : 0)))))) : 0);
               const recordedUnion = new Set([...cantripsList, ...preparedList, ...spellbookList, ...knownList, ...alwaysList].map((s) => String(s || "").trim().toLowerCase()).filter(Boolean));
-              const knownCount = knownList.length ? knownList.length : recordedUnion.size;
+              const cantripSet = new Set(cantripsList.map((s) => String(s || "").trim().toLowerCase()));
+              const leveledKnownList = knownList.length
+                ? knownList.filter((s) => !cantripSet.has(String(s || "").trim().toLowerCase()))
+                : Array.from(recordedUnion).filter((s) => !cantripSet.has(s) && !/\b(ray of frost|prestidigitation|mage hand|minor illusion|fire bolt|shocking grasp|booming blade|green-flame blade|sacred flame|guidance|resistance|mending|druidcraft|vicious mockery|eldritch blast)\b/i.test(s));
+              const leveledKnownCount = leveledKnownList.length;
               const classAllowedMap = {
                 wizard: /\b(ray of frost|prestidigitation|mage hand|minor illusion|fire bolt|chill touch|shocking grasp|booming blade|green-flame blade|shield|absorb elements|magic missile|find familiar|detect magic|identify|feather fall|expeditious retreat|silvery barbs|misty step|mirror image|hold person|web|shatter|knock|arcane lock|flaming sphere|scorching ray|see invisibility|counterspell|dispel magic|fireball|haste|fly|hypnotic pattern|blink|glyph of warding|slow|dimension door|banishment|fire shield|greater invisibility|stoneskin|polymorph|wall of fire|wall of force|synaptic static|telekinesis|scrying|chain lightning|disintegrate|contingency|globe of invulnerability|forcecage|teleport|simulacrum|reverse gravity|maze|mind blank|clone|demiplane|wish|meteor swarm|true polymorph|foresight|astral projection|imprisonment|gate|shapechange)\b/i,
                 cleric: /\b(sacred flame|thaumaturgy|guidance|resistance|mending|bless|cure wounds|healing word|shield of faith|spiritual weapon|revivify|greater restoration|divination)\b/i,
@@ -2748,9 +2755,11 @@ function renderDashboard() {
               if (isSpellcaster) {
                 if (!cantripsList.length) {
                   notes.push("Missing cantrips");
+                } else if (cantripMax > 0 && cantripsList.length < cantripMax) {
+                  notes.push(`Cantrips known: ${cantripsList.length}/${cantripMax} (missing ${cantripMax - cantripMax ? 0 : cantripMax - cantripsList.length})`);
                 }
-                if (knownMax > 0 && knownCount < knownMax) {
-                  notes.push(`Known spells: ${knownCount}/${knownMax} (missing ${knownMax - knownCount})`);
+                if (knownMax > 0 && leveledKnownCount < knownMax) {
+                  notes.push(`Spells known: ${leveledKnownCount}/${knownMax} (missing ${knownMax - leveledKnownCount})`);
                 }
                 if (preparedList.length < prepLimit) {
                   notes.push(`Prepared spells: ${preparedList.length}/${prepLimit} (missing ${prepLimit - preparedList.length})`);
