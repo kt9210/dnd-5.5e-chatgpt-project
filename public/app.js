@@ -1874,18 +1874,24 @@ function renderSetup() {
       <h3>Step 3 — Species / Lineage *</h3>
       <div class="visual-card-grid">
         ${speciesList.map((sp) => {
-          const selected = f.speciesName === sp.display_name;
+          const matchedSub = findSpeciesSubspeciesMatch(sp.species_key, f.speciesName);
+          const selected = f.speciesName === sp.display_name || Boolean(matchedSub);
+          const cardTitle = matchedSub ? matchedSub.label : sp.display_name;
+          const cardArtUrl = matchedSub ? matchedSub.art : "";
+          const cardArtLabel = matchedSub ? matchedSub.name : sp.display_name;
+          const cardBlurb = matchedSub ? (matchedSub.blurb || sp.blurb || sp.summary || "") : (sp.blurb || sp.summary || "");
           const traits = Array.isArray(sp.traits_json) ? sp.traits_json : [];
           return `
-            <button type="button" class="visual-card ${selected ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.speciesName='${esc(sp.display_name)}'; openSpeciesReader('${esc(sp.species_key || sp.display_name)}', '${esc(sp.display_name)}');">
+            <button type="button" class="visual-card ${selected ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.speciesName='${esc(matchedSub ? matchedSub.label : sp.display_name)}'; openSpeciesReader('${esc(sp.species_key || sp.display_name)}', '${esc(sp.display_name)}');">
               <div class="visual-card-head">
-                ${renderArtThumb("", sp.display_name, "species", "sm")}
-                <div class="visual-card-title">${esc(sp.display_name)}</div>
+                ${renderArtThumb(cardArtUrl, cardArtLabel, "species", "sm")}
+                <div class="visual-card-title">${esc(cardTitle)}</div>
               </div>
-              <div class="visual-card-sub">${esc(sp.blurb || sp.summary || "")}</div>
+              <div class="visual-card-sub">${esc(cardBlurb)}</div>
               <div class="visual-card-meta">
                 <span class="badge">${esc(sp.size_category || "Medium")}</span>
                 <span class="badge">${esc(sp.speed_ft || 30)} ft</span>
+                ${matchedSub ? `<span class="badge ok">Selected Lineage</span>` : ""}
                 ${traits.slice(0, 2).map((t) => `<span class="badge">${esc(t)}</span>`).join("")}
               </div>
             </button>
@@ -4795,9 +4801,30 @@ function closeSpeciesReader() {
   render();
 }
 
-function selectSpeciesFromReader(speciesLabel) {
+function findSpeciesSubspeciesMatch(speciesKey, selectedLabel) {
+  const target = String(selectedLabel || "").trim().toLowerCase();
+  if (!target) return null;
+  const groups = speciesKey && SPECIES_SUBSPECIES_CATALOG[speciesKey]
+    ? [SPECIES_SUBSPECIES_CATALOG[speciesKey]]
+    : Object.values(SPECIES_SUBSPECIES_CATALOG);
+  for (const list of groups) {
+    for (const sub of list) {
+      if (
+        String(sub.label || "").toLowerCase() === target
+        || String(sub.name || "").toLowerCase() === target
+        || String(sub.key || "").toLowerCase() === target
+      ) {
+        return sub;
+      }
+    }
+  }
+  return null;
+}
+
+function selectSpeciesFromReader(speciesLabel, subspeciesKey = "") {
   if (state.setupForm) {
     state.setupForm.speciesName = speciesLabel;
+    state.setupForm.speciesSubspeciesKey = subspeciesKey || "";
   }
   closeSpeciesReader();
 }
@@ -4827,7 +4854,7 @@ function renderSpeciesReaderOverlay() {
             </div>
             <div style="font-weight:700; font-size:0.98rem;">${esc(sub.name)}</div>
             <div class="tile-sub" style="color:var(--text); line-height:1.45;">${esc(sub.blurb)}</div>
-            ${!isLocked ? `<button type="button" class="btn" style="margin-top:auto; cursor:pointer;" onclick="selectSpeciesFromReader('${esc(sub.label)}');">Select ${esc(sub.name)}</button>` : ""}
+            ${!isLocked ? `<button type="button" class="btn" style="margin-top:auto; cursor:pointer;" onclick="selectSpeciesFromReader('${esc(sub.label)}', '${esc(sub.key)}');">Select ${esc(sub.name)}</button>` : ""}
           </div>
         `).join("")}
       </div>`
