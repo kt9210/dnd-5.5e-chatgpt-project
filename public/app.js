@@ -650,6 +650,28 @@ function toggleArrayItem(arr, item) {
   render();
 }
 
+async function toggleInventoryEquipped(itemId, nextEquipped) {
+  const cid = state.activeCampaignId;
+  if (!cid || !itemId) return;
+  const detail = state.campaignDetail;
+  const items = Array.isArray(detail?.inventory_items) ? detail.inventory_items : [];
+  const target = items.find((it) => String(it.id) === String(itemId));
+  const prevEquipped = target ? Boolean(target.is_equipped) : !nextEquipped;
+  if (target) target.is_equipped = Boolean(nextEquipped);
+  render();
+  try {
+    await apiFetch(`/api/campaigns/${encodeURIComponent(cid)}/inventory/${encodeURIComponent(itemId)}`, {
+      method: "PUT",
+      body: JSON.stringify({ is_equipped: Boolean(nextEquipped) })
+    });
+    await selectCampaign(cid);
+  } catch (err) {
+    if (target) target.is_equipped = prevEquipped;
+    state.error = err?.message || "Failed to update equipped status";
+    render();
+  }
+}
+
 function setNewDiceMode(mode) {
   state.draftNew.diceRollMode = mode === "player_rolls" ? "player_rolls" : "dm_rolls";
   render();
@@ -3043,7 +3065,31 @@ function renderDashboard() {
                 if (cat === "currency") return "background:rgba(234,179,8,0.18); color:#fde047; border:1px solid rgba(234,179,8,0.45);";
                 return "background:rgba(148,163,184,0.16); color:#cbd5e1; border:1px solid rgba(148,163,184,0.35);";
               };
-              return filteredInvItems.map((it) => {
+              const isEquippableItem = (it) => {
+                const cat = normalizeInvCat(it?.item_category);
+                if (["weapon", "armor"].includes(cat)) return true;
+                const raw = String(it?.item_category || "").toLowerCase();
+                return /\b(shield|cloak|ring|amulet|boots|gauntlets|gloves|helm|circlet|wondrous|focus|belt|bracers|robe|staff|wand)\b/.test(raw);
+              };
+              const dedupedItems = [];
+              const seenMap = new Map();
+              for (const it of filteredInvItems) {
+                const normName = String(it?.item_name || "").trim().toLowerCase();
+                const normCat = normalizeInvCat(it?.item_category);
+                const key = `${normName}::${normCat}`;
+                if (!seenMap.has(key)) {
+                  const copy = { ...it, quantity: Number(it?.quantity ?? 1) };
+                  seenMap.set(key, copy);
+                  dedupedItems.push(copy);
+                } else {
+                  const prev = seenMap.get(key);
+                  prev.quantity = Math.max(Number(prev.quantity || 0), 0) + Math.max(Number(it?.quantity || 0), 0);
+                  prev.is_equipped = Boolean(prev.is_equipped || it?.is_equipped);
+                  prev.is_attuned = Boolean(prev.is_attuned || it?.is_attuned);
+                  if (!prev.notes && it?.notes) prev.notes = it.notes;
+                }
+              }
+              const renderInvRow = (it) => {
                 const parts = [];
                 if (Number(it.value_gp) > 0) parts.push(`${esc(it.value_gp)} gp`);
                 if (Number(it.value_sp) > 0) parts.push(`${esc(it.value_sp)} sp`);
@@ -3052,14 +3098,43 @@ function renderDashboard() {
                 const cat = String(it.item_category || "gear").toLowerCase();
                 const isEquipped = Boolean(it.is_equipped);
                 const isAttuned = Boolean(it.is_attuned);
+                const equippable = isEquippableItem(it);
                 const statusBadge = isEquipped
                   ? `<span class="badge" style="background:rgba(52,211,153,0.16); color:#6ee7b7; border:1px solid rgba(52,211,153,0.45);">Equipped</span>`
                   : `<span class="badge" style="background:rgba(148,163,184,0.12); color:#94a3b8; border:1px solid rgba(148,163,184,0.3);">Carried</span>`;
                 const attuneBadge = isAttuned
                   ? `<span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.45);">Attuned</span>`
                   : "";
-                return `<div style="margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid rgba(148,163,184,0.12);"><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity || 1)} <span class="badge" style="${categoryBadgeStyle(cat)}">${esc(formatCategoryLabel(cat))}</span> ${statusBadge}${attuneBadge ? ` ${attuneBadge}` : ""}${parts.length ? ` · ${parts.join(", ")}` : ""}<div class="tile-sub" style="margin-top:2px;">${esc(desc)}</div></div>`;
-              }).join("");
+                const equipControl = equippable
+                  ? `<button type="button" class="subtab-btn ${isEquipped ? "active" : ""}" style="cursor:pointer; font-size:0.75rem; padding:3px 8px;" onclick="toggleInventoryEquipped('${esc(it.id)}', ${!isEquipped});">${isEquipped ? "Unequip" : "Equip"}</button>`
+                  : "";
+                return `<div style="margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid rgba(148,163,184,0.12);"><div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;"><div><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity ?? 1)} <span class="badge" style="${categoryBadgeStyle(cat)}">${esc(formatCategoryLabel(cat))}</span> ${statusBadge}${attuneBadge ? ` ${attuneBadge}` : ""}${parts.length ? ` · ${parts.join(", ")}` : ""}</div>${equipControl}</div><div class="tile-sub" style="margin-top:2px;">${esc(desc)}</div></div>`;
+              };
+              if (activeInvTab !== "all") {
+                return dedupedItems.map(renderInvRow).join("");
+              }
+              const groupOrder = [
+                ["weapon", "Weapons"],
+                ["armor", "Armor & Shields"],
+                ["consumable", "Consumables"],
+                ["arcane", "Arcane & Wondrous"],
+                ["quest_item", "Quest & Relics"],
+                ["special", "Trade Goods & Components"],
+                ["currency", "Currency"],
+                ["gear", "Adventuring Gear"]
+              ];
+              const groups = new Map(groupOrder.map(([k]) => [k, []]));
+              for (const it of dedupedItems) {
+                const k = normalizeInvCat(it.item_category);
+                if (!groups.has(k)) groups.set(k, []);
+                groups.get(k).push(it);
+              }
+              return Array.from(groups.entries())
+                .filter(([, items]) => items.length > 0)
+                .map(([k, items]) => {
+                  const title = groupOrder.find(([key]) => key === k)?.[1] || formatCategoryLabel(k);
+                  return `<div style="margin-bottom:12px; padding:10px 12px; border-radius:8px; border:1px solid rgba(148,163,184,0.18); background:rgba(15,23,42,0.35);"><div style="font-weight:700; font-size:0.84rem; color:#e2e8f0; margin-bottom:8px;">${esc(title)} <span class="badge" style="margin-left:4px;">${items.length}</span></div>${items.map(renderInvRow).join("")}</div>`;
+                }).join("");
             })()
           : `<div class="empty">${activeInvTab === "all" ? "No inventory items recorded yet" : "No items in this category"}</div>`}
       </div>
