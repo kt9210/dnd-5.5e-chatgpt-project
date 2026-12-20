@@ -3363,8 +3363,29 @@ function renderDashboard() {
                 const pal = q.palette;
                 const dialColor = isFactionQuest ? "#7dd3fc" : pal.dot;
                 const hasClock = q.hasClock;
+                const clockKind = (() => {
+                  if (!hasClock) return "";
+                  const explicit = String(q.clock_type || q.clock_kind || q.clock_style || "").toLowerCase();
+                  if (explicit.includes("danger") || explicit.includes("threat") || explicit.includes("doom")) return "danger";
+                  if (explicit.includes("count") || explicit.includes("deadline") || explicit.includes("timer")) return "countdown";
+                  if (explicit.includes("faction") || isFactionQuest) return "faction";
+                  const hay = `${q.title || ""} ${q.notes || ""}`.toLowerCase();
+                  if (/\b(lockdown|fracture|war|hostil|escalation|danger|threat|drift)\b/.test(hay)) return "danger";
+                  if (/\b(countdown|before dawn|before dusk|storm-window|deadline|expires)\b/.test(hay)) return "countdown";
+                  return "progress";
+                })();
+                const clockMeta = {
+                  danger: { label: "Danger Clock", color: "#f87171", border: "rgba(248,113,113,0.5)", bg: "rgba(248,113,113,0.14)" },
+                  countdown: { label: "Countdown Clock", color: "#fbbf24", border: "rgba(251,191,36,0.5)", bg: "rgba(251,191,36,0.14)" },
+                  faction: { label: "Faction Clock", color: "#7dd3fc", border: "rgba(125,211,252,0.5)", bg: "rgba(125,211,252,0.14)" },
+                  progress: { label: "Progress Clock", color: "#5eead4", border: "rgba(45,212,191,0.5)", bg: "rgba(45,212,191,0.14)" }
+                }[clockKind] || null;
+                const effectiveDialColor = clockMeta ? clockMeta.color : dialColor;
                 const clockBubble = hasClock
-                  ? `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid ${pal.border}; background:${pal.bg}; color:${pal.text}; font-size:0.74rem; vertical-align:middle;" title="${cur} / ${max} ticks"><strong>${cur}/${max}</strong></span>`
+                  ? `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid ${clockMeta ? clockMeta.border : pal.border}; background:${clockMeta ? clockMeta.bg : pal.bg}; color:${clockMeta ? clockMeta.color : pal.text}; font-size:0.74rem; vertical-align:middle;" title="${clockMeta ? clockMeta.label : "Clock"} · ${cur} / ${max} ticks"><strong>${cur}/${max}</strong></span>`
+                  : "";
+                const clockKindBadge = clockMeta
+                  ? `<span class="badge" style="border:1px solid ${clockMeta.border}; background:${clockMeta.bg}; color:${clockMeta.color};">${esc(clockMeta.label)}</span>`
                   : "";
                 const questKindBadge = q.questKind === "main"
                   ? `<span class="badge" style="border:1px solid ${questKindColors.main.border}; background:${questKindColors.main.bg}; color:${questKindColors.main.text};">Main Quest</span>`
@@ -3373,7 +3394,7 @@ function renderDashboard() {
                     : "");
                 return `
                   <div class="row" style="align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18); border-left:3px solid ${pal.dot}; padding-left:10px;">
-                    ${hasClock ? `<div class="row" style="align-items:center; gap:6px; flex-shrink:0;">${renderClockDialSvg(cur, max, dialColor)}${clockBubble}</div>` : ""}
+                    ${hasClock ? `<div class="row" style="align-items:center; gap:6px; flex-shrink:0;">${renderClockDialSvg(cur, max, effectiveDialColor)}${clockBubble}</div>` : ""}
                     <div style="min-width:0; flex:1;">
                       <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
                         <div class="row" style="align-items:center; gap:8px; flex-wrap:wrap;">
@@ -3381,6 +3402,7 @@ function renderDashboard() {
                             ? `<button type="button" class="link-btn" style="color:${pal.text}; font-weight:600;" onclick="state.activeTab='factions'; state.focusQuestId=''; state.questReturnTab='quests'; render();">${esc(q.title)}</button>`
                             : `<button type="button" class="link-btn" style="color:${pal.text}; font-weight:600;" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`}
                           ${questKindBadge}
+                          ${clockKindBadge}
                           ${clockBubble ? "" : `<span class="badge">${esc(q.status || "active")}</span>`}
                           ${isFactionQuest ? `<span class="badge" style="border:1px solid ${questKindColors.faction.border}; background:${questKindColors.faction.bg}; color:${questKindColors.faction.text};">Faction Quest · ${esc(resolveFactionTag(q, factions))}</span>` : ""}
                         </div>
