@@ -2901,7 +2901,7 @@ function renderDashboard() {
           const cur = Number(q.progress_current ?? 0);
           const max = Math.max(1, Number(q.progress_max ?? 1));
           const remaining = Math.max(0, max - cur);
-          const clockChip = `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid ${factionClockColor.border}; background:${factionClockColor.bg}; color:${factionClockColor.text}; font-size:0.74rem; vertical-align:middle;" title="${cur} / ${max} ticks">${renderClockDialSvg(cur, max, factionClockColor.dial)} <strong>${cur}/${max}</strong></span>`;
+          const clockChip = `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid ${factionClockColor.border}; background:${factionClockColor.bg}; color:${factionClockColor.text}; font-size:0.74rem; vertical-align:middle;" title="${cur} / ${max} ticks"><strong>${cur}/${max}</strong></span>`;
           return `
           <div class="row" style="align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18); border-left:3px solid ${factionClockColor.dot}; padding-left:10px;">
             ${renderClockDialSvg(cur, max, factionClockColor.dial)}
@@ -3321,7 +3321,7 @@ function renderDashboard() {
                 const chipText = isFactionQuest ? "#bae6fd" : "#fcd34d";
                 const hasClock = q.entry_type === "clock" || Boolean(q.has_clock) || Number(q.progress_max ?? 0) > 1 || /clock|countdown|tick/i.test(`${q.title || ""} ${q.notes || ""}`);
                 const clockChip = hasClock
-                  ? `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid ${chipBorder}; background:${chipBg}; color:${chipText}; font-size:0.74rem; vertical-align:middle;" title="${cur} / ${max} ticks">${renderClockDialSvg(cur, max, dialColor)} <strong>${cur}/${max}</strong></span>`
+                  ? `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid ${chipBorder}; background:${chipBg}; color:${chipText}; font-size:0.74rem; vertical-align:middle;" title="${cur} / ${max} ticks"><strong>${cur}/${max}</strong></span>`
                   : "";
                 return `
                   <div class="row" style="align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
