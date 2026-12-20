@@ -2876,14 +2876,22 @@ function renderDashboard() {
           const safeFactionTag = esc(factionTag).replace(/'/g, "\\'");
           const cur = Number(q.progress_current ?? 0);
           const max = Math.max(1, Number(q.progress_max ?? 1));
-          const clockChip = `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid rgba(201,155,78,0.45); background:rgba(201,155,78,0.12); color:#fcd34d; font-size:0.74rem; vertical-align:middle;" title="${cur} / ${max} ticks">${renderClockDialSvg(cur, max, "#f59e0b")} <strong>${cur}/${max}</strong></span>`;
+          const remaining = Math.max(0, max - cur);
+          const clockChip = `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid rgba(125,211,252,0.45); background:rgba(125,211,252,0.12); color:#bae6fd; font-size:0.74rem; vertical-align:middle;" title="${cur} / ${max} ticks">${renderClockDialSvg(cur, max, "#38bdf8")} <strong>${cur}/${max}</strong></span>`;
           return `
-          <div style="padding:8px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
-            <div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-              <div class="row" style="align-items:center; gap:6px; flex-wrap:wrap;"><button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.popupEntity={type:'faction',name:'${safeFactionTag}',returnTo:null,returnTab:'factions'}; render();">${esc(q.title)}</button> ${clockChip} <span class="badge">${esc(q.status || "active")}</span></div>
-              <span class="badge info">${esc(factionTag)}</span>
+          <div class="row" style="align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
+            ${renderClockDialSvg(cur, max, "#7dd3fc")}
+            <div style="min-width:0; flex:1;">
+              <div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                <div class="row" style="align-items:center; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.popupEntity={type:'faction',name:'${safeFactionTag}',returnTo:null,returnTab:'factions'}; render();">${esc(q.title)}</button>
+                  ${clockChip}
+                  <span class="badge">${esc(q.status || "active")}</span>
+                </div>
+                <span class="badge info">${esc(factionTag)}</span>
+              </div>
+              <div class="tile-sub" style="margin-top:3px;"><strong>${cur} / ${max} ticks</strong> (${remaining} left)${q.notes ? ` · ${esc(q.notes)}` : ""}</div>
             </div>
-            <div class="tile-sub" style="margin-top:2px;">${cur} / ${max}${q.notes ? ` · ${esc(q.notes)}` : ""}</div>
           </div>
         `;
         }).join("")
