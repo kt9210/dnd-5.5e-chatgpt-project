@@ -3277,23 +3277,33 @@ function renderDashboard() {
             ? questListItems.map((q) => {
                 const cur = Number(q.progress_current ?? 0);
                 const max = Math.max(1, Number(q.progress_max ?? 1));
+                const remaining = Math.max(0, max - cur);
+                const isFactionQuest = Boolean(q.isFactionQuest);
+                const dialColor = isFactionQuest ? "#7dd3fc" : "#f59e0b";
+                const chipBorder = isFactionQuest ? "rgba(125,211,252,0.45)" : "rgba(201,155,78,0.45)";
+                const chipBg = isFactionQuest ? "rgba(125,211,252,0.12)" : "rgba(201,155,78,0.12)";
+                const chipText = isFactionQuest ? "#bae6fd" : "#fcd34d";
                 const hasClock = q.entry_type === "clock" || Boolean(q.has_clock) || Number(q.progress_max ?? 0) > 1 || /clock|countdown|tick/i.test(`${q.title || ""} ${q.notes || ""}`);
                 const clockChip = hasClock
-                  ? `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid rgba(201,155,78,0.45); background:rgba(201,155,78,0.12); color:#fcd34d; font-size:0.74rem; vertical-align:middle;" title="${cur} / ${max} ticks">${renderClockDialSvg(cur, max, "#f59e0b")} <strong>${cur}/${max}</strong></span>`
+                  ? `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid ${chipBorder}; background:${chipBg}; color:${chipText}; font-size:0.74rem; vertical-align:middle;" title="${cur} / ${max} ticks">${renderClockDialSvg(cur, max, dialColor)} <strong>${cur}/${max}</strong></span>`
                   : "";
                 return `
-                  <div style="padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
-                    <div class="row" style="align-items:center; justify-content:space-between; gap:10px;">
-                      <div class="row" style="align-items:center; gap:8px; flex-wrap:wrap;">
-                        ${q.isFactionQuest
-                          ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.activeTab='factions'; state.focusQuestId=''; state.questReturnTab='quests'; render();">${esc(q.title)}</button>`
-                          : `<button type="button" class="link-btn" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`}
-                        ${clockChip}
-                        ${q.isFactionQuest ? `<span class="badge info">Faction Quest · ${esc(resolveFactionTag(q, factions))}</span>` : ""}
+                  <div class="row" style="align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
+                    ${hasClock ? renderClockDialSvg(cur, max, dialColor) : ""}
+                    <div style="min-width:0; flex:1;">
+                      <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                        <div class="row" style="align-items:center; gap:8px; flex-wrap:wrap;">
+                          ${isFactionQuest
+                            ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.activeTab='factions'; state.focusQuestId=''; state.questReturnTab='quests'; render();">${esc(q.title)}</button>`
+                            : `<button type="button" class="link-btn" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`}
+                          ${clockChip}
+                          <span class="badge">${esc(q.status || "active")}</span>
+                          ${isFactionQuest ? `<span class="badge info">Faction Quest · ${esc(resolveFactionTag(q, factions))}</span>` : ""}
+                        </div>
+                        <span class="badge">${cur}/${max}</span>
                       </div>
-                      <div><span class="badge">${esc(q.progress_current ?? 0)}/${esc(q.progress_max ?? 1)}</span> <span class="badge">${esc(q.status || "active")}</span></div>
+                      <div class="tile-sub" style="margin-top:3px;"><strong>${cur} / ${max} ticks</strong> (${remaining} left)${q.notes ? ` · ${esc(q.notes)}` : ""}</div>
                     </div>
-                    ${q.notes ? `<div class="tile-sub" style="margin-top:4px;">${esc(q.notes)}</div>` : ""}
                   </div>
                 `;
               }).join("")
