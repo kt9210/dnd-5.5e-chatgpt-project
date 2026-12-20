@@ -3564,7 +3564,7 @@ function renderDashboard() {
     };
     const enrichedLogs = logs.map((l) => {
       const det = (l.details_json && typeof l.details_json === "object") ? l.details_json : {};
-      const isHighlight = Boolean(det.highlight);
+      const isHighlight = Boolean(det.highlight) && l.event_type !== "level_up";
       return { ...l, meta: logTypeMeta(l.event_type), isHighlight };
     });
     const highlightLogs = enrichedLogs.filter((l) => l.isHighlight);
