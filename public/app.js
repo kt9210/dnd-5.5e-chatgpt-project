@@ -1336,32 +1336,89 @@ function renderOverview() {
   `;
 }
 
+function roll4d6DropLowestSet() {
+  const scores = [];
+  for (let i = 0; i < 6; i++) {
+    const dice = [0, 0, 0, 0].map(() => Math.floor(Math.random() * 6) + 1);
+    dice.sort((a, b) => a - b);
+    scores.push(dice[1] + dice[2] + dice[3]);
+  }
+  scores.sort((a, b) => b - a);
+  return scores;
+}
+
+function getDefaultStatMethodForTier(tier) {
+  if (tier === "high_fantasy") return "point_buy_35";
+  if (tier === "epic_fantasy") return "point_buy_44";
+  return "point_buy_27";
+}
+
+function onAdventureTierChange(tierKey, isLocked) {
+  if (!state.setupForm || isLocked) return;
+  state.setupForm.adventureTier = tierKey;
+  const tierMethods = getStatMethodsForTier(tierKey);
+  const currentStillValid = tierMethods.some((m) => m.method_key === state.setupForm.statMethod);
+  if (!currentStillValid) {
+    const preferredKey = getDefaultStatMethodForTier(tierKey);
+    const chosen = tierMethods.find((m) => m.method_key === preferredKey) || tierMethods[0];
+    if (chosen) {
+      applyStatMethodPreset(chosen.method_key, false);
+      return;
+    }
+  }
+  render();
+}
+
 function applyStatMethodPreset(methodKey, isLocked) {
   if (!state.setupForm || isLocked) return;
-  state.setupForm.statMethod = methodKey;
-  if (methodKey === "standard_array") {
+  const f = state.setupForm;
+  f.statMethod = methodKey;
+  const preset = getStatMethodsList().find((m) => m.method_key === methodKey) || null;
+  const fixedArr = Array.isArray(preset?.fixed_array_json) && preset.fixed_array_json.length === 6
+    ? preset.fixed_array_json.map((n) => Number(n))
+    : null;
+
+  if (fixedArr) {
+    ABILITY_KEYS.forEach((k, idx) => { f.stats[k] = fixedArr[idx]; });
+  } else if (methodKey === "standard_array") {
     const vals = [15, 14, 13, 12, 10, 8];
-    ABILITY_KEYS.forEach((k, idx) => { state.setupForm.stats[k] = vals[idx]; });
+    ABILITY_KEYS.forEach((k, idx) => { f.stats[k] = vals[idx]; });
   } else if (methodKey === "avantris_array") {
     const vals = [18, 17, 16, 14, 12, 10];
-    ABILITY_KEYS.forEach((k, idx) => { state.setupForm.stats[k] = vals[idx]; });
+    ABILITY_KEYS.forEach((k, idx) => { f.stats[k] = vals[idx]; });
   } else if (methodKey === "high_fantasy_array") {
     const vals = [17, 16, 14, 13, 11, 8];
-    ABILITY_KEYS.forEach((k, idx) => { state.setupForm.stats[k] = vals[idx]; });
-  } else if (methodKey === "rolled_high_fantasy") {
-    const vals = [16, 15, 14, 13, 11, 9];
-    ABILITY_KEYS.forEach((k, idx) => { state.setupForm.stats[k] = vals[idx]; });
-  } else if (methodKey === "rolled_avantris") {
-    const vals = [17, 16, 14, 13, 12, 10];
-    ABILITY_KEYS.forEach((k, idx) => { state.setupForm.stats[k] = vals[idx]; });
-  } else if (methodKey === "rolled_standard") {
-    const vals = [15, 14, 13, 12, 11, 9];
-    ABILITY_KEYS.forEach((k, idx) => { state.setupForm.stats[k] = vals[idx]; });
+    ABILITY_KEYS.forEach((k, idx) => { f.stats[k] = vals[idx]; });
+  } else if (String(methodKey || "").startsWith("rolled_")) {
+    const floor = Number(preset?.min_total_floor) || 0;
+    const sets = [];
+    for (let s = 0; s < 5; s++) {
+      let set = roll4d6DropLowestSet();
+      let guard = 0;
+      while (floor > 0 && set.reduce((a, b) => a + b, 0) < floor && guard < 25) {
+        set = roll4d6DropLowestSet();
+        guard++;
+      }
+      sets.push(set);
+    }
+    f.rolledSets = sets;
+    f.rolledSetIndex = 0;
+    ABILITY_KEYS.forEach((k, idx) => { f.stats[k] = sets[0][idx]; });
   } else if (methodKey === "point_buy_35" || methodKey === "point_buy_44") {
-    ABILITY_KEYS.forEach((k) => { state.setupForm.stats[k] = 10; });
+    ABILITY_KEYS.forEach((k) => { f.stats[k] = 10; });
   } else {
-    ABILITY_KEYS.forEach((k) => { state.setupForm.stats[k] = 8; });
+    ABILITY_KEYS.forEach((k) => { f.stats[k] = 8; });
   }
+  render();
+}
+
+function selectRolledStatSet(setIdx, isLocked) {
+  if (!state.setupForm || isLocked) return;
+  const sets = Array.isArray(state.setupForm.rolledSets) ? state.setupForm.rolledSets : [];
+  const chosen = sets[Number(setIdx)];
+  if (!chosen || chosen.length !== 6) return;
+  state.setupForm.rolledSetIndex = Number(setIdx);
+  ABILITY_KEYS.forEach((k, idx) => { state.setupForm.stats[k] = chosen[idx]; });
   render();
 }
 
@@ -2055,7 +2112,7 @@ function renderSetup() {
           ["high_fantasy", "High Fantasy", "35-pt buy & elevated baseline stats."],
           ["epic_fantasy", "Epic Fantasy", "44-pt buy & heroic epic arrays."]
         ].map(([tierKey, title, sub]) => `
-          <button type="button" class="visual-card ${f.adventureTier === tierKey ? "selected" : ""}" onclick="state.setupForm.adventureTier='${tierKey}'; render();">
+          <button type="button" class="visual-card ${f.adventureTier === tierKey ? "selected" : ""}" onclick="onAdventureTierChange('${tierKey}', ${isLocked})">
             <div class="visual-card-title">${title}</div>
             <div class="visual-card-sub">${sub}</div>
           </button>
@@ -2079,6 +2136,20 @@ function renderSetup() {
         <label>Ability Scores (Total: ${statTotal}${pbBudget ? ` · Points: ${pbSpent}/${pbBudget.pool}` : ""})</label>
         <span class="badge">${pbBudget ? "Step +/- within pool" : "Click - / + to swap assigned scores"}</span>
       </div>
+      ${String(f.statMethod || "").startsWith("rolled_") ? (() => {
+        const sets = Array.isArray(f.rolledSets) && f.rolledSets.length ? f.rolledSets : [];
+        const activeIdx = Number(f.rolledSetIndex) || 0;
+        return `
+          <div class="row" style="gap:8px; flex-wrap:wrap; margin-bottom:10px; align-items:center;">
+            ${sets.map((set, idx) => `
+              <button type="button" class="filter-chip ${idx === activeIdx ? "active" : ""}" ${isLocked ? "disabled" : ""} onclick="selectRolledStatSet(${idx}, ${isLocked})">
+                Set ${idx + 1}: [${set.join(", ")}]
+              </button>
+            `).join("")}
+            <button type="button" class="btn" style="padding:4px 10px; font-size:0.8rem;" ${isLocked ? "disabled" : ""} onclick="applyStatMethodPreset('${esc(f.statMethod)}', ${isLocked})">Re-Roll 5 Sets</button>
+          </div>
+        `;
+      })() : ""}
       <div class="stat-slot-grid">
         ${ABILITY_KEYS.map((k) => {
           const val = Number(f.stats[k] ?? 10);
