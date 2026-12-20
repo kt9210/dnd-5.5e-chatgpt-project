@@ -4250,13 +4250,25 @@ function renderDashboard() {
       `Encumbrance: ${ws.track_encumbrance ? "On" : "Off"}`,
       `Junk: ${ws.track_everyday_junk ? "On" : "Off"}`
     ];
+    const latestSave = saves[0] || null;
+    const errorSaves = saves.filter((s) => s.save_status === "failed" && !s.resolved);
+    const saveEntries = [
+      ...errorSaves.map((s) => ({ ...s, _isError: true })),
+      ...(latestSave && !(latestSave.save_status === "failed" && !latestSave.resolved)
+        ? [{ ...latestSave, _isError: false }]
+        : [])
+    ];
     const saveCardHtml = isHighlightsTab
       ? ""
       : `
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:12px; margin-bottom:12px;">
         <div class="card" style="margin:0;">
-          <h3>Save Continuity Log (${saves.length}) <span class="badge ${unresolvedSaves.length ? "warn" : "ok"}">${unresolvedSaves.length ? `${unresolvedSaves.length} Unresolved` : "Healthy"}</span></h3>
-          ${saves.map((s) => `<div style="margin-bottom:8px; padding-left:10px; border-left:3px solid ${s.save_status === "failed" && !s.resolved ? "#ef4444" : "#22c55e"};"><strong>Save ${esc(s.save_id)}</strong> — <span class="badge ${s.save_status === "failed" && !s.resolved ? "warn" : "ok"}">${esc(s.save_status)}</span>${s.resolved === false ? ' <span class="badge warn">unresolved</span>' : ""}${s.resolved_by_save_id ? ` <span class="tile-sub">(resolved by ${esc(s.resolved_by_save_id)})</span>` : ""}${s.error_summary ? `<div class="tile-sub">Error: ${esc(s.error_summary)}</div>` : ""}<div class="tile-sub">${esc(s.created_at || "")}</div></div>`).join("") || '<div class="empty">No save logs recorded yet</div>'}
+          <div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <h3 style="margin:0;">Save Continuity Log <span class="badge ${errorSaves.length ? "warn" : "ok"}">${errorSaves.length ? `${errorSaves.length} Error${errorSaves.length === 1 ? "" : "s"}` : "Healthy"}</span></h3>
+            <button type="button" class="btn" style="cursor:pointer; font-size:0.76rem; padding:4px 10px; background:rgba(56,189,248,0.16); color:#7dd3fc; border:1px solid rgba(56,189,248,0.45);" onclick="window.__manualSaveCampaign(this);">Manual Save</button>
+          </div>
+          ${state.saveActionNotice ? `<div class="badge ${state.saveActionNotice.ok ? "ok" : "warn"}" style="display:block; margin-bottom:8px; padding:6px 9px;">${esc(state.saveActionNotice.text)}</div>` : ""}
+          ${saveEntries.map((s) => `<div style="margin-bottom:8px; padding-left:10px; border-left:3px solid ${s._isError ? "#ef4444" : "#22c55e"};"><strong>Save ${esc(s.save_id)}</strong> — <span class="badge ${s._isError ? "warn" : "ok"}">${esc(s.save_status)}</span>${s._isError ? ' <span class="badge warn">unresolved error</span>' : ""}${s.resolved_by_save_id && !s._isError ? ` <span class="tile-sub">(resolved by ${esc(s.resolved_by_save_id)})</span>` : ""}${s.error_summary ? `<div class="tile-sub" style="color:#fca5a5;">Error: ${esc(s.error_summary)}</div>` : ""}<div class="tile-sub">${esc(s.created_at || "")}</div></div>`).join("") || '<div class="empty">No save logs recorded yet</div>'}
         </div>
         <div class="card" style="margin:0;">
           <h3>Rules &amp; Setup</h3>
@@ -6277,6 +6289,52 @@ function renderDiaryEntryWindow() {
       </div>
     </div>
   `;
+}
+
+if (typeof window !== "undefined") {
+  window.__manualSaveCampaign = async (btnEl) => {
+    const campId = state.selectedCampaignId || state.activeCampaignId || state.detail?.campaign?.campaign_id;
+    if (!campId) return;
+    const prevLabel = btnEl?.textContent;
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = "Saving…";
+    }
+    try {
+      const ch = state.detail?.character || {};
+      const c = state.detail?.campaign || {};
+      const curSaveId = String(c.active_save_id || ch.level || "1.1");
+      const nextSaveId = /^\d+\.\d+$/.test(curSaveId)
+        ? `${curSaveId.split(".")[0]}.${Number(curSaveId.split(".")[1]) + 1}`
+        : `${ch.level || 1}.1`;
+      const resp = await fetch(`/api/campaigns/${encodeURIComponent(campId)}/saves`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          save_id: nextSaveId,
+          save_status: "saved",
+          resolved_by_save_id: nextSaveId
+        })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        state.saveActionNotice = { ok: false, text: data?.error || `Manual save failed (${resp.status}).` };
+        render();
+        return;
+      }
+      await selectCampaign(campId);
+      state.saveActionNotice = { ok: true, text: `Saved continuity snapshot ${nextSaveId} and resolved any pending save errors.` };
+      render();
+    } catch (err) {
+      state.saveActionNotice = { ok: false, text: err?.message || "Manual save failed." };
+      render();
+    } finally {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.textContent = prevLabel || "Manual Save";
+      }
+    }
+  };
 }
 
 function render() {
