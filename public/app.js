@@ -169,23 +169,23 @@ const WORLD_ART_MAP = {
   exandria: "/worlds/exandria.webp",
   forgotten_realms: "/worlds/forgotten-realms.webp",
   baldurs_gate: "/worlds/forgotten-realms.webp",
-  chult: "/worlds/forgotten-realms.webp",
-  icewind_dale: "/worlds/forgotten-realms.webp",
+  chult: "/worlds/chult.webp",
+  icewind_dale: "/worlds/icewind-dale.webp",
   kara_tur: "/worlds/forgotten-realms.webp",
   maztica: "/worlds/forgotten-realms.webp",
-  waterdeep: "/worlds/forgotten-realms.webp",
+  waterdeep: "/worlds/waterdeep.webp",
   zakhara: "/worlds/forgotten-realms.webp",
   greyhawk: "/worlds/greyhawk.webp",
   ghostfire_grim_hollow: "/worlds/grim-hollow.webp",
   ghostfire_sebary: "/worlds/grim-hollow.webp",
   humblewood: "/worlds/humblewood.webp",
   planescape: "/worlds/planescape.webp",
-  astral_sea: "/worlds/planescape.webp",
-  feywild_prismeer: "/worlds/planescape.webp",
+  astral_sea: "/worlds/astral-sea.webp",
+  feywild_prismeer: "/worlds/feywild-prismeer.webp",
   mechanus_limbo: "/worlds/planescape.webp",
   council_of_wyrms: "/worlds/planescape.webp",
   abyss_demonwebs: "/worlds/ravenloft.webp",
-  nine_hells_avernus: "/worlds/ravenloft.webp",
+  nine_hells_avernus: "/worlds/nine-hells-avernus.webp",
   shadowfell: "/worlds/ravenloft.webp",
   ravenloft: "/worlds/ravenloft.webp",
   spelljammer: "/worlds/spelljammer.webp",
@@ -205,15 +205,21 @@ function resolveWorldArtPath(keyOrName) {
   if (WORLD_ART_MAP[slug]) return WORLD_ART_MAP[slug];
   if (slug.includes("dark_sun") || slug.includes("athas")) return WORLD_ART_MAP.dark_sun;
   if (slug.includes("grim_hollow") || slug.includes("sebary")) return WORLD_ART_MAP.ghostfire_grim_hollow;
-  if (slug.includes("forgotten_realms") || slug.includes("waterdeep") || slug.includes("icewind") || slug.includes("baldur") || slug.includes("chult") || slug.includes("kara_tur") || slug.includes("maztica") || slug.includes("zakhara")) return WORLD_ART_MAP.forgotten_realms;
+  if (slug.includes("chult")) return WORLD_ART_MAP.chult;
+  if (slug.includes("icewind")) return WORLD_ART_MAP.icewind_dale;
+  if (slug.includes("waterdeep")) return WORLD_ART_MAP.waterdeep;
+  if (slug.includes("forgotten_realms") || slug.includes("baldur") || slug.includes("kara_tur") || slug.includes("maztica") || slug.includes("zakhara")) return WORLD_ART_MAP.forgotten_realms;
   if (slug.includes("dragonlance") || slug.includes("birthright")) return WORLD_ART_MAP.dragonlance;
   if (slug.includes("drakkenheim") || slug.includes("midgard")) return WORLD_ART_MAP.drakkenheim;
   if (slug.includes("eberron") || slug.includes("khorvaire")) return WORLD_ART_MAP.eberron;
   if (slug.includes("exandria")) return WORLD_ART_MAP.exandria;
   if (slug.includes("greyhawk") || slug.includes("mystara")) return WORLD_ART_MAP.greyhawk;
   if (slug.includes("humblewood")) return WORLD_ART_MAP.humblewood;
-  if (slug.includes("planescape") || slug.includes("astral") || slug.includes("feywild") || slug.includes("prismeer") || slug.includes("mechanus") || slug.includes("limbo") || slug.includes("wyrms")) return WORLD_ART_MAP.planescape;
-  if (slug.includes("ravenloft") || slug.includes("abyss") || slug.includes("avernus") || slug.includes("nine_hells") || slug.includes("shadowfell")) return WORLD_ART_MAP.ravenloft;
+  if (slug.includes("astral")) return WORLD_ART_MAP.astral_sea;
+  if (slug.includes("feywild") || slug.includes("prismeer")) return WORLD_ART_MAP.feywild_prismeer;
+  if (slug.includes("planescape") || slug.includes("mechanus") || slug.includes("limbo") || slug.includes("wyrms")) return WORLD_ART_MAP.planescape;
+  if (slug.includes("avernus") || slug.includes("nine_hells")) return WORLD_ART_MAP.nine_hells_avernus;
+  if (slug.includes("ravenloft") || slug.includes("abyss") || slug.includes("shadowfell")) return WORLD_ART_MAP.ravenloft;
   if (slug.includes("spelljammer")) return WORLD_ART_MAP.spelljammer;
   if (slug.includes("tal_dorei")) return WORLD_ART_MAP.tal_dorei;
   if (slug.includes("wildemount")) return WORLD_ART_MAP.wildemount;
