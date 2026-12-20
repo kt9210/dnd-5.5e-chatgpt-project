@@ -3284,6 +3284,10 @@ function renderDashboard() {
       const details = Array.isArray(npc.learned_details_json) ? npc.learned_details_json : [];
       const blurb = npc.notes || details[0] || "";
       const tStyle = getTrustStyle(npc.trust_score, npc.relationship_status);
+      const isDeceased = String(npc.companion_status || "").toLowerCase() === "deceased" || String(npc.relationship_status || "").toLowerCase() === "fallen";
+      const deceasedBadge = isDeceased
+        ? '<span class="badge" style="border:1px solid rgba(148,163,184,0.45); background:rgba(15,23,42,0.55); color:#cbd5e1;">Fallen · Deceased</span>'
+        : "";
       return `
       <div class="card" style="cursor:pointer; border-left:4px solid ${tStyle.color}; ${isFocused ? `border:1px solid ${tStyle.color};` : ""}" onclick="state.popupEntity={type:'npc',id:'${esc(npc.id)}',returnTo:null}; render();">
         <div class="row" style="align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;">
@@ -3291,7 +3295,7 @@ function renderDashboard() {
             ${renderArtThumb(npc.image_url, npc.name, "pc", "", npc.image_key || "")}
             <div style="min-width:0; flex:1;">
               <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-                <div style="font-weight:700;">${esc(npc.name)} ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""} <span class="badge" style="border:1px solid ${tStyle.border}; background:${tStyle.bg}; color:${tStyle.text};">${esc(tStyle.label)}</span></div>
+                <div style="font-weight:700;">${esc(npc.name)} ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""} ${deceasedBadge}<span class="badge" style="border:1px solid ${tStyle.border}; background:${tStyle.bg}; color:${tStyle.text};">${esc(tStyle.label)}</span></div>
                 ${renderTrustBar(npc.trust_score, npc.relationship_status)}
               </div>
               <div class="tile-sub" style="margin-top:3px;">${esc(npc.current_location_name || "Unknown")}${npc.is_companion ? ` · Companion (${esc(npc.companion_status || "traveling")})` : ""}</div>
@@ -3671,6 +3675,9 @@ function renderDashboard() {
       }
       if (t.includes("rest") || t.includes("camp") || t.includes("heal")) {
         return { key: "rest", label: "Rest", border: "rgba(34,197,94,0.55)", bg: "rgba(34,197,94,0.14)", text: "#86efac", dot: "#22c55e" };
+      }
+      if (t.includes("scene_lock") || t.includes("lock")) {
+        return { key: "scene", label: "Scene Lock", border: "rgba(168,85,247,0.55)", bg: "rgba(168,85,247,0.14)", text: "#d8b4fe", dot: "#a855f7" };
       }
       if (t.includes("scene") || t.includes("story") || t.includes("travel") || t.includes("explore")) {
         return { key: "scene", label: "Scene", border: "rgba(56,189,248,0.55)", bg: "rgba(56,189,248,0.14)", text: "#7dd3fc", dot: "#38bdf8" };
