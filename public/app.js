@@ -2846,6 +2846,30 @@ function renderDashboard() {
     const factions = Array.isArray(ws.faction_state_json) ? ws.faction_state_json : [];
     const isFactionClock = (q) => q?.entry_type === "clock" && (q?.scope === "faction" || q?.scope === "world");
     const factionClocks = allQuestsForTags.filter(isFactionClock);
+    const renderClockDialSvg = (curRaw, maxRaw, accentColor = "#c99b4e") => {
+      const max = Math.max(1, Number(maxRaw ?? 1));
+      const cur = Math.max(0, Math.min(max, Number(curRaw ?? 0)));
+      const size = 20;
+      const cx = size / 2;
+      const cy = size / 2;
+      const r = 8;
+      const segments = [];
+      for (let i = 0; i < max; i += 1) {
+        const a0 = (i / max) * Math.PI * 2 - Math.PI / 2;
+        const a1 = ((i + 1) / max) * Math.PI * 2 - Math.PI / 2;
+        const x0 = cx + r * Math.cos(a0);
+        const y0 = cy + r * Math.sin(a0);
+        const x1 = cx + r * Math.cos(a1);
+        const y1 = cy + r * Math.sin(a1);
+        const largeArc = (a1 - a0) > Math.PI ? 1 : 0;
+        const fill = i < cur ? accentColor : "rgba(15,23,42,0.55)";
+        const d = max === 1
+          ? `M ${cx} ${cy - r} A ${r} ${r} 0 1 1 ${cx - 0.01} ${cy - r} Z`
+          : `M ${cx} ${cy} L ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x1.toFixed(2)} ${y1.toFixed(2)} Z`;
+        segments.push(`<path d="${d}" fill="${fill}" stroke="rgba(226,232,240,0.45)" stroke-width="0.9"></path>`);
+      }
+      return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true" style="flex-shrink:0; display:inline-block;">${segments.join("")}</svg>`;
+    };
     const renderFactionClockRows = (items, emptyText) => items.length
       ? items.map((q) => {
           const factionTag = resolveFactionTag(q, factions);
