@@ -4682,6 +4682,26 @@ function renderLevelUpPopup() {
   const cantripVal = state.levelUpCantrip ?? (isWizard ? "Minor Illusion" : "");
   const spellbookVal = state.levelUpSpellbook ?? (isWizard ? "Mirror Image, Web" : "");
 
+  const classRecMap = {
+    barbarian: { primary: "str", secondary: "con", feat: "tough", featAlt: "alert" },
+    bard: { primary: "cha", secondary: "dex", feat: "fey_touched", featAlt: "war_caster" },
+    cleric: { primary: "wis", secondary: "con", feat: "war_caster", featAlt: "resilient" },
+    druid: { primary: "wis", secondary: "con", feat: "war_caster", featAlt: "resilient" },
+    fighter: { primary: "str", secondary: "con", feat: "alert", featAlt: "tough" },
+    monk: { primary: "dex", secondary: "wis", feat: "alert", featAlt: "lucky" },
+    paladin: { primary: "str", secondary: "cha", feat: "war_caster", featAlt: "inspiring_leader" },
+    ranger: { primary: "dex", secondary: "wis", feat: "alert", featAlt: "fey_touched" },
+    rogue: { primary: "dex", secondary: "int", feat: "lucky", featAlt: "alert" },
+    sorcerer: { primary: "cha", secondary: "con", feat: "war_caster", featAlt: "elemental_adept" },
+    warlock: { primary: "cha", secondary: "con", feat: "fey_touched", featAlt: "war_caster" },
+    wizard: { primary: "int", secondary: "con", feat: "war_caster", featAlt: "fey_touched" }
+  };
+  const classKey = Object.keys(classRecMap).find((k) => clsLower.includes(k)) || "wizard";
+  const classRec = classRecMap[classKey];
+  const recAsiCode = `asi_${classRec.primary}_2`;
+  const recFeatId = classRec.feat;
+  const recFeatAltId = classRec.featAlt;
+
   const stepTitles = [
     "1. HP & Hit Dice",
     "2. ASI / Feat",
@@ -4696,7 +4716,7 @@ function renderLevelUpPopup() {
       <div style="font-weight:700; margin-bottom:6px;">Hit Die (d${hitDie}) &amp; Max HP Increase</div>
       <div class="tile-sub" style="margin-bottom:10px;">Current HP: <strong>${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)}</strong> · CON mod: <strong>${conMod >= 0 ? `+${conMod}` : conMod}</strong> · Hit Dice pool increases to <strong>d${hitDie} (${nextLevel}/${nextLevel})</strong>.</div>
       <div class="row" style="gap:10px; flex-wrap:wrap;">
-        <button type="button" class="btn ${hpMethod === "avg" ? "primary" : ""}" style="cursor:pointer;" onclick="state.levelUpHpMethod='avg'; render();">Fixed Average (+${avgGain} HP)</button>
+        <button type="button" class="btn ${hpMethod === "avg" ? "primary" : ""}" style="cursor:pointer;" onclick="state.levelUpHpMethod='avg'; render();">Fixed Average (+${avgGain} HP) <span class="badge ok" style="margin-left:4px;">Recommended</span></button>
         <button type="button" class="btn ${hpMethod === "roll" ? "primary" : ""}" style="cursor:pointer;" onclick="state.levelUpHpMethod='roll'; state.levelUpRolledHpGain=Math.max(1, (Math.floor(Math.random()*${hitDie})+1)+${conMod}); render();">Roll d${hitDie} + CON (${hpMethod === "roll" ? `+${hpGain} HP` : "Roll"})</button>
       </div>
     `;
@@ -4738,14 +4758,18 @@ function renderLevelUpPopup() {
         <button type="button" class="btn ${asiMode === "feat" ? "primary" : ""}" style="cursor:pointer;" onclick="state.levelUpAsiMode='feat'; render();">5.5e Feat</button>
       </div>
       ${asiMode === "asi" ? `
-        <div class="tile-sub" style="margin-bottom:8px;">All 6 abilities are selectable—no class-only filter:</div>
+        <div class="tile-sub" style="margin-bottom:8px;">All 6 abilities are selectable—no class-only filter. Suggested for ${esc(ch.class_name || "your class")}: <strong>+2 ${classRec.primary.toUpperCase()}</strong> or <strong>+1 ${classRec.primary.toUpperCase()} / +1 ${classRec.secondary.toUpperCase()}</strong>.</div>
         <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; margin-bottom:10px;">
-          ${abilityEntries.map(([code, abbr, val]) => `
-            <label class="row" style="gap:6px; align-items:center; cursor:pointer; padding:6px 8px; border-radius:8px; border:1px solid rgba(148,163,184,0.2); background:rgba(15,23,42,0.55);">
+          ${abilityEntries.map(([code, abbr, val]) => {
+            const isRec = code === classRec.primary;
+            return `
+            <label class="row" style="gap:6px; align-items:center; cursor:pointer; padding:6px 8px; border-radius:8px; border:1px solid ${isRec ? "rgba(16,185,129,0.5)" : "rgba(148,163,184,0.2)"}; background:rgba(15,23,42,0.55);">
               <input type="radio" name="luAsi" ${asiChoice === `asi_${code}_2` ? "checked" : ""} onchange="state.levelUpAsiChoice='asi_${code}_2'; render();" />
               <span><strong>+2 ${abbr}</strong> (${val} → ${val + 2})</span>
+              ${isRec ? `<span class="badge ok" style="font-size:0.66rem; margin-left:auto;">Recommended</span>` : ""}
             </label>
-          `).join("")}
+          `;
+          }).join("")}
         </div>
         <div style="padding:8px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.2); background:rgba(15,23,42,0.45);">
           <label class="row" style="gap:6px; align-items:center; cursor:pointer; margin-bottom:6px;">
@@ -4764,18 +4788,24 @@ function renderLevelUpPopup() {
       ` : `
         <div class="tile-sub" style="margin-bottom:8px;">All available 5.5e feats (separate from ASI):</div>
         <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; max-height:220px; overflow:auto; padding-right:2px; margin-bottom:10px;">
-          ${featCatalog.map((f) => `
-            <label style="display:block; cursor:pointer; padding:7px 9px; border-radius:8px; border:1px solid ${featChoice === f.id ? "rgba(245,158,11,0.75)" : "rgba(148,163,184,0.2)"}; background:${featChoice === f.id ? "rgba(245,158,11,0.12)" : "rgba(15,23,42,0.55)"};">
+          ${featCatalog.map((f) => {
+            const isRec = f.id === recFeatId || f.id === recFeatAltId;
+            return `
+            <label style="display:block; cursor:pointer; padding:7px 9px; border-radius:8px; border:1px solid ${featChoice === f.id ? "rgba(245,158,11,0.75)" : (isRec ? "rgba(16,185,129,0.42)" : "rgba(148,163,184,0.2)")}; background:${featChoice === f.id ? "rgba(245,158,11,0.12)" : "rgba(15,23,42,0.55)"};">
               <div class="row" style="justify-content:space-between; align-items:center; gap:6px;">
                 <span class="row" style="gap:6px; align-items:center;">
                   <input type="radio" name="luFeat" ${featChoice === f.id ? "checked" : ""} onchange="state.levelUpFeatChoice='${f.id}'; render();" />
                   <strong style="font-size:0.86rem;">${esc(f.name)}</strong>
                 </span>
-                <span class="badge" style="font-size:0.68rem;">${esc(f.tag)}</span>
+                <span class="row" style="gap:4px; align-items:center;">
+                  ${isRec ? `<span class="badge ok" style="font-size:0.64rem;">Recommended</span>` : ""}
+                  <span class="badge" style="font-size:0.68rem;">${esc(f.tag)}</span>
+                </span>
               </div>
               <div class="tile-sub" style="font-size:0.74rem; margin-top:3px; line-height:1.35;">${esc(f.desc)}</div>
             </label>
-          `).join("")}
+          `;
+          }).join("")}
         </div>
         ${pickedFeat.halfStat ? `
           <label class="tile-sub">Choose +1 Ability for ${esc(pickedFeat.name)}:
