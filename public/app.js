@@ -2369,7 +2369,7 @@ function renderDashboard() {
           <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
             <div>
               <strong style="color:#fcd34d;">Level Up Available — Lv.${esc(ch.level || 3)} → Lv.${esc((ch.level || 3) + 1)}</strong>
-              <div class="tile-sub" style="margin-top:2px;">Milestone advancement ready for ${esc(ch.character_name || "your PC")}: +${avgHpGain} Max HP (d6+CON), 4/3 spell slots, +1 cantrip, +2 spellbook spells, 1 ASI/Feat.</div>
+              <div class="tile-sub" style="margin-top:2px;">Milestone advancement ready for ${esc(ch.character_name || "your PC")}: +${Math.max(1, 4 + Math.floor((Number(ch.con_score ?? 10) - 10) / 2))} Max HP (d6+CON), 4/3 spell slots, +1 cantrip, +2 spellbook spells, 1 ASI/Feat.</div>
             </div>
             <div class="row" style="gap:8px; flex-wrap:wrap;">
               <button type="button" class="btn primary" style="cursor:pointer;" onclick="state.levelUpStep=1; state.levelUpModalOpen=true; render();">Level Up Now</button>
