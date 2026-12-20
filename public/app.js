@@ -2785,9 +2785,10 @@ function renderDashboard() {
               const defaultPrepLimit = clsLower.includes("wizard")
                 ? Math.max(1, charLevel + intModNum)
                 : Math.max(2, charLevel + Math.max(0, intModNum));
-              const prepLimit = Number.isFinite(Number(res.prepared_spells_max)) && Number(res.prepared_spells_max) > 0
+              const rawPrepLimit = Number.isFinite(Number(res.prepared_spells_max)) && Number(res.prepared_spells_max) > 0
                 ? Number(res.prepared_spells_max)
                 : defaultPrepLimit;
+              const isKnownCaster = subLower.includes("eldritch knight") || subLower.includes("arcane trickster") || clsLower.includes("sorcerer") || clsLower.includes("bard") || clsLower.includes("warlock") || clsLower.includes("ranger");
               const preparedList = Array.isArray(res.prepared_spells) ? res.prepared_spells.filter(Boolean) : [];
               const cantripsList = Array.isArray(res.cantrips) ? res.cantrips.filter(Boolean) : [];
               const spellbookList = Array.isArray(res.spellbook_spells) ? res.spellbook_spells.filter(Boolean) : [];
@@ -3094,9 +3095,17 @@ function renderDashboard() {
         const defaultPrepLimit = clsLower.includes("wizard")
           ? Math.max(1, charLevel + intModNum)
           : Math.max(2, charLevel + Math.max(0, intModNum));
-        const prepLimit = Number.isFinite(Number(res.prepared_spells_max)) && Number(res.prepared_spells_max) > 0
+        const rawPrepLimit = Number.isFinite(Number(res.prepared_spells_max)) && Number(res.prepared_spells_max) > 0
           ? Number(res.prepared_spells_max)
           : defaultPrepLimit;
+        const ekKnownMax = subLower.includes("eldritch knight")
+          ? (charLevel >= 19 ? 13 : (charLevel >= 16 ? 11 : (charLevel >= 13 ? 10 : (charLevel >= 10 ? 7 : (charLevel >= 7 ? 5 : (charLevel >= 3 ? 3 : 0))))))
+          : 0;
+        const knownCapTab = Number.isFinite(Number(res.known_spells_max)) && Number(res.known_spells_max) > 0
+          ? Number(res.known_spells_max)
+          : ekKnownMax;
+        const isKnownCasterTab = subLower.includes("eldritch knight") || subLower.includes("arcane trickster") || clsLower.includes("sorcerer") || clsLower.includes("bard") || clsLower.includes("warlock") || clsLower.includes("ranger");
+        const prepLimit = (isKnownCasterTab && knownCapTab > 0) ? Math.min(rawPrepLimit, knownCapTab) : rawPrepLimit;
         const allowPrepSwaps = res.allow_prep_swaps !== false;
         const preparedSpellsList = eligibleSpellRecords.filter((sp) => sp.isPrepared && !sp.isCantrip);
         const overPrepLimit = preparedSpellsList.length > prepLimit;
@@ -5946,12 +5955,14 @@ function renderSpellPickerWindow() {
   const subL = String(ch.subclass_name || "").toLowerCase();
   const charLevel = Math.max(1, Number(ch.level || 1));
   const intModNum = Math.floor((Number(ch.int_score ?? ch.base_int ?? 10) - 10) / 2);
-  const prepLimit = Number.isFinite(Number(res.prepared_spells_max)) && Number(res.prepared_spells_max) > 0
+  const rawPrepLimit = Number.isFinite(Number(res.prepared_spells_max)) && Number(res.prepared_spells_max) > 0
     ? Number(res.prepared_spells_max)
     : (clsL.includes("wizard") ? Math.max(1, charLevel + intModNum) : Math.max(2, charLevel + Math.max(0, intModNum)));
   const knownMax = Number.isFinite(Number(res.known_spells_max)) && Number(res.known_spells_max) > 0
     ? Number(res.known_spells_max)
     : (subL.includes("eldritch knight") ? (charLevel >= 19 ? 13 : (charLevel >= 16 ? 11 : (charLevel >= 13 ? 10 : (charLevel >= 10 ? 7 : (charLevel >= 7 ? 5 : (charLevel >= 3 ? 3 : 0)))))) : 0);
+  const isKnownCasterModal = subL.includes("eldritch knight") || subL.includes("arcane trickster") || clsL.includes("sorcerer") || clsL.includes("bard") || clsL.includes("warlock") || clsL.includes("ranger");
+  const prepLimit = (isKnownCasterModal && knownMax > 0) ? Math.min(rawPrepLimit, knownMax) : rawPrepLimit;
   const cantrips = Array.isArray(res.cantrips) ? res.cantrips.filter(Boolean) : [];
   const prepared = Array.isArray(res.prepared_spells) ? res.prepared_spells.filter(Boolean) : [];
   const spellbook = Array.isArray(res.spellbook_spells) ? res.spellbook_spells.filter(Boolean) : [];
