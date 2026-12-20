@@ -161,20 +161,40 @@ function getThemePalette(key) {
 
 const WORLD_ART_MAP = {
   dark_sun: "/worlds/dark-sun.webp",
+  athas_tyr: "/worlds/dark-sun.webp",
   dragonlance: "/worlds/dragonlance.webp",
   drakkenheim: "/worlds/drakkenheim.webp",
   eberron: "/worlds/eberron.webp",
+  eberron_khorvaire: "/worlds/eberron.webp",
   exandria: "/worlds/exandria.webp",
   forgotten_realms: "/worlds/forgotten-realms.webp",
+  baldurs_gate: "/worlds/forgotten-realms.webp",
+  chult: "/worlds/forgotten-realms.webp",
+  icewind_dale: "/worlds/forgotten-realms.webp",
+  kara_tur: "/worlds/forgotten-realms.webp",
+  maztica: "/worlds/forgotten-realms.webp",
+  waterdeep: "/worlds/forgotten-realms.webp",
+  zakhara: "/worlds/forgotten-realms.webp",
   greyhawk: "/worlds/greyhawk.webp",
   ghostfire_grim_hollow: "/worlds/grim-hollow.webp",
+  ghostfire_sebary: "/worlds/grim-hollow.webp",
   humblewood: "/worlds/humblewood.webp",
   planescape: "/worlds/planescape.webp",
+  astral_sea: "/worlds/planescape.webp",
+  feywild_prismeer: "/worlds/planescape.webp",
+  mechanus_limbo: "/worlds/planescape.webp",
+  council_of_wyrms: "/worlds/planescape.webp",
+  abyss_demonwebs: "/worlds/ravenloft.webp",
+  nine_hells_avernus: "/worlds/ravenloft.webp",
+  shadowfell: "/worlds/ravenloft.webp",
   ravenloft: "/worlds/ravenloft.webp",
   spelljammer: "/worlds/spelljammer.webp",
   tal_dorei: "/worlds/tal-dorei.webp",
   wildemount: "/worlds/wildemount.webp",
-  aetheris_spires: "/worlds/aetheris-spires.webp"
+  aetheris_spires: "/worlds/aetheris-spires.webp",
+  mystara: "/worlds/greyhawk.webp",
+  birthright: "/worlds/dragonlance.webp",
+  kobold_midgard: "/worlds/drakkenheim.webp"
 };
 
 function resolveWorldArtPath(keyOrName) {
@@ -184,16 +204,16 @@ function resolveWorldArtPath(keyOrName) {
   const slug = raw.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
   if (WORLD_ART_MAP[slug]) return WORLD_ART_MAP[slug];
   if (slug.includes("dark_sun") || slug.includes("athas")) return WORLD_ART_MAP.dark_sun;
-  if (slug.includes("grim_hollow")) return WORLD_ART_MAP.ghostfire_grim_hollow;
-  if (slug.includes("forgotten_realms")) return WORLD_ART_MAP.forgotten_realms;
-  if (slug.includes("dragonlance")) return WORLD_ART_MAP.dragonlance;
-  if (slug.includes("drakkenheim")) return WORLD_ART_MAP.drakkenheim;
-  if (slug.includes("eberron")) return WORLD_ART_MAP.eberron;
+  if (slug.includes("grim_hollow") || slug.includes("sebary")) return WORLD_ART_MAP.ghostfire_grim_hollow;
+  if (slug.includes("forgotten_realms") || slug.includes("waterdeep") || slug.includes("icewind") || slug.includes("baldur") || slug.includes("chult") || slug.includes("kara_tur") || slug.includes("maztica") || slug.includes("zakhara")) return WORLD_ART_MAP.forgotten_realms;
+  if (slug.includes("dragonlance") || slug.includes("birthright")) return WORLD_ART_MAP.dragonlance;
+  if (slug.includes("drakkenheim") || slug.includes("midgard")) return WORLD_ART_MAP.drakkenheim;
+  if (slug.includes("eberron") || slug.includes("khorvaire")) return WORLD_ART_MAP.eberron;
   if (slug.includes("exandria")) return WORLD_ART_MAP.exandria;
-  if (slug.includes("greyhawk")) return WORLD_ART_MAP.greyhawk;
+  if (slug.includes("greyhawk") || slug.includes("mystara")) return WORLD_ART_MAP.greyhawk;
   if (slug.includes("humblewood")) return WORLD_ART_MAP.humblewood;
-  if (slug.includes("planescape")) return WORLD_ART_MAP.planescape;
-  if (slug.includes("ravenloft")) return WORLD_ART_MAP.ravenloft;
+  if (slug.includes("planescape") || slug.includes("astral") || slug.includes("feywild") || slug.includes("prismeer") || slug.includes("mechanus") || slug.includes("limbo") || slug.includes("wyrms")) return WORLD_ART_MAP.planescape;
+  if (slug.includes("ravenloft") || slug.includes("abyss") || slug.includes("avernus") || slug.includes("nine_hells") || slug.includes("shadowfell")) return WORLD_ART_MAP.ravenloft;
   if (slug.includes("spelljammer")) return WORLD_ART_MAP.spelljammer;
   if (slug.includes("tal_dorei")) return WORLD_ART_MAP.tal_dorei;
   if (slug.includes("wildemount")) return WORLD_ART_MAP.wildemount;
