@@ -2774,25 +2774,63 @@ function renderDashboard() {
               if (res.level_up_pending) {
                 notes.push("Pending level-up choices to commit");
               }
+              const hasOpenKnownPicks = openCantrips > 0 || openPrepared > 0 || openKnown > 0;
               const openChoiceParts = [];
               if (openCantrips > 0) openChoiceParts.push(`${openCantrips} cantrip${openCantrips === 1 ? "" : "s"}`);
               if (openPrepared > 0) openChoiceParts.push(`${openPrepared} prepared spell${openPrepared === 1 ? "" : "s"}`);
               if (openKnown > 0) openChoiceParts.push(`${openKnown} known spell${openKnown === 1 ? "" : "s"}`);
-              const openChoiceHtml = openChoiceParts.length
-                ? `<div class="tile-sub" style="margin-top:8px; font-size:0.78rem; color:#7dd3fc;"><strong>Open Spell Picks:</strong> You can still choose ${esc(openChoiceParts.join(", "))}${maxSlotLevel ? ` (up to Level ${maxSlotLevel} slots)` : ""}.</div>`
+              const openChoiceSummary = openChoiceParts.length
+                ? `Open Spell Picks: add ${openChoiceParts.join(", ")}${maxSlotLevel ? ` (up to Level ${maxSlotLevel})` : ""}.`
                 : "";
-              if (!notes.length) {
-                return `<div class="tile-sub" style="margin-top:10px; font-size:0.78rem; color:#86efac;">Prep &amp; choices complete (${preparedList.length}/${prepLimit} prepped).</div>${openChoiceHtml}`;
+              const eligiblePickerOptions = (() => {
+                const basePool = [
+                  "Ray of Frost", "Prestidigitation", "Mage Hand", "Minor Illusion", "Fire Bolt", "Shocking Grasp",
+                  "Shield", "Absorb Elements", "Magic Missile", "Find Familiar", "Detect Magic", "Feather Fall",
+                  "Misty Step", "Mirror Image", "Counterspell", "Dispel Magic", "Fireball", "Haste", "Fly",
+                  "Dimension Door", "Banishment", "Fire Shield", "Sacred Flame", "Guidance", "Bless", "Healing Word",
+                  "Hunter's Mark", "Hex", "Eldritch Blast"
+                ];
+                const knownSet = new Set(allRecorded);
+                return basePool.filter((name) => {
+                  const key = name.toLowerCase();
+                  if (knownSet.has(key)) return false;
+                  if (!listKey || !classAllowedSpells[listKey].test(key)) return false;
+                  if (subLower.includes("eldritch knight")) {
+                    const isFreePick = /\b(find familiar|misty step|counterspell|dimension door|haste|fly|greater invisibility|see invisibility|mirror image)\b/i.test(key);
+                    const isAbjOrEvo = /\b(shield|absorb elements|mage armor|alarm|protection from evil and good|snare|counterspell|dispel magic|glyph of warding|fire shield|stoneskin|globe of invulnerability|fire bolt|ray of frost|shocking grasp|magic missile|burning hands|chromatic orb|thunderwave|witch bolt|shatter|scorching ray|flaming sphere|fireball|lightning bolt|wall of fire|contingency)\b/i.test(key);
+                    const isCantrip = /\b(prestidigitation|mage hand|minor illusion|fire bolt|ray of frost|shocking grasp)\b/i.test(key);
+                    if (!isCantrip && !isFreePick && !isAbjOrEvo) return false;
+                  }
+                  return true;
+                });
+              })();
+              const pickerHtml = hasOpenKnownPicks && eligiblePickerOptions.length
+                ? `<div class="row" style="align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px;">
+                    <select id="inline-spell-picker" style="padding:5px 8px; border-radius:6px; background:#0f172a; color:#e2e8f0; border:1px solid rgba(245,158,11,0.45); font-size:0.78rem;">
+                      ${eligiblePickerOptions.map((nm) => `<option value="${esc(nm)}">${esc(nm)}</option>`).join("")}
+                    </select>
+                    <button type="button" class="btn" style="cursor:pointer; font-size:0.78rem; padding:5px 10px; background:rgba(245,158,11,0.2); color:#fde68a; border:1px solid rgba(245,158,11,0.55);" onclick="window.__addEligibleSpell && window.__addEligibleSpell(document.getElementById('inline-spell-picker')?.value || '');">Add Spell</button>
+                  </div>`
+                : "";
+              const cleanInvalidBtn = disallowedRecorded.length
+                ? `<button type="button" class="btn" style="cursor:pointer; font-size:0.76rem; padding:4px 9px; background:rgba(239,68,68,0.18); color:#fca5a5; border:1px solid rgba(248,113,113,0.5);" onclick="window.__pruneIneligibleSpells && window.__pruneIneligibleSpells();">Remove Ineligible</button>`
+                : "";
+              if (!notes.length && !hasOpenKnownPicks) {
+                return `<div class="tile-sub" style="margin-top:10px; font-size:0.78rem; color:#86efac;">Prep &amp; choices complete (${preparedList.length}/${prepLimit} prepped).</div>`;
               }
               return `
                 <div style="margin-top:10px; padding:8px 10px; border-radius:8px; border:1px solid rgba(245,158,11,0.35); background:rgba(245,158,11,0.08);">
                   <div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
                     <div class="tile-sub" style="font-size:0.8rem; color:#fcd34d;">
-                      <strong>Check Choices:</strong> ${esc(notes.join(" · "))}
+                      <strong>Check Choices:</strong> ${esc([...notes, openChoiceSummary].filter(Boolean).join(" · "))}
                     </div>
-                    <button type="button" class="link-btn" style="font-size:0.78rem; padding:0;" onclick="state.charSubTab='spells'; render();">Open Spells →</button>
+                    <div class="row" style="gap:6px; align-items:center;">
+                      ${cleanInvalidBtn}
+                      <button type="button" class="link-btn" style="font-size:0.78rem; padding:0;" onclick="state.charSubTab='spells'; render();">Open Spells →</button>
+                    </div>
                   </div>
-                </div>${openChoiceHtml}
+                  ${pickerHtml}
+                </div>
               `;
             })()}
           </div>
@@ -3003,6 +3041,67 @@ function renderDashboard() {
           }, new Map()).values()
         );
         if (typeof window !== "undefined") {
+          window.__addEligibleSpell = async (spellName) => {
+            const trimmed = String(spellName || "").trim();
+            if (!trimmed) return;
+            const campId = state.selectedCampaignId || c.campaign_id;
+            if (!campId) return;
+            const curRes = (state.detail?.character?.class_resources_json && typeof state.detail.character.class_resources_json === "object")
+              ? state.detail.character.class_resources_json
+              : {};
+            const isCantripOpt = /\b(ray of frost|prestidigitation|mage hand|minor illusion|fire bolt|shocking grasp)\b/i.test(trimmed);
+            const nextRes = { ...curRes };
+            if (isCantripOpt) {
+              const curCantrips = Array.isArray(curRes.cantrips) ? [...curRes.cantrips] : [];
+              if (!curCantrips.some((s) => String(s).toLowerCase() === trimmed.toLowerCase())) curCantrips.push(trimmed);
+              nextRes.cantrips = curCantrips;
+            } else {
+              const curBook = Array.isArray(curRes.spellbook_spells) ? [...curRes.spellbook_spells] : [];
+              if (!curBook.some((s) => String(s).toLowerCase() === trimmed.toLowerCase())) curBook.push(trimmed);
+              nextRes.spellbook_spells = curBook;
+              const curPrep = Array.isArray(curRes.prepared_spells) ? [...curRes.prepared_spells] : [];
+              if (curPrep.length < prepLimit && !curPrep.some((s) => String(s).toLowerCase() === trimmed.toLowerCase())) {
+                curPrep.push(trimmed);
+                nextRes.prepared_spells = curPrep;
+              }
+            }
+            state.detail.character.class_resources_json = nextRes;
+            state.spellPrepNotice = "";
+            render();
+            try {
+              await fetch(`${API}/campaigns/${encodeURIComponent(campId)}/character`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ class_resources_json: nextRes })
+              });
+            } catch (_) {}
+          };
+          window.__pruneIneligibleSpells = async () => {
+            const campId = state.selectedCampaignId || c.campaign_id;
+            if (!campId) return;
+            const curRes = (state.detail?.character?.class_resources_json && typeof state.detail.character.class_resources_json === "object")
+              ? state.detail.character.class_resources_json
+              : {};
+            const allowedSet = new Set(annotatedSpells.filter((sp) => sp.isAllowedForClass).map((sp) => String(sp.name).toLowerCase()));
+            const keepAllowed = (arr) => (Array.isArray(arr) ? arr : []).filter((s) => allowedSet.has(String(s).toLowerCase()));
+            const nextRes = {
+              ...curRes,
+              cantrips: keepAllowed(curRes.cantrips),
+              prepared_spells: keepAllowed(curRes.prepared_spells),
+              spellbook_spells: keepAllowed(curRes.spellbook_spells),
+              known_spells: keepAllowed(curRes.known_spells)
+            };
+            state.detail.character.class_resources_json = nextRes;
+            state.spellPrepNotice = "";
+            render();
+            try {
+              await fetch(`${API}/campaigns/${encodeURIComponent(campId)}/character`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ class_resources_json: nextRes })
+              });
+            } catch (_) {}
+          };
           window.__togglePreparedSpell = async (spellName, nextChecked) => {
             const campId = state.selectedCampaignId || c.campaign_id;
             if (!campId) return;
