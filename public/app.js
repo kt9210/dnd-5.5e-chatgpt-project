@@ -2916,7 +2916,7 @@ function renderDashboard() {
                 </div>
                 <span class="badge" style="border:1px solid ${fBadgeColor.border}; background:${fBadgeColor.bg}; color:${fBadgeColor.text};">${esc(factionTag)}</span>
               </div>
-              <div class="tile-sub" style="margin-top:3px;"><strong>${cur} / ${max} ticks</strong> (${remaining} left)${q.notes ? ` · ${esc(q.notes)}` : ""}</div>
+              <div class="tile-sub" style="margin-top:3px;">${q.notes ? esc(q.notes) : ""}</div>
             </div>
           </div>
         `;
@@ -3338,7 +3338,7 @@ function renderDashboard() {
                           ${isFactionQuest ? `<span class="badge info">Faction Quest · ${esc(resolveFactionTag(q, factions))}</span>` : ""}
                         </div>
                       </div>
-                      <div class="tile-sub" style="margin-top:3px;"><strong>${cur} / ${max} ticks</strong> (${remaining} left)${q.notes ? ` · ${esc(q.notes)}` : ""}</div>
+                      <div class="tile-sub" style="margin-top:3px;">${q.notes ? esc(q.notes) : ""}</div>
                     </div>
                   </div>
                 `;
