@@ -79,6 +79,8 @@ export default async function (req, res) {
          ch.character_image_key,
          ch.image_status AS character_image_status,
          ch.is_locked AS character_is_locked,
+         ch.class_resources_json,
+         COALESCE((ch.class_resources_json->>'level_up_pending')::boolean, false) AS level_up_pending,
          ws.combat_mode,
          ws.progression_mode,
          ws.dice_roll_mode,

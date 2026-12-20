@@ -2355,7 +2355,7 @@ function renderDashboard() {
       .filter(Boolean);
     const activeSlotSummaryHtml = activeSlotEntries.length ? activeSlotEntries.join(" ") : slotSummaryHtml;
     const resObj = (ch.class_resources_json && typeof ch.class_resources_json === "object") ? ch.class_resources_json : {};
-    const isLevelUpReady = Boolean(state.levelUpBannerVisible || resObj.level_up_pending);
+    const isLevelUpReady = Boolean(resObj.level_up_pending || state.levelUpBannerVisible);
     const levelUpBannerHtml = isLevelUpReady
       ? `<div class="card" style="border:1px solid rgba(245,158,11,0.6); background:rgba(245,158,11,0.12); margin-bottom:12px;">
           <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
