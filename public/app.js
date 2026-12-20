@@ -4194,23 +4194,26 @@ function renderDashboard() {
       }
       return { key: "other", label: rawType || "Event", border: "rgba(148,163,184,0.42)", bg: "rgba(148,163,184,0.12)", text: "#cbd5e1", dot: "#94a3b8" };
     };
+    const compareChronologicalLogs = (a, b) => {
+      const da = (a.details_json && typeof a.details_json === "object") ? a.details_json : {};
+      const db = (b.details_json && typeof b.details_json === "object") ? b.details_json : {};
+      const sa = Number(da.session);
+      const sb = Number(db.session);
+      const hasSa = Number.isFinite(sa) && sa > 0;
+      const hasSb = Number.isFinite(sb) && sb > 0;
+      if (hasSa && hasSb && sa !== sb) return sa - sb;
+      if (hasSa !== hasSb) return hasSa ? -1 : 1;
+      const dayA = Number(da.in_game_day);
+      const dayB = Number(db.in_game_day);
+      if (Number.isFinite(dayA) && Number.isFinite(dayB) && dayA !== dayB) return dayA - dayB;
+      return String(a.created_at || "").localeCompare(String(b.created_at || ""));
+    };
     const diaryLogs = logs
       .filter((l) => String(l.event_type || "").toLowerCase() === "diary")
-      .sort((a, b) => {
-        const da = (a.details_json && typeof a.details_json === "object") ? a.details_json : {};
-        const db = (b.details_json && typeof b.details_json === "object") ? b.details_json : {};
-        const sa = Number(da.session);
-        const sb = Number(db.session);
-        const hasSa = Number.isFinite(sa) && sa > 0;
-        const hasSb = Number.isFinite(sb) && sb > 0;
-        if (hasSa && hasSb && sa !== sb) return sa - sb;
-        if (hasSa !== hasSb) return hasSa ? -1 : 1;
-        const dayA = Number(da.in_game_day);
-        const dayB = Number(db.in_game_day);
-        if (Number.isFinite(dayA) && Number.isFinite(dayB) && dayA !== dayB) return dayA - dayB;
-        return String(a.created_at || "").localeCompare(String(b.created_at || ""));
-      });
-    const sessionMinorLogs = logs.filter((l) => String(l.event_type || "").toLowerCase() !== "diary");
+      .sort(compareChronologicalLogs);
+    const sessionMinorLogs = logs
+      .filter((l) => String(l.event_type || "").toLowerCase() !== "diary")
+      .sort(compareChronologicalLogs);
     const enrichedLogs = (isHighlightsTab ? diaryLogs : sessionMinorLogs).map((l) => ({
       ...l,
       meta: logTypeMeta(l.event_type)
