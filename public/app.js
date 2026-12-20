@@ -2844,7 +2844,8 @@ function renderDashboard() {
     };
     const allQuestsForTags = d.quests_or_clocks || [];
     const factions = Array.isArray(ws.faction_state_json) ? ws.faction_state_json : [];
-    const factionClocks = allQuestsForTags.filter((q) => q.scope === "faction" || q.scope === "world");
+    const isFactionClock = (q) => q?.entry_type === "clock" && (q?.scope === "faction" || q?.scope === "world");
+    const factionClocks = allQuestsForTags.filter(isFactionClock);
     const renderFactionClockRows = (items, emptyText) => items.length
       ? items.map((q) => {
           const factionTag = resolveFactionTag(q, factions);
@@ -3042,14 +3043,9 @@ function renderDashboard() {
       ...campaignQuests.map((q) => ({ ...q, isFactionQuest: false })),
       ...factionEntries.map((q) => ({ ...q, isFactionQuest: true }))
     ];
-    const isFactionScopedClock = (q) => {
-      if (q.scope === "world" || q.scope === "faction") return true;
-      if (q.entry_type !== "clock") return false;
-      const hay = `${q.title || ""} ${q.notes || ""}`.toLowerCase();
-      return hay.includes("iron-tether") || hay.includes("consortium") || hay.includes("patent-house") || hay.includes("accord") || hay.includes("seventh gear") || hay.includes("guild of the seventh");
-    };
+    const isFactionScopedClock = (q) => q?.entry_type === "clock" && (q?.scope === "faction" || q?.scope === "world");
     const campaignClocks = allQuests.filter((q) => !isFactionScopedClock(q) && q.entry_type === "clock");
-    const factionClocks = allQuests.filter((q) => isFactionScopedClock(q));
+    const factionClocks = allQuests.filter(isFactionScopedClock);
     const focusedQuest = state.focusQuestId ? allQuests.find((q) => q.id === state.focusQuestId) : null;
 
     if (focusedQuest) {
