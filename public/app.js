@@ -3076,16 +3076,19 @@ function renderDashboard() {
     const getTrustColor = (scoreRaw, statusRaw) => {
       const score = Number(scoreRaw ?? 0);
       const st = String(statusRaw || "").toLowerCase();
-      if (score <= -2 || st.includes("hostil") || st.includes("enemy")) {
+      if (st.includes("hostil") || st.includes("enemy") || score <= -2) {
         return { pos: 14, color: "#ef4444", bg: "rgba(239,68,68,0.16)", border: "rgba(239,68,68,0.45)", text: "#fca5a5" };
       }
-      if (score < 0 || st.includes("cautio") || st.includes("wary")) {
+      if (st.includes("cautio") || st.includes("wary") || score < 0) {
         return { pos: 32, color: "#f97316", bg: "rgba(249,115,22,0.16)", border: "rgba(249,115,22,0.45)", text: "#fdba74" };
       }
-      if (score >= 2 || st.includes("allied") || st.includes("devoted")) {
+      if (st.includes("neutral") || score === 0) {
+        return { pos: 50, color: "#eab308", bg: "rgba(234,179,8,0.16)", border: "rgba(234,179,8,0.45)", text: "#fde047" };
+      }
+      if (st.includes("allied") || st.includes("devoted") || score >= 2) {
         return { pos: 88, color: "#22c55e", bg: "rgba(34,197,94,0.16)", border: "rgba(34,197,94,0.45)", text: "#86efac" };
       }
-      if (score > 0 || st.includes("friend")) {
+      if (st.includes("friend") || score > 0) {
         return { pos: 72, color: "#4ade80", bg: "rgba(74,222,128,0.16)", border: "rgba(74,222,128,0.45)", text: "#86efac" };
       }
       return { pos: 50, color: "#eab308", bg: "rgba(234,179,8,0.16)", border: "rgba(234,179,8,0.45)", text: "#fde047" };
@@ -3096,16 +3099,16 @@ function renderDashboard() {
       const clampedScore = Math.max(-5, Math.min(5, Math.round(score)));
       const ticks = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5];
       return `
-        <div style="display:flex; flex-direction:column; gap:3px; width:220px; flex-shrink:0;">
-          <div style="position:relative; height:8px; border-radius:999px; background:rgba(148,163,184,0.22); overflow:hidden;">
+        <div style="display:flex; flex-direction:column; gap:4px; width:260px; flex-shrink:0;">
+          <div style="position:relative; height:9px; border-radius:999px; background:rgba(148,163,184,0.22); overflow:hidden;">
             <div style="position:absolute; left:0; top:0; bottom:0; width:${pos}%; background:${color}; border-radius:999px;"></div>
           </div>
-          <div style="display:grid; grid-template-columns:repeat(11, minmax(0, 1fr)); gap:1.5px; align-items:center;">
+          <div style="display:grid; grid-template-columns:repeat(11, minmax(0, 1fr)); gap:2px; align-items:center;">
             ${ticks.map((t) => {
               const active = t === clampedScore;
               const passed = t !== 0 && ((clampedScore > 0 && t > 0 && t <= clampedScore) || (clampedScore < 0 && t < 0 && t >= clampedScore));
-              const tickColor = t === 0 ? "rgba(253,224,71,0.55)" : (active ? color : (passed ? `${color}99` : "rgba(148,163,184,0.28)"));
-              return `<span title="Trust ${t >= 0 ? `+${t}` : t}" style="height:${active || t === 0 ? "5px" : "3px"}; border-radius:999px; background:${tickColor}; display:block;"></span>`;
+              const tickColor = t === 0 ? "rgba(253,224,71,0.65)" : (active ? color : (passed ? `${color}99` : "rgba(148,163,184,0.28)"));
+              return `<span title="Trust ${t >= 0 ? `+${t}` : t}" style="height:${active || t === 0 ? "6px" : "4px"}; border-radius:999px; background:${tickColor}; display:block;"></span>`;
             }).join("")}
           </div>
           <div style="display:flex; justify-content:space-between; font-size:10px; line-height:1.1; color:var(--muted);">
