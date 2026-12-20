@@ -4847,8 +4847,7 @@ function renderLevelUpPopup() {
             const key = name.toLowerCase();
             const isKnown = knownCantrips.has(key);
             const isChecked = selCantripSet.has(key);
-            const safeName = esc(name).replace(/'/g, "\\'");
-            return `<button type="button" class="btn ${isChecked ? "primary" : ""}" style="cursor:pointer; padding:5px 10px; border-radius:999px; font-size:0.8rem; ${isKnown ? "opacity:0.65;" : ""}" onclick="const cur = Array.isArray(state.levelUpSelectedCantrips) ? [...state.levelUpSelectedCantrips] : []; const idx = cur.findIndex((x) => x.toLowerCase() === '${safeName}'.toLowerCase()); if (idx >= 0) cur.splice(idx, 1); else cur.push('${safeName}'); state.levelUpSelectedCantrips = cur; render();">${isChecked ? "✓ " : ""}${esc(name)}${isKnown ? " (Known)" : ""}</button>`;
+            return `<button type="button" data-spell="${esc(name)}" class="btn ${isChecked ? "primary" : ""}" style="cursor:pointer; padding:5px 10px; border-radius:999px; font-size:0.8rem; ${isKnown ? "opacity:0.65;" : ""}" onclick="const target = this.dataset.spell; const cur = Array.isArray(state.levelUpSelectedCantrips) ? [...state.levelUpSelectedCantrips] : []; const idx = cur.findIndex((x) => String(x).toLowerCase() === target.toLowerCase()); if (idx >= 0) cur.splice(idx, 1); else cur.push(target); state.levelUpSelectedCantrips = cur; render();">${isChecked ? "✓ " : ""}${esc(name)}${isKnown ? " (Known)" : ""}</button>`;
           }).join("")}
         </div>
       </div>
@@ -4861,8 +4860,7 @@ function renderLevelUpPopup() {
                 const key = name.toLowerCase();
                 const isKnown = knownSpells.has(key);
                 const isChecked = selSpellSet.has(key);
-                const safeName = esc(name).replace(/'/g, "\\'");
-                return `<button type="button" class="btn ${isChecked ? "primary" : ""}" style="cursor:pointer; padding:4px 9px; border-radius:999px; font-size:0.78rem; ${isKnown ? "opacity:0.65;" : ""}" onclick="const cur = Array.isArray(state.levelUpSelectedSpells) ? [...state.levelUpSelectedSpells] : []; const idx = cur.findIndex((x) => x.toLowerCase() === '${safeName}'.toLowerCase()); if (idx >= 0) cur.splice(idx, 1); else cur.push('${safeName}'); state.levelUpSelectedSpells = cur; render();">${isChecked ? "✓ " : ""}${esc(name)}${isKnown ? " (Known)" : ""}</button>`;
+                return `<button type="button" data-spell="${esc(name)}" class="btn ${isChecked ? "primary" : ""}" style="cursor:pointer; padding:4px 9px; border-radius:999px; font-size:0.78rem; ${isKnown ? "opacity:0.65;" : ""}" onclick="const target = this.dataset.spell; const cur = Array.isArray(state.levelUpSelectedSpells) ? [...state.levelUpSelectedSpells] : []; const idx = cur.findIndex((x) => String(x).toLowerCase() === target.toLowerCase()); if (idx >= 0) cur.splice(idx, 1); else cur.push(target); state.levelUpSelectedSpells = cur; render();">${isChecked ? "✓ " : ""}${esc(name)}${isKnown ? " (Known)" : ""}</button>`;
               }).join("")}
             </div>
           </div>
