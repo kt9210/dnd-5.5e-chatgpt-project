@@ -328,11 +328,14 @@ export default async function (req, res) {
     remainingGold = Math.min(startingAllowance, Number(existing.remaining_starting_gold_gp));
   }
 
+  const leveledUp = Boolean(existing) && Number(nextLevel) > Number(existing.level || 1);
   const computedSpellSlots = body.spell_slots_json !== undefined
     ? body.spell_slots_json
-    : (existing?.spell_slots_json && Object.keys(existing.spell_slots_json).length
-      ? existing.spell_slots_json
-      : compute55eSpellSlots(nextLevel, className));
+    : (leveledUp
+      ? compute55eSpellSlots(nextLevel, className)
+      : (existing?.spell_slots_json && Object.keys(existing.spell_slots_json).length
+        ? existing.spell_slots_json
+        : compute55eSpellSlots(nextLevel, className)));
 
   const { rows: savedRows } = await db.query(
     `INSERT INTO characters (
