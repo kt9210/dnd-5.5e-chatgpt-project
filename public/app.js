@@ -2380,10 +2380,14 @@ function renderDashboard() {
       ["currency", "Currency"]
     ];
     const normalizeInvCat = (catRaw) => {
-      const cat = String(catRaw || "gear").toLowerCase();
-      if (cat === "spell_focus" || cat === "arcane_tome" || cat === "adventuring_pack") return "gear";
-      if (cat === "potion") return "consumable";
-      if (cat === "document") return "quest_item";
+      const cat = String(catRaw || "adventuring gear").toLowerCase().trim();
+      if (cat === "gear" || cat === "adventuring gear" || cat === "spell_focus" || cat === "arcane focus" || cat === "arcane_tome" || cat === "adventuring_pack" || cat === "equipment pack" || cat === "other gear") return "gear";
+      if (cat === "weapon" || cat === "weapons") return "weapon";
+      if (cat === "armor") return "armor";
+      if (cat === "consumable" || cat === "potion" || cat === "scroll" || cat === "wondrous item") return "consumable";
+      if (cat === "spell_component" || cat === "spell components" || cat === "component") return "spell_component";
+      if (cat === "quest_item" || cat === "quest items" || cat === "document") return "quest_item";
+      if (cat === "currency") return "currency";
       return cat;
     };
     const filteredInvItems = activeInvTab === "all"
@@ -2508,17 +2512,12 @@ function renderDashboard() {
                 return "No description recorded in catalog yet.";
               };
               const formatCategoryLabel = (catRaw) => {
-                const cat = String(catRaw || "gear").toLowerCase();
-                const labels = {
-                  spell_focus: "Arcane Focus",
-                  arcane_tome: "Spellbook",
-                  adventuring_pack: "Pack",
-                  potion: "Potion",
-                  document: "Charter / Doc",
-                  spell_component: "Component",
-                  quest_item: "Quest Item"
-                };
-                return labels[cat] || cat.replace(/_/g, " ");
+                const raw = String(catRaw || "Adventuring Gear").trim();
+                const lower = raw.toLowerCase();
+                if (lower === "gear") return "Adventuring Gear";
+                if (lower === "quest_item") return "Other Gear";
+                if (lower === "spell_component") return "Spellcasting Focus";
+                return raw.replace(/_/g, " ");
               };
               const categoryBadgeStyle = (catRaw) => {
                 const cat = normalizeInvCat(catRaw);
