@@ -3681,53 +3681,14 @@ function renderDashboard() {
           ${c.adventure_path_title ? `<div class="tile-sub" style="margin-top:8px;">Path: ${esc(c.adventure_path_title)}</div>` : ""}
         </div>
       </div>`;
-    if (!window.__generateDiaryEntry) {
-      window.__generateDiaryEntry = async (force = false) => {
-        const campId = state.selectedCampaignId || c.campaign_id;
-        if (!campId) return;
-        state.diaryGenerating = true;
-        state.diaryNotice = "";
-        render();
-        try {
-          const resp = await fetch(`${API}/campaigns/${encodeURIComponent(campId)}/diary/generate`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ trigger: "manual_pc_button", force: Boolean(force) })
-          });
-          const data = await resp.json().catch(() => ({}));
-          if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
-          if (data.log) {
-            const existingLogs = Array.isArray(state.detail?.session_logs) ? state.detail.session_logs : [];
-            const logId = data.log.id;
-            const filtered = logId ? existingLogs.filter((item) => item.id !== logId) : existingLogs;
-            state.detail.session_logs = [data.log, ...filtered];
-          }
-          state.diaryNotice = data.skipped
-            ? (data.reason || "A diary entry already exists for this session.")
-            : `Generated a new diary entry for ${ch.character_name || "your character"}.`;
-        } catch (err) {
-          state.diaryNotice = `Could not generate diary entry: ${err.message || err}`;
-        } finally {
-          state.diaryGenerating = false;
-          render();
-        }
-      };
-    }
     const logHeaderControls = isHighlightsTab
-      ? `<div class="row" style="gap:8px; align-items:center; flex-wrap:wrap;">
-            <span class="tile-sub">Full story rewind &amp; campaign diary</span>
-            <button type="button" class="subtab-btn active" style="cursor:pointer;" ${state.diaryGenerating ? "disabled" : ""} onclick="window.__generateDiaryEntry(false);">${state.diaryGenerating ? "Writing Diary..." : "Generate Diary Entry"}</button>
-            <button type="button" class="subtab-btn" style="cursor:pointer;" ${state.diaryGenerating ? "disabled" : ""} onclick="window.__generateDiaryEntry(true);" title="Rewrite the current session's diary entry">Rewrite</button>
-          </div>`
+      ? `<span class="tile-sub">Full story rewind &amp; campaign diary</span>`
       : `<div class="row" style="gap:6px; flex-wrap:wrap;">
             ${logTabs.map(([k, lbl, cnt]) => {
               const active = activeLogFilter === k;
               return `<button type="button" class="subtab-btn ${active ? "active" : ""}" style="cursor:pointer;" onclick="state.logFilterTab='${k}'; render();">${esc(lbl)} <span class="badge" style="margin-left:4px;">${cnt}</span></button>`;
             }).join("")}
           </div>`;
-    const diaryNoticeHtml = (isHighlightsTab && state.diaryNotice)
-      ? `<div class="badge info" style="display:block; margin-bottom:10px; padding:7px 10px;">${esc(state.diaryNotice)}</div>`
-      : "";
     bodyHtml = `
       ${saveCardHtml}
       <div class="card">
@@ -3735,7 +3696,6 @@ function renderDashboard() {
           <h3 style="margin:0;">${isHighlightsTab ? "Story Diary" : "Session Logs"} (${filteredLogs.length})</h3>
           ${logHeaderControls}
         </div>
-        ${diaryNoticeHtml}
         ${filteredLogs.map((l) => {
           const m = l.meta;
           const det = (l.details_json && typeof l.details_json === "object") ? l.details_json : {};
