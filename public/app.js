@@ -3586,7 +3586,16 @@ function renderDashboard() {
         </div>
         ${filteredLogs.map((l) => {
           const m = l.meta;
-          return `<div style="margin-bottom:8px; padding:8px 10px; border-bottom:1px solid rgba(148,163,184,0.16); border-left:3px solid ${m.dot};"><div class="row" style="align-items:center; gap:8px; flex-wrap:wrap;"><span class="badge" style="border:1px solid ${m.border}; background:${m.bg}; color:${m.text};">${esc(l.event_type || m.label)}</span><span style="color:${m.text}; font-weight:500;">${esc(l.summary)}</span></div><div class="tile-sub" style="margin-top:3px;">${esc(l.created_at || "")}</div></div>`;
+          const det = (l.details_json && typeof l.details_json === "object") ? l.details_json : {};
+          const metaBits = [
+            det.in_game_day ? `Day ${det.in_game_day}` : "",
+            det.location_name || "",
+            det.hp_gain ? `+${det.hp_gain} HP` : "",
+            det.asi_summary || "",
+            Array.isArray(det.cantrips_added) && det.cantrips_added.length ? `Cantrips: ${det.cantrips_added.join(", ")}` : "",
+            Array.isArray(det.spellbook_added) && det.spellbook_added.length ? `Spells: ${det.spellbook_added.join(", ")}` : ""
+          ].filter(Boolean);
+          return `<div style="margin-bottom:10px; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.45); border-bottom:1px solid rgba(148,163,184,0.16); border-left:3px solid ${m.dot};"><div class="row" style="align-items:center; gap:8px; flex-wrap:wrap;"><span class="badge" style="border:1px solid ${m.border}; background:${m.bg}; color:${m.text};">${esc(det.title || l.event_type || m.label)}</span><span class="tile-sub" style="font-size:0.75rem;">${esc(l.created_at || "")}</span></div><div style="margin-top:6px; color:${m.text}; font-weight:500; line-height:1.55;">${esc(l.summary)}</div>${metaBits.length ? `<div class="tile-sub" style="margin-top:5px; font-size:0.78rem;">${esc(metaBits.join(" · "))}</div>` : ""}</div>`;
         }).join("") || '<div class="empty">No session logs in this filter yet</div>'}
       </div>
     `;
@@ -4720,13 +4729,17 @@ async function commitLevelUpWizard(campaignId) {
       body: JSON.stringify({
         source: "dm",
         event_type: "level_up",
-        summary: `${ch.character_name || "PC"} advanced from Lv.${curLevel} to Lv.${nextLevel} (+${hpGain} HP via ${hpMethod === "roll" ? "roll" : "average"}, ${asiSummaryLabel}${selectedCantrips.length ? `, +cantrips: ${selectedCantrips.join(", ")}` : ""}${extraSpells.length ? `, +spells: ${extraSpells.join(", ")}` : ""}).`,
+        summary: `Story Log — Level ${nextLevel} Milestone: ${ch.character_name || "PC"} (${[ch.subclass_name, ch.class_name].filter(Boolean).join(" ") || "Adventurer"}) advanced from Lv.${curLevel} to Lv.${nextLevel} on Day ${d.world_state?.in_game_day || 1} at ${d.world_state?.current_location_name || "current location"}. HP increased by +${hpGain} (${hpMethod === "roll" ? "rolled" : "average"}, ${baseMaxHp} -> ${nextMaxHp} max HP). Advancement choice: ${asiSummaryLabel}. Cantrips learned: ${selectedCantrips.length ? selectedCantrips.join(", ") : "none"}. Spells added to spellbook: ${extraSpells.length ? extraSpells.join(", ") : "none"}.`,
         details_json: {
           title: `Leveled up to Level ${nextLevel}`,
           from_level: curLevel,
           to_level: nextLevel,
+          in_game_day: d.world_state?.in_game_day ?? null,
+          location_name: d.world_state?.current_location_name || null,
           hp_method: hpMethod,
           hp_gain: hpGain,
+          max_hp_before: baseMaxHp,
+          max_hp_after: nextMaxHp,
           asi_summary: asiSummaryLabel,
           cantrips_added: selectedCantrips,
           spellbook_added: extraSpells
