@@ -3102,22 +3102,47 @@ function renderDashboard() {
                 const raw = String(it?.item_category || "").toLowerCase();
                 return /\b(shield|cloak|ring|amulet|boots|gauntlets|gloves|helm|circlet|wondrous|focus|belt|bracers|robe|staff|wand)\b/.test(raw);
               };
+              const resolveWeaponMeta = (it) => {
+                const name = String(it?.item_name || "").toLowerCase();
+                const raw = `${String(it?.item_category || "")} ${String(it?.notes || "")} ${name}`.toLowerCase();
+                if (/\b(sunblade|longsword)\b/.test(raw)) return { weaponType: "Longsword (Martial Melee)", mastery: "Sap" };
+                if (/\bgreatsword\b/.test(raw)) return { weaponType: "Greatsword (Martial Melee)", mastery: "Graze" };
+                if (/\bgreataxe\b/.test(raw)) return { weaponType: "Greataxe (Martial Melee)", mastery: "Cleave" };
+                if (/\b(warhammer|maul)\b/.test(raw)) return { weaponType: "Warhammer (Martial Melee)", mastery: "Topple" };
+                if (/\brapier\b/.test(raw)) return { weaponType: "Rapier (Martial Finesse)", mastery: "Vex" };
+                if (/\b(scimitar|shortsword)\b/.test(raw)) return { weaponType: "Shortsword (Martial Finesse)", mastery: "Vex" };
+                if (/\bdagger\b/.test(raw)) return { weaponType: "Dagger (Simple Finesse)", mastery: "Nick" };
+                if (/\b(halberd|glaive)\b/.test(raw)) return { weaponType: "Halberd (Martial Reach)", mastery: "Cleave" };
+                if (/\blongbow\b/.test(raw)) return { weaponType: "Longbow (Martial Ranged)", mastery: "Slow" };
+                return { weaponType: "Custom Melee Weapon", mastery: "Vex" };
+              };
               const dedupedItems = [];
               const seenMap = new Map();
               for (const it of invItems) {
                 const normName = String(it?.item_name || "").trim().toLowerCase();
-                const normCat = resolvePrimaryInvCat(it);
-                const key = `${normName}::${normCat}`;
+                const key = normName;
+                const qty = Math.max(0, Number(it?.quantity ?? 1));
                 if (!seenMap.has(key)) {
-                  const copy = { ...it, quantity: Number(it?.quantity ?? 1) };
+                  const copy = { ...it, quantity: qty };
                   seenMap.set(key, copy);
                   dedupedItems.push(copy);
                 } else {
                   const prev = seenMap.get(key);
-                  prev.quantity = Math.max(Number(prev.quantity || 0), 0) + Math.max(Number(it?.quantity || 0), 0);
+                  const prevVal = (Number(prev.value_gp) || 0) + (Number(prev.value_sp) || 0) * 0.1 + (Number(prev.value_cp) || 0) * 0.01;
+                  const curVal = (Number(it.value_gp) || 0) + (Number(it.value_sp) || 0) * 0.1 + (Number(it.value_cp) || 0) * 0.01;
+                  const isStarterDup = /starter build selection/i.test(String(it?.notes || ""));
+                  if (!isStarterDup) {
+                    prev.quantity = Math.max(prev.quantity, qty);
+                  }
+                  if (curVal > prevVal || (it?.is_equipped && !prev.is_equipped)) {
+                    prev.value_gp = it.value_gp;
+                    prev.value_sp = it.value_sp;
+                    prev.value_cp = it.value_cp;
+                    prev.item_category = it.item_category;
+                    if (it?.notes && !/starter build selection/i.test(String(it.notes))) prev.notes = it.notes;
+                  }
                   prev.is_equipped = Boolean(prev.is_equipped || it?.is_equipped);
                   prev.is_attuned = Boolean(prev.is_attuned || it?.is_attuned);
-                  if (!prev.notes && it?.notes) prev.notes = it.notes;
                 }
               }
               const renderInvRow = (it) => {
@@ -3126,6 +3151,7 @@ function renderDashboard() {
                 if (Number(it.value_sp) > 0) parts.push(`${esc(it.value_sp)} sp`);
                 if (Number(it.value_cp) > 0) parts.push(`${esc(it.value_cp)} cp`);
                 const desc = resolveItemDescription(it);
+                const cat = resolvePrimaryInvCat(it);
                 const isEquipped = Boolean(it.is_equipped);
                 const isAttuned = Boolean(it.is_attuned);
                 const equippable = isEquippableItem(it);
@@ -3135,13 +3161,19 @@ function renderDashboard() {
                 const attuneBadge = isAttuned
                   ? `<span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.45);">Attuned</span>`
                   : "";
+                const weaponMetaBadges = cat === "weapon"
+                  ? (() => {
+                      const wm = resolveWeaponMeta(it);
+                      return ` <span class="badge" style="background:rgba(248,113,113,0.14); color:#fca5a5; border:1px solid rgba(248,113,113,0.4);">${esc(wm.weaponType)}</span> <span class="badge" style="background:rgba(251,191,36,0.14); color:#fcd34d; border:1px solid rgba(251,191,36,0.42);">Mastery: ${esc(wm.mastery)}</span>`;
+                    })()
+                  : "";
                 const equipBtnStyle = isEquipped
                   ? "background:rgba(239,68,68,0.16); color:#fca5a5; border:1px solid rgba(248,113,113,0.55);"
                   : "background:rgba(16,185,129,0.18); color:#6ee7b7; border:1px solid rgba(52,211,153,0.55);";
                 const equipControl = equippable
                   ? `<button type="button" class="btn" style="cursor:pointer; font-size:0.78rem; padding:5px 11px; font-weight:600; border-radius:6px; flex-shrink:0; ${equipBtnStyle}" aria-pressed="${isEquipped ? "true" : "false"}" onclick="toggleInventoryEquipped('${esc(it.id)}', ${!isEquipped});">${isEquipped ? "Unequip" : "Equip"}</button>`
                   : "";
-                return `<div style="margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid rgba(148,163,184,0.12);"><div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;"><div><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity ?? 1)} ${statusBadge}${attuneBadge ? ` ${attuneBadge}` : ""}${parts.length ? ` · ${parts.join(", ")}` : ""}</div>${equipControl}</div><div class="tile-sub" style="margin-top:3px;">${esc(desc)}</div></div>`;
+                return `<div style="margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid rgba(148,163,184,0.12);"><div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;"><div><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity ?? 1)}${weaponMetaBadges} ${statusBadge}${attuneBadge ? ` ${attuneBadge}` : ""}${parts.length ? ` · ${parts.join(", ")}` : ""}</div>${equipControl}</div><div class="tile-sub" style="margin-top:3px;">${esc(desc)}</div></div>`;
               };
               const groupOrder = [
                 ["weapon", "Weapons"],
