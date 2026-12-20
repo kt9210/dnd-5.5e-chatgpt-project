@@ -2783,8 +2783,12 @@ function renderDashboard() {
               if (res.level_up_pending) {
                 notes.push("Pending level-up choices to commit");
               }
+              const canRestSwap = ["cleric", "druid", "wizard", "paladin", "ranger", "artificer"].some((k) => clsLower.includes(k));
+              const restSwapBtn = canRestSwap
+                ? `<button type="button" class="btn" style="cursor:pointer; font-size:0.76rem; padding:4px 9px; background:rgba(16,185,129,0.16); color:#6ee7b7; border:1px solid rgba(52,211,153,0.45);" onclick="state.charSubTab='spells'; state.spellPickerOpen=true; render();">Edit Prep</button>`
+                : "";
               if (!notes.length) {
-                return `<div class="tile-sub" style="margin-top:10px; font-size:0.78rem; color:#86efac;">Prep &amp; choices complete (${preparedList.length}/${prepLimit} prepped).</div>`;
+                return `<div class="row" style="align-items:center; justify-content:space-between; gap:8px; margin-top:10px; flex-wrap:wrap;"><div class="tile-sub" style="font-size:0.78rem; color:#86efac;">Prep &amp; choices complete (${preparedList.length}/${prepLimit} prepped).</div>${restSwapBtn}</div>`;
               }
               return `
                 <div style="margin-top:10px; padding:8px 10px; border-radius:8px; border:1px solid rgba(245,158,11,0.35); background:rgba(245,158,11,0.08);">
@@ -2793,6 +2797,7 @@ function renderDashboard() {
                       <strong>Check Choices:</strong> ${esc(notes.join(" · "))}
                     </div>
                     <div class="row" style="gap:8px; align-items:center; flex-wrap:wrap;">
+                      ${restSwapBtn}
                       <button type="button" class="btn" style="cursor:pointer; font-size:0.76rem; padding:4px 9px; background:rgba(56,189,248,0.16); color:#7dd3fc; border:1px solid rgba(56,189,248,0.45);" onclick="state.spellPickerOpen=true; render();">Add Spells</button>
                       <button type="button" class="link-btn" style="font-size:0.78rem; padding:0;" onclick="state.charSubTab='spells'; render();">Open Spells →</button>
                     </div>
@@ -3093,10 +3098,13 @@ function renderDashboard() {
                   return `<button type="button" class="subtab-btn ${active ? "active" : ""}" style="cursor:pointer;" onclick="state.spellFilterTab='${k}'; render();">${esc(lbl)} <span class="badge" style="margin-left:4px;">${cnt}</span></button>`;
                 }).join("")}
               </div>
-              <label class="tile-sub" style="display:inline-flex; align-items:center; gap:5px; font-size:0.76rem; cursor:pointer;">
-                <input type="checkbox" ${allowPrepSwaps ? "checked" : ""} onchange="window.__togglePrepSwapMode(this.checked);" />
-                Allow Prep Swaps (Rest/Table)
-              </label>
+              <div class="row" style="gap:8px; align-items:center; flex-wrap:wrap;">
+                <button type="button" class="btn" style="cursor:pointer; font-size:0.76rem; padding:4px 9px; background:rgba(56,189,248,0.16); color:#7dd3fc; border:1px solid rgba(56,189,248,0.45);" onclick="state.spellPickerOpen=true; render();">Add / Edit Spells</button>
+                <label class="tile-sub" style="display:inline-flex; align-items:center; gap:5px; font-size:0.76rem; cursor:pointer;">
+                  <input type="checkbox" ${allowPrepSwaps ? "checked" : ""} onchange="window.__togglePrepSwapMode(this.checked);" />
+                  Allow Prep Swaps (Rest/Table)
+                </label>
+              </div>
             </div>
             ${state.spellPrepNotice ? `<div class="badge warn" style="display:block; margin-bottom:10px; padding:7px 10px;">${esc(state.spellPrepNotice)}</div>` : ""}
             ${(activeSpellFilter === "all" || activeSpellFilter === "prepared") ? `
