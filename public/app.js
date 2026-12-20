@@ -5939,6 +5939,33 @@ function renderSpellPickerWindow() {
     };
   }
   const knownCount = known.length ? known.length : recorded.length;
+  const presetSpellMap = new Map(
+    (Array.isArray(state.presets?.preset_spells_and_gear) ? state.presets.preset_spells_and_gear : [])
+      .filter((p) => String(p?.entry_type || "").toLowerCase() === "spell")
+      .map((p) => [String(p?.display_name || "").trim().toLowerCase(), String(p?.tag_label || "")])
+  );
+  const pickerLevelMap = {
+    "ray of frost": "Cantrip", "prestidigitation": "Cantrip", "mage hand": "Cantrip", "minor illusion": "Cantrip",
+    "fire bolt": "Cantrip", "shocking grasp": "Cantrip", "booming blade": "Cantrip", "green-flame blade": "Cantrip",
+    "sacred flame": "Cantrip", "guidance": "Cantrip", "resistance": "Cantrip", "mending": "Cantrip",
+    "druidcraft": "Cantrip", "vicious mockery": "Cantrip", "eldritch blast": "Cantrip",
+    "shield": "Level 1", "absorb elements": "Level 1", "magic missile": "Level 1", "find familiar": "Level 1",
+    "detect magic": "Level 1", "comprehend languages": "Level 1", "feather fall": "Level 1", "bless": "Level 1",
+    "cure wounds": "Level 1", "healing word": "Level 1", "shield of faith": "Level 1", "hunter's mark": "Level 1", "hex": "Level 1",
+    "misty step": "Level 2", "mirror image": "Level 2", "scorching ray": "Level 2", "spiritual weapon": "Level 2",
+    "counterspell": "Level 3", "dispel magic": "Level 3", "fireball": "Level 3", "haste": "Level 3", "fly": "Level 3", "revivify": "Level 3",
+    "dimension door": "Level 4", "banishment": "Level 4", "fire shield": "Level 4", "polymorph": "Level 4",
+    "steel wind strike": "Level 5", "greater restoration": "Level 5"
+  };
+  const resolvePickerSpellLevel = (nm) => {
+    const low = String(nm || "").trim().toLowerCase();
+    if (pickerLevelMap[low]) return pickerLevelMap[low];
+    const tag = presetSpellMap.get(low) || "";
+    if (/cantrip/i.test(tag)) return "Cantrip";
+    const m = tag.match(/level\s*(\d+)/i);
+    if (m) return `Level ${m[1]}`;
+    return "Spell";
+  };
   return `
     <div style="position:fixed; inset:0; z-index:999; background:rgba(7,9,14,0.84); backdrop-filter:blur(6px); overflow-y:auto; padding:24px 16px;" onclick="state.spellPickerOpen=false; render();">
       <div class="card" style="max-width:740px; margin:24px auto; border:1px solid rgba(56,189,248,0.45); background:#111622;" onclick="event.stopPropagation();">
@@ -5955,14 +5982,16 @@ function renderSpellPickerWindow() {
             ${recorded.length ? recorded.map((nm) => {
               const safeNm = JSON.stringify(nm).replace(/"/g, "&quot;");
               const ok = isAllowed(nm);
-              return `<div class="row" style="align-items:center; justify-content:space-between; gap:8px; padding:4px 0; border-bottom:1px solid rgba(148,163,184,0.12);"><span style="font-size:0.84rem; color:${ok ? "#e2e8f0" : "#fca5a5"};">${esc(nm)}${!ok ? " (Ineligible)" : ""}</span><button type="button" class="btn" style="cursor:pointer; font-size:0.74rem; padding:3px 8px;" onclick="window.__removeClassSpell(${safeNm});">Remove</button></div>`;
+              const lvl = resolvePickerSpellLevel(nm);
+              return `<div class="row" style="align-items:center; justify-content:space-between; gap:8px; padding:4px 0; border-bottom:1px solid rgba(148,163,184,0.12);"><div class="row" style="gap:6px; align-items:center; flex-wrap:wrap;"><span style="font-size:0.84rem; color:${ok ? "#e2e8f0" : "#fca5a5"};">${esc(nm)}${!ok ? " (Ineligible)" : ""}</span><span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);">${esc(lvl)}</span></div><button type="button" class="btn" style="cursor:pointer; font-size:0.74rem; padding:3px 8px;" onclick="window.__removeClassSpell(${safeNm});">Remove</button></div>`;
             }).join("") : `<div class="empty">No spells recorded</div>`}
           </div>
           <div style="padding:10px 12px; border-radius:8px; border:1px solid rgba(56,189,248,0.3); background:rgba(15,23,42,0.55);">
             <div style="font-weight:700; font-size:0.85rem; color:#7dd3fc; margin-bottom:8px;">Eligible to Add (${eligibleToAdd.length})</div>
             ${eligibleToAdd.length ? eligibleToAdd.map((nm) => {
               const safeNm = JSON.stringify(nm).replace(/"/g, "&quot;");
-              return `<div class="row" style="align-items:center; justify-content:space-between; gap:8px; padding:4px 0; border-bottom:1px solid rgba(148,163,184,0.12);"><span style="font-size:0.84rem;">${esc(nm)}</span><button type="button" class="btn" style="cursor:pointer; font-size:0.74rem; padding:3px 9px; background:rgba(16,185,129,0.18); color:#6ee7b7; border:1px solid rgba(52,211,153,0.5);" onclick="window.__addClassSpell(${safeNm});">Add</button></div>`;
+              const lvl = resolvePickerSpellLevel(nm);
+              return `<div class="row" style="align-items:center; justify-content:space-between; gap:8px; padding:4px 0; border-bottom:1px solid rgba(148,163,184,0.12);"><div class="row" style="gap:6px; align-items:center; flex-wrap:wrap;"><span style="font-size:0.84rem;">${esc(nm)}</span><span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);">${esc(lvl)}</span></div><button type="button" class="btn" style="cursor:pointer; font-size:0.74rem; padding:3px 9px; background:rgba(16,185,129,0.18); color:#6ee7b7; border:1px solid rgba(52,211,153,0.5);" onclick="window.__addClassSpell(${safeNm});">Add</button></div>`;
             }).join("") : `<div class="empty">No additional eligible spells in pool</div>`}
           </div>
         </div>
