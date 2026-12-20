@@ -1125,6 +1125,13 @@ function renderTileGroup(title, list) {
     const classLabel = [sub, cls].filter(Boolean).join(" ");
     if (classLabel) pcParts.push(classLabel);
     const pcLine = pcParts.length ? pcParts.join(" · ") : "No PC yet";
+    const hasLevelUpBubble = Boolean(
+      c.level_up_pending ||
+      c.pending_level_up ||
+      (state.levelUpSimPreview && state.levelUpSimPreview.campaignId === c.campaign_id) ||
+      (state.levelUpBannerVisible && state.campaignId === c.campaign_id)
+    );
+    const nextLvl = (Number(c.character_level) || 1) + 1;
     return `
       <div class="tile status-${esc(status)}" onclick="loadCampaign('${esc(c.campaign_id)}', ${c.is_locked ? "'dashboard'" : "'setup'"})">
         ${(c.character_image_status === "attached" && c.character_image_url)
@@ -1137,6 +1144,7 @@ function renderTileGroup(title, list) {
           <div class="choice-tags" style="margin-top:6px;">
             <span class="badge ${statusClass}">${esc(status)}</span>
             <span class="badge ${c.is_locked ? "info" : "warn"}">${c.is_locked ? "Scene 1 Locked" : "Draft"}</span>
+            ${hasLevelUpBubble ? `<span class="badge warn" style="border:1px solid rgba(245,158,11,0.65); background:rgba(245,158,11,0.18); color:#fcd34d;">Level Up → Lv.${nextLvl}</span>` : ""}
           </div>
         </div>
       </div>
@@ -2358,7 +2366,13 @@ function renderDashboard() {
             <h3 style="margin:0; color:#fcd34d;">Level-Up Simulation — ${esc(ch.character_name || "PC")} (Lv.${esc(ch.level || 3)} → Lv.${esc((ch.level || 3) + 1)})</h3>
             <button type="button" class="btn" style="cursor:pointer;" onclick="state.levelUpModalOpen=false; render();">Close</button>
           </div>
-          <div class="tile-sub" style="margin-bottom:10px;">Preview-only simulation (does not write to PostgreSQL).</div>
+          <div class="tile-sub" style="margin-bottom:10px;">Preview-only walkthrough (does not write to PostgreSQL). Complete each step below to preview your sheet:</div>
+          <ol class="tile-sub" style="margin:0 0 12px 18px; padding:0; line-height:1.55;">
+            <li><strong>HP &amp; Hit Dice:</strong> Choose Fixed Average (+6 HP) or Roll d6 + CON, and bump Hit Dice pool (d6 max +1).</li>
+            <li><strong>ASI / Feat:</strong> Pick your 5.5e ability score increase or feat below.</li>
+            <li><strong>Cantrips &amp; Spellbook:</strong> Add 1 cantrip, ink 2 spellbook spells, and expand prepared capacity (+1).</li>
+            <li><strong>Spell Slots &amp; Log:</strong> Updates slots to 4/3 and records a <em>level_up</em> milestone in Session Logs on real commit.</li>
+          </ol>
           <div class="row" style="gap:10px; flex-wrap:wrap; margin-bottom:10px;">
             <label class="tile-sub">HP Method:
               <select id="simHpMethod" onchange="state.levelUpHpMethod=this.value;" style="margin-left:4px;">
@@ -2373,6 +2387,12 @@ function renderDashboard() {
                 <option value="fey_touched" ${state.levelUpAsiChoice === "fey_touched" ? "selected" : ""}>Feat: Fey-Touched (+1 INT)</option>
               </select>
             </label>
+            <label class="tile-sub">New Cantrip:
+              <input type="text" value="${esc(state.levelUpCantrip || "Minor Illusion")}" onchange="state.levelUpCantrip=this.value;" style="margin-left:4px; width:145px;" />
+            </label>
+            <label class="tile-sub">Spellbook Additions:
+              <input type="text" value="${esc(state.levelUpSpellbook || "Mirror Image, Web")}" onchange="state.levelUpSpellbook=this.value;" style="margin-left:4px; width:180px;" />
+            </label>
           </div>
           <div class="row" style="gap:8px; flex-wrap:wrap;">
             <button type="button" class="btn primary" style="cursor:pointer;" onclick="
@@ -2382,11 +2402,14 @@ function renderDashboard() {
               const method = state.levelUpHpMethod || 'avg';
               const hpGain = method === 'roll' ? (Math.floor(Math.random() * 3) + 6) : 6;
               state.levelUpSimPreview = {
+                campaignId: '${esc(c.campaign_id)}',
                 newLevel: baseLvl + 1,
                 newMaxHp: baseMaxHp + hpGain,
                 newCurrentHp: Math.min(baseMaxHp + hpGain, baseCurHp + hpGain),
                 newSpellSlots: { level_1: 4, level_2: 3 },
                 asi: state.levelUpAsiChoice || 'int_plus_2',
+                cantrip: state.levelUpCantrip || 'Minor Illusion',
+                spellbook: state.levelUpSpellbook || 'Mirror Image, Web',
                 hpGain
               };
               state.levelUpModalOpen=false;
