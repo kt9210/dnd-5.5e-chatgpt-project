@@ -2901,15 +2901,17 @@ function renderDashboard() {
           const cur = Number(q.progress_current ?? 0);
           const max = Math.max(1, Number(q.progress_max ?? 1));
           const remaining = Math.max(0, max - cur);
-          const clockChip = `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid ${factionClockColor.border}; background:${factionClockColor.bg}; color:${factionClockColor.text}; font-size:0.74rem; vertical-align:middle;" title="${cur} / ${max} ticks"><strong>${cur}/${max}</strong></span>`;
+          const clockBubble = `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid ${factionClockColor.border}; background:${factionClockColor.bg}; color:${factionClockColor.text}; font-size:0.74rem; vertical-align:middle;" title="${cur} / ${max} ticks"><strong>${cur}/${max}</strong></span>`;
           return `
           <div class="row" style="align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18); border-left:3px solid ${factionClockColor.dot}; padding-left:10px;">
-            ${renderClockDialSvg(cur, max, factionClockColor.dial)}
+            <div class="row" style="align-items:center; gap:6px; flex-shrink:0;">
+              ${renderClockDialSvg(cur, max, factionClockColor.dial)}
+              ${clockBubble}
+            </div>
             <div style="min-width:0; flex:1;">
               <div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
                 <div class="row" style="align-items:center; gap:6px; flex-wrap:wrap;">
                   <button type="button" class="link-btn" style="color:${factionClockColor.text}; font-weight:600;" onclick="state.popupEntity={type:'faction',name:'${safeFactionTag}',returnTo:null,returnTab:'factions'}; render();">${esc(q.title)}</button>
-                  ${clockChip}
                   <span class="badge">${esc(q.status || "active")}</span>
                 </div>
                 <span class="badge" style="border:1px solid ${fBadgeColor.border}; background:${fBadgeColor.bg}; color:${fBadgeColor.text};">${esc(factionTag)}</span>
@@ -3320,23 +3322,21 @@ function renderDashboard() {
                 const chipBg = isFactionQuest ? "rgba(125,211,252,0.12)" : "rgba(201,155,78,0.12)";
                 const chipText = isFactionQuest ? "#bae6fd" : "#fcd34d";
                 const hasClock = q.entry_type === "clock" || Boolean(q.has_clock) || Number(q.progress_max ?? 0) > 1 || /clock|countdown|tick/i.test(`${q.title || ""} ${q.notes || ""}`);
-                const clockChip = hasClock
+                const clockBubble = hasClock
                   ? `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid ${chipBorder}; background:${chipBg}; color:${chipText}; font-size:0.74rem; vertical-align:middle;" title="${cur} / ${max} ticks"><strong>${cur}/${max}</strong></span>`
                   : "";
                 return `
                   <div class="row" style="align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
-                    ${hasClock ? renderClockDialSvg(cur, max, dialColor) : ""}
+                    ${hasClock ? `<div class="row" style="align-items:center; gap:6px; flex-shrink:0;">${renderClockDialSvg(cur, max, dialColor)}${clockBubble}</div>` : ""}
                     <div style="min-width:0; flex:1;">
                       <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
                         <div class="row" style="align-items:center; gap:8px; flex-wrap:wrap;">
                           ${isFactionQuest
                             ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.activeTab='factions'; state.focusQuestId=''; state.questReturnTab='quests'; render();">${esc(q.title)}</button>`
                             : `<button type="button" class="link-btn" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`}
-                          ${clockChip}
                           <span class="badge">${esc(q.status || "active")}</span>
                           ${isFactionQuest ? `<span class="badge info">Faction Quest · ${esc(resolveFactionTag(q, factions))}</span>` : ""}
                         </div>
-                        <span class="badge">${cur}/${max}</span>
                       </div>
                       <div class="tile-sub" style="margin-top:3px;"><strong>${cur} / ${max} ticks</strong> (${remaining} left)${q.notes ? ` · ${esc(q.notes)}` : ""}</div>
                     </div>
