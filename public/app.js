@@ -6322,7 +6322,14 @@ if (typeof window !== "undefined") {
         render();
         return;
       }
-      await selectCampaign(campId);
+      if (typeof loadCampaign === "function") {
+        await loadCampaign(campId, state.view || "dashboard");
+      } else {
+        const detailResp = await fetch(`/api/campaigns/${encodeURIComponent(campId)}`);
+        if (detailResp.ok) {
+          state.detail = await detailResp.json();
+        }
+      }
       state.saveActionNotice = { ok: true, text: `Saved continuity snapshot ${nextSaveId} and resolved any pending save errors.` };
       render();
     } catch (err) {
