@@ -2603,6 +2603,51 @@ function renderDashboard() {
               ${isMilestone ? "" : `· XP <strong>${esc(ch.xp ?? 0)}</strong>`}
               · Current Gold: <strong>${esc(ch.remaining_starting_gold_gp ?? 0)} gp</strong>
             </div>
+            ${(() => {
+              const equipped = invItems.filter((it) => Boolean(it.is_equipped));
+              const bonusFromName = (nm) => {
+                const m = String(nm || "").match(/\+\s*(\d+)/);
+                return m ? Number(m[1]) : 0;
+              };
+              const dexMod = Math.floor((Number(ch.dex_score ?? ch.base_dex ?? 10) - 10) / 2);
+              const wisMod = Math.floor((Number(ch.wis_score ?? ch.base_wis ?? 10) - 10) / 2);
+              const intMod = Math.floor((Number(ch.int_score ?? ch.base_int ?? 10) - 10) / 2);
+              const prof = Number(ch.proficiency_bonus || 2);
+              const armorItem = equipped.find((it) => /\b(plate|mail|breastplate|hauberk|leather|hide|scale|chain)\b/i.test(String(it.item_name || "")) && !/shield/i.test(String(it.item_name || "")));
+              const shieldItem = equipped.find((it) => /\b(shield|aegis|buckler)\b/i.test(String(it.item_name || "")));
+              let baseAc = 10 + dexMod;
+              let acSource = "Unarmored";
+              if (armorItem) {
+                const aName = String(armorItem.item_name || "").toLowerCase();
+                const aBonus = bonusFromName(armorItem.item_name);
+                if (aName.includes("plate")) { baseAc = 18 + aBonus; acSource = "Plate"; }
+                else if (aName.includes("half plate") || aName.includes("breastplate") || aName.includes("scale")) { baseAc = 15 + Math.min(2, dexMod) + aBonus; acSource = "Medium"; }
+                else { baseAc = 12 + dexMod + aBonus; acSource = "Light"; }
+              }
+              const shieldBonus = shieldItem ? (2 + bonusFromName(shieldItem.item_name)) : 0;
+              const overrideAc = Number(res.ac_override || 0);
+              const computedAc = overrideAc > 0 ? overrideAc : (baseAc + shieldBonus);
+              const initMod = dexMod + Number(res.initiative_bonus || 0);
+              const speedFt = Number(res.speed_ft || 30);
+              const hdMax = Number(ch.hit_dice_json?.d10_max ?? ch.hit_dice_json?.max ?? ch.level ?? 1);
+              const hdRem = Number(ch.hit_dice_json?.d10_remaining ?? ch.hit_dice_json?.remaining ?? hdMax);
+              const attunedCount = invItems.filter((it) => Boolean(it.is_attuned)).length;
+              const passivePerc = 10 + wisMod + (Array.isArray(res.skill_proficiencies) && res.skill_proficiencies.some((s) => /perception/i.test(s)) ? prof : 0);
+              const passiveInv = 10 + intMod + (Array.isArray(res.skill_proficiencies) && res.skill_proficiencies.some((s) => /investigation/i.test(s)) ? prof : 0);
+              const spellDc = 8 + prof + intMod;
+              return `
+                <div class="row" style="gap:8px; flex-wrap:wrap; margin-top:8px;">
+                  <span class="badge info" title="${esc(acSource)}">AC <strong>${computedAc}</strong></span>
+                  <span class="badge">Init <strong>${initMod >= 0 ? `+${initMod}` : initMod}</strong></span>
+                  <span class="badge">Speed <strong>${speedFt} ft</strong></span>
+                  <span class="badge">Hit Dice <strong>${hdRem}/${hdMax}</strong></span>
+                  <span class="badge">Attuned <strong>${attunedCount}/3</strong></span>
+                  <span class="badge">Passive Perc <strong>${passivePerc}</strong></span>
+                  <span class="badge">Passive Inv <strong>${passiveInv}</strong></span>
+                  <span class="badge">Spell DC <strong>${spellDc}</strong></span>
+                </div>
+              `;
+            })()}
             ${ch.backstory ? `<div class="tile-sub" style="margin-top:8px; line-height:1.5;">${esc(ch.backstory)}</div>` : ""}
           </div>
         </div>
