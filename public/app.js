@@ -3308,47 +3308,80 @@ function renderDashboard() {
           }).join("")
         : `<div class="empty">${emptyText}</div>`;
 
+      const activeQuestFilter = state.questFilterTab || "all";
+      const questKindOf = (q) => {
+        const explicit = String(q.quest_type || q.kind || q.category || q.tier || "").toLowerCase();
+        if (explicit.includes("main") || explicit.includes("primary") || explicit.includes("story")) return "main";
+        if (explicit.includes("side") || explicit.includes("secondary") || explicit.includes("optional")) return "side";
+        const hay = `${q.title || ""} ${q.notes || ""}`.toLowerCase();
+        if (/\b(main quest|primary|charter|manifest|truce|lockdown|drift)\b/.test(hay)) return "main";
+        if (/\b(side quest|errand|favor|beacon|relight|delivery|smuggl)\b/.test(hay)) return "side";
+        return "";
+      };
+      const questKindColors = {
+        main: { border: "rgba(245,158,11,0.55)", bg: "rgba(245,158,11,0.14)", text: "#fcd34d", dot: "#f59e0b" },
+        side: { border: "rgba(45,212,191,0.55)", bg: "rgba(45,212,191,0.14)", text: "#5eead4", dot: "#14b8a6" },
+        faction: { border: "rgba(56,189,248,0.55)", bg: "rgba(56,189,248,0.14)", text: "#7dd3fc", dot: "#38bdf8" },
+        other: { border: "rgba(148,163,184,0.38)", bg: "rgba(148,163,184,0.12)", text: "#cbd5e1", dot: "#94a3b8" }
+      };
+      const enrichedQuests = questListItems.map((q) => {
+        const kind = questKindOf(q);
+        const paletteKey = q.isFactionQuest ? "faction" : (kind || "other");
+        return { ...q, questKind: kind, palette: questKindColors[paletteKey] };
+      });
+      const filteredQuests = enrichedQuests.filter((q) => {
+        if (activeQuestFilter === "main") return q.questKind === "main";
+        if (activeQuestFilter === "side") return q.questKind === "side";
+        if (activeQuestFilter === "faction") return Boolean(q.isFactionQuest);
+        if (activeQuestFilter === "clocks") return q.entry_type === "clock" || Boolean(q.has_clock) || Number(q.progress_max ?? 0) > 1;
+        return true;
+      });
+      const questTabs = [
+        ["all", "All", enrichedQuests.length],
+        ["main", "Main", enrichedQuests.filter((q) => q.questKind === "main").length],
+        ["side", "Side", enrichedQuests.filter((q) => q.questKind === "side").length],
+        ["faction", "Faction", enrichedQuests.filter((q) => q.isFactionQuest).length],
+        ["clocks", "Clocks", enrichedQuests.filter((q) => q.entry_type === "clock" || Boolean(q.has_clock) || Number(q.progress_max ?? 0) > 1).length]
+      ];
       bodyHtml = `
         <div class="card">
-          <h3>Quests (${questListItems.length})</h3>
-          ${questListItems.length
-            ? questListItems.map((q) => {
+          <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+            <h3 style="margin:0;">Quests (${filteredQuests.length})</h3>
+            <div class="row" style="gap:6px; flex-wrap:wrap;">
+              ${questTabs.map(([k, lbl, cnt]) => {
+                const active = activeQuestFilter === k;
+                return `<button type="button" class="subtab-btn ${active ? "active" : ""}" style="cursor:pointer;" onclick="state.questFilterTab='${k}'; render();">${esc(lbl)} <span class="badge" style="margin-left:4px;">${cnt}</span></button>`;
+              }).join("")}
+            </div>
+          </div>
+          ${filteredQuests.length
+            ? filteredQuests.map((q) => {
                 const cur = Number(q.progress_current ?? 0);
                 const max = Math.max(1, Number(q.progress_max ?? 1));
-                const remaining = Math.max(0, max - cur);
                 const isFactionQuest = Boolean(q.isFactionQuest);
-                const dialColor = isFactionQuest ? "#7dd3fc" : "#f59e0b";
-                const chipBorder = isFactionQuest ? "rgba(125,211,252,0.45)" : "rgba(201,155,78,0.45)";
-                const chipBg = isFactionQuest ? "rgba(125,211,252,0.12)" : "rgba(201,155,78,0.12)";
-                const chipText = isFactionQuest ? "#bae6fd" : "#fcd34d";
+                const pal = q.palette;
+                const dialColor = isFactionQuest ? "#7dd3fc" : pal.dot;
                 const hasClock = q.entry_type === "clock" || Boolean(q.has_clock) || Number(q.progress_max ?? 0) > 1 || /clock|countdown|tick/i.test(`${q.title || ""} ${q.notes || ""}`);
                 const clockBubble = hasClock
-                  ? `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid ${chipBorder}; background:${chipBg}; color:${chipText}; font-size:0.74rem; vertical-align:middle;" title="${cur} / ${max} ticks"><strong>${cur}/${max}</strong></span>`
+                  ? `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid ${pal.border}; background:${pal.bg}; color:${pal.text}; font-size:0.74rem; vertical-align:middle;" title="${cur} / ${max} ticks"><strong>${cur}/${max}</strong></span>`
                   : "";
-                const questKind = (() => {
-                  const explicit = String(q.quest_type || q.kind || q.category || q.tier || "").toLowerCase();
-                  if (explicit.includes("main") || explicit.includes("primary") || explicit.includes("story")) return "main";
-                  if (explicit.includes("side") || explicit.includes("secondary") || explicit.includes("optional")) return "side";
-                  const hay = `${q.title || ""} ${q.notes || ""}`.toLowerCase();
-                  if (/\b(main quest|primary|charter|manifest|truce|lockdown|drift)\b/.test(hay)) return "main";
-                  if (/\b(side quest|errand|favor|beacon|relight|delivery|smuggl)\b/.test(hay)) return "side";
-                  return "";
-                })();
-                const questKindBadge = questKind === "main"
-                  ? '<span class="badge warn">Main Quest</span>'
-                  : (questKind === "side" ? '<span class="badge">Side Quest</span>' : "");
+                const questKindBadge = q.questKind === "main"
+                  ? `<span class="badge" style="border:1px solid ${questKindColors.main.border}; background:${questKindColors.main.bg}; color:${questKindColors.main.text};">Main Quest</span>`
+                  : (q.questKind === "side"
+                    ? `<span class="badge" style="border:1px solid ${questKindColors.side.border}; background:${questKindColors.side.bg}; color:${questKindColors.side.text};">Side Quest</span>`
+                    : "");
                 return `
-                  <div class="row" style="align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
+                  <div class="row" style="align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18); border-left:3px solid ${pal.dot}; padding-left:10px;">
                     ${hasClock ? `<div class="row" style="align-items:center; gap:6px; flex-shrink:0;">${renderClockDialSvg(cur, max, dialColor)}${clockBubble}</div>` : ""}
                     <div style="min-width:0; flex:1;">
                       <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
                         <div class="row" style="align-items:center; gap:8px; flex-wrap:wrap;">
                           ${isFactionQuest
-                            ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.activeTab='factions'; state.focusQuestId=''; state.questReturnTab='quests'; render();">${esc(q.title)}</button>`
-                            : `<button type="button" class="link-btn" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`}
+                            ? `<button type="button" class="link-btn" style="color:${pal.text}; font-weight:600;" onclick="state.activeTab='factions'; state.focusQuestId=''; state.questReturnTab='quests'; render();">${esc(q.title)}</button>`
+                            : `<button type="button" class="link-btn" style="color:${pal.text}; font-weight:600;" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`}
                           ${questKindBadge}
                           ${clockBubble ? "" : `<span class="badge">${esc(q.status || "active")}</span>`}
-                          ${isFactionQuest ? `<span class="badge info">Faction Quest · ${esc(resolveFactionTag(q, factions))}</span>` : ""}
+                          ${isFactionQuest ? `<span class="badge" style="border:1px solid ${questKindColors.faction.border}; background:${questKindColors.faction.bg}; color:${questKindColors.faction.text};">Faction Quest · ${esc(resolveFactionTag(q, factions))}</span>` : ""}
                         </div>
                       </div>
                       <div class="tile-sub" style="margin-top:3px;">${q.notes ? esc(q.notes) : ""}</div>
@@ -3356,7 +3389,7 @@ function renderDashboard() {
                   </div>
                 `;
               }).join("")
-            : '<div class="empty">No campaign quests yet</div>'}
+            : '<div class="empty">No quests in this filter yet</div>'}
         </div>
       `;
     }
