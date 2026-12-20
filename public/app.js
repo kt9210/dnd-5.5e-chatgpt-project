@@ -6036,7 +6036,7 @@ function renderSpellChoiceModal() {
   const isSpellAllowed = (nm) => {
     const key = String(nm || "").trim().toLowerCase();
     if (!key) return false;
-    if (alwaysSet.has(key) || Boolean(curRes.feature_spells?.[key])) return true;
+    if (alwaysSet.has(key) || Boolean(res.feature_spells?.[key])) return true;
     if (!listK || !allowRegexMap[listK].test(key)) return false;
     if (subL.includes("eldritch knight")) {
       const isFreePick = /\b(find familiar|misty step|counterspell|dimension door|haste|fly|greater invisibility|see invisibility|mirror image)\b/i.test(key);
