@@ -2361,13 +2361,50 @@ function renderDashboard() {
         </div>
       </button>
       <div class="card">
-        <h3>Current Quest</h3>
-        ${quests.length
-          ? quests.slice(0, 2).map((q) => {
-              const titleHtml = `<button type="button" class="link-btn" onclick="state.questReturnTab='main'; state.focusQuestId='${esc(q.id)}'; state.activeTab='quests'; render();"><strong>${esc(q.title)}</strong></button>`;
-              return `<div style="margin-bottom:4px;">${titleHtml} (${esc(q.progress_current)}/${esc(q.progress_max)}) — <span class="badge">${esc(q.status)}</span>${q.notes ? `<div class="tile-sub">${esc(q.notes)}</div>` : ""}</div>`;
-            }).join("")
-          : '<div class="empty">No active quest yet</div>'}
+        <h3>Current Quests</h3>
+        ${(() => {
+          const visibleQuests = quests.filter((q) => {
+            if (!q?.isFactionQuest) return true;
+            return Boolean(q?.quest_id || q?.linked_quest_id || q?.parent_quest_id);
+          });
+          if (!visibleQuests.length) return '<div class="empty">No active quest yet</div>';
+          const classifyQuest = (q) => {
+            const explicit = String(q.quest_type || q.kind || q.category || q.tier || "").toLowerCase();
+            if (explicit.includes("faction")) return { key: "faction", label: "Faction", color: "#a855f7", bg: "rgba(168,85,247,0.08)" };
+            if (explicit.includes("side") || explicit.includes("secondary") || explicit.includes("optional")) return { key: "side", label: "Side Quest", color: "#14b8a6", bg: "rgba(20,184,166,0.08)" };
+            if (explicit.includes("main") || explicit.includes("primary") || explicit.includes("story")) return { key: "main", label: "Main Quest", color: "#f59e0b", bg: "rgba(245,158,11,0.08)" };
+            const hay = `${q.title || ""} ${q.notes || ""}`.toLowerCase();
+            if (/\b(faction|consortium|patent-house|union|guild|accord)\b/.test(hay) && q.entry_type === "clock") {
+              return { key: "faction", label: "Faction", color: "#a855f7", bg: "rgba(168,85,247,0.08)" };
+            }
+            if (/\b(side quest|errand|favor|beacon|relight|delivery|smuggl)\b/.test(hay)) {
+              return { key: "side", label: "Side Quest", color: "#14b8a6", bg: "rgba(20,184,166,0.08)" };
+            }
+            return { key: "main", label: "Main Quest", color: "#f59e0b", bg: "rgba(245,158,11,0.08)" };
+          };
+          const groups = [
+            { key: "main", title: "Main Quests", color: "#f59e0b", bg: "rgba(245,158,11,0.08)", items: [] },
+            { key: "side", title: "Side Quests", color: "#14b8a6", bg: "rgba(20,184,166,0.08)", items: [] },
+            { key: "faction", title: "Faction Quests", color: "#a855f7", bg: "rgba(168,85,247,0.08)", items: [] }
+          ];
+          const groupMap = new Map(groups.map((g) => [g.key, g]));
+          for (const q of visibleQuests) {
+            const cls = classifyQuest(q);
+            groupMap.get(cls.key).items.push({ q, cls });
+          }
+          return groups
+            .filter((g) => g.items.length > 0)
+            .map((g) => `
+              <div style="width:100%; padding:10px 12px; border-radius:10px; border:1px solid rgba(148,163,184,0.2); border-left:3px solid ${g.color}; background:${g.bg}; margin-bottom:10px;">
+                <div style="font-weight:700; color:${g.color}; margin-bottom:6px;">${esc(g.title)} (${g.items.length})</div>
+                ${g.items.map(({ q, cls }) => {
+                  const titleHtml = `<button type="button" class="link-btn" style="color:#e2e8f0;" onclick="state.questReturnTab='main'; state.focusQuestId='${esc(q.id)}'; state.activeTab='quests'; render();"><strong>${esc(q.title)}</strong></button>`;
+                  const hasClock = q.entry_type === "clock" || Boolean(q.has_clock) || Number(q.progress_max ?? 0) > 1;
+                  return `<div style="margin-bottom:6px;">${titleHtml} <span class="badge" style="border-color:${cls.color}; color:${cls.color};">${esc(cls.label)}</span> ${hasClock ? `<span class="badge">(${esc(q.progress_current)}/${esc(q.progress_max)})</span>` : `<span class="badge">${esc(q.status)}</span>`}${q.notes ? `<div class="tile-sub" style="margin-top:2px;">${esc(q.notes)}</div>` : ""}</div>`;
+                }).join("")}
+              </div>
+            `).join("");
+        })()}
       </div>
       <button type="button" class="card" style="display:block; width:100%; text-align:left; cursor:pointer; border-left:4px solid ${unresolvedSaves.length ? "var(--warn, #d97706)" : "var(--ok, #16a34a)"};" onclick="state.activeTab='logs'; render();">
         <div class="row" style="align-items:center; justify-content:space-between; gap:12px;">
@@ -3036,6 +3073,35 @@ function renderDashboard() {
     }).join("") || '<div class="empty">No locations discovered yet</div>';
   } else if (state.activeTab === "npcs") {
     const npcList = d.npcs || [];
+    const factions = Array.isArray(ws.faction_state_json) ? ws.faction_state_json : [];
+    const getFactionStandingStyle = (npc) => {
+      const hay = `${npc.name || ""} ${npc.role_or_title || ""} ${npc.notes || ""} ${(Array.isArray(npc.learned_details_json) ? npc.learned_details_json.join(" ") : "")}`.toLowerCase();
+      const matched = factions.find((f) => {
+        const fn = (typeof f === "string" ? f : (f.name || f.faction || "")).toLowerCase();
+        if (!fn) return false;
+        if (fn.includes("patent") && (hay.includes("patent") || hay.includes("auditor"))) return true;
+        if (fn.includes("seventh gear") && (hay.includes("seventh gear") || hay.includes("lamplighter"))) return true;
+        if (fn.includes("bellwright") && (hay.includes("bellwright") || hay.includes("foundry"))) return true;
+        if (fn.includes("sunken accord") && (hay.includes("accord") || hay.includes("archivist"))) return true;
+        if (fn.includes("iron-tether") && (hay.includes("courier") || hay.includes("tether"))) return true;
+        const tokens = fn.split(/\s+/).filter((t) => t.length >= 5 && !["union", "guild", "house", "keepers", "accord"].includes(t));
+        return tokens.some((tok) => hay.includes(tok));
+      });
+      const standing = matched && typeof matched !== "string"
+        ? (matched.standing || matched.status || npc.relationship_status || "Neutral")
+        : (npc.relationship_status || "Neutral");
+      const s = String(standing).toLowerCase();
+      if (s.includes("hostil") || s.includes("enemy") || s.includes("war")) {
+        return { label: standing, color: "#ef4444", bg: "rgba(239,68,68,0.16)", border: "rgba(239,68,68,0.45)", faction: matched?.name || "" };
+      }
+      if (s.includes("cautio") || s.includes("wary") || s.includes("unfriendly")) {
+        return { label: standing, color: "#f97316", bg: "rgba(249,115,22,0.16)", border: "rgba(249,115,22,0.45)", faction: matched?.name || "" };
+      }
+      if (s.includes("friend") || s.includes("allied") || s.includes("honored")) {
+        return { label: standing, color: "#22c55e", bg: "rgba(34,197,94,0.16)", border: "rgba(34,197,94,0.45)", faction: matched?.name || "" };
+      }
+      return { label: standing, color: "#eab308", bg: "rgba(234,179,8,0.16)", border: "rgba(234,179,8,0.45)", faction: matched?.name || "" };
+    };
     const renderTrustBar = (scoreRaw, statusRaw) => {
       const score = Number(scoreRaw ?? 0);
       const st = String(statusRaw || "").toLowerCase();
@@ -3071,15 +3137,22 @@ function renderDashboard() {
       const isFocused = state.focusNpcId && state.focusNpcId === npc.id;
       const details = Array.isArray(npc.learned_details_json) ? npc.learned_details_json : [];
       const blurb = npc.notes || details[0] || "";
+      const fStyle = getFactionStandingStyle(npc);
+      const trustScore = Number(npc.trust_score ?? 0);
       return `
-      <div class="card" style="cursor:pointer; ${isFocused ? "border:1px solid var(--accent, #c99b4e);" : ""}" onclick="state.popupEntity={type:'npc',id:'${esc(npc.id)}',returnTo:null}; render();">
+      <div class="card" style="cursor:pointer; border-left:4px solid ${fStyle.color}; ${isFocused ? `border:1px solid ${fStyle.color};` : ""}" onclick="state.popupEntity={type:'npc',id:'${esc(npc.id)}',returnTo:null}; render();">
         <div class="row" style="align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;">
           <div class="row" style="align-items:center; gap:12px; min-width:0; flex:1;">
             ${renderArtThumb(npc.image_url, npc.name, "pc", "", npc.image_key || "")}
             <div style="min-width:0; flex:1;">
               <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-                <div style="font-weight:700;">${esc(npc.name)} ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""} <span class="badge">${esc(npc.relationship_status)}</span></div>
-                ${renderTrustBar(npc.trust_score ?? 0, npc.relationship_status)}
+                <div class="row" style="align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span style="font-weight:700;">${esc(npc.name)}</span>
+                  ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""}
+                  <span class="badge" style="color:${fStyle.color}; background:${fStyle.bg}; border-color:${fStyle.border};">${esc(fStyle.label)} · Trust ${esc(trustScore >= 0 ? `+${trustScore}` : trustScore)}</span>
+                  ${fStyle.faction ? `<span class="badge" style="color:${fStyle.color}; border-color:${fStyle.border};">${esc(fStyle.faction)}</span>` : ""}
+                </div>
+                ${renderTrustBar(trustScore, fStyle.label)}
               </div>
               <div class="tile-sub" style="margin-top:3px;">${esc(npc.current_location_name || "Unknown")}${npc.is_companion ? ` · Companion (${esc(npc.companion_status || "traveling")})` : ""}</div>
               ${blurb ? `<div class="tile-sub" style="margin-top:5px; line-height:1.45;">${esc(blurb)}</div>` : ""}
