@@ -2474,7 +2474,20 @@ function renderDashboard() {
               ? invItems.length
               : invItems.filter((it) => normalizeInvCat(it.item_category) === key).length;
             const isActive = activeInvTab === key;
-            return `<button type="button" class="subtab-btn ${isActive ? "active" : ""}" onclick="state.invCategoryTab='${key}'; render();">${esc(label)} <span class="badge" style="margin-left:4px;">${count}</span></button>`;
+            const tabColorMap = {
+              weapon: "border-color:rgba(239,68,68,0.55); color:#fca5a5; background:rgba(239,68,68,0.12);",
+              armor: "border-color:rgba(59,130,246,0.55); color:#93c5fd; background:rgba(59,130,246,0.12);",
+              consumable: "border-color:rgba(34,197,94,0.55); color:#86efac; background:rgba(34,197,94,0.12);",
+              spell_component: "border-color:rgba(168,85,247,0.55); color:#d8b4fe; background:rgba(168,85,247,0.12);",
+              quest_item: "border-color:rgba(245,158,11,0.6); color:#fcd34d; background:rgba(245,158,11,0.14);",
+              currency: "border-color:rgba(234,179,8,0.6); color:#fde047; background:rgba(234,179,8,0.14);",
+              gear: "border-color:rgba(148,163,184,0.45); color:#cbd5e1; background:rgba(148,163,184,0.1);"
+            };
+            const baseStyle = tabColorMap[key] || "border-color:rgba(125,211,252,0.4); color:#e2e8f0; background:rgba(15,23,42,0.5);";
+            const activeStyle = isActive
+              ? "box-shadow:0 0 0 1px currentColor, inset 0 0 0 1px rgba(255,255,255,0.12); font-weight:700;"
+              : "opacity:0.9;";
+            return `<button type="button" class="subtab-btn ${isActive ? "active" : ""}" style="cursor:pointer; ${baseStyle} ${activeStyle}" onclick="state.invCategoryTab='${key}'; render();">${esc(label)} <span class="badge" style="margin-left:4px;">${count}</span></button>`;
           }).join("")}
         </div>
         ${filteredInvItems.length
