@@ -2271,7 +2271,7 @@ function renderDashboard() {
     ["shops", "Shops"],
     ["quests", "Quests"],
     ["logs", "Session Logs"],
-    ["highlights", "Story Highlights"],
+    ["highlights", "Story Diary"],
     ["rules", "Rules"]
   ];
 
@@ -3586,7 +3586,7 @@ function renderDashboard() {
         ${saves.map((s) => `<div style="margin-bottom:8px; padding-left:10px; border-left:3px solid ${s.save_status === "failed" && !s.resolved ? "#ef4444" : "#22c55e"};"><strong>Save ${esc(s.save_id)}</strong> — <span class="badge ${s.save_status === "failed" && !s.resolved ? "warn" : "ok"}">${esc(s.save_status)}</span>${s.resolved === false ? ' <span class="badge warn">unresolved</span>' : ""}${s.resolved_by_save_id ? ` <span class="tile-sub">(resolved by ${esc(s.resolved_by_save_id)})</span>` : ""}${s.error_summary ? `<div class="tile-sub">Error: ${esc(s.error_summary)}</div>` : ""}<div class="tile-sub">${esc(s.created_at || "")}</div></div>`).join("") || '<div class="empty">No save logs recorded yet</div>'}
       </div>`;
     const logHeaderControls = isHighlightsTab
-      ? `<span class="tile-sub">Campaign diary &amp; session recaps</span>`
+      ? `<span class="tile-sub">Full story rewind &amp; campaign diary</span>`
       : `<div class="row" style="gap:6px; flex-wrap:wrap;">
             ${logTabs.map(([k, lbl, cnt]) => {
               const active = activeLogFilter === k;
@@ -3597,7 +3597,7 @@ function renderDashboard() {
       ${saveCardHtml}
       <div class="card">
         <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
-          <h3 style="margin:0;">${isHighlightsTab ? "Story Highlights" : "Session Logs"} (${filteredLogs.length})</h3>
+          <h3 style="margin:0;">${isHighlightsTab ? "Story Diary" : "Session Logs"} (${filteredLogs.length})</h3>
           ${logHeaderControls}
         </div>
         ${filteredLogs.map((l) => {
@@ -3630,7 +3630,7 @@ function renderDashboard() {
             ? "margin-bottom:14px; padding:14px 16px; border-radius:10px; background:rgba(15,23,42,0.72); border:1px solid rgba(245,158,11,0.28); border-left:4px solid #f59e0b;"
             : `margin-bottom:10px; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.45); border-bottom:1px solid rgba(148,163,184,0.16); border-left:3px solid ${m.dot};`;
           return `<div style="${cardStyle}"><div class="row" style="align-items:center; gap:8px; flex-wrap:wrap;"><span class="badge" style="border:1px solid ${m.border}; background:${m.bg}; color:${m.text};">${esc(badgeText)}</span>${metaBits.length ? `<span class="tile-sub" style="font-size:0.78rem;">${esc(metaBits.join(" · "))}</span>` : ""}<span class="tile-sub" style="font-size:0.75rem; margin-left:auto;">${esc(l.created_at || "")}</span></div>${bodyTextHtml}</div>`;
-        }).join("") || `<div class="empty">${isHighlightsTab ? "No story highlights recorded yet" : "No session logs in this filter yet"}</div>`}
+        }).join("") || `<div class="empty">${isHighlightsTab ? "No story diary entries recorded yet" : "No session logs in this filter yet"}</div>`}
       </div>
     `;
   } else if (state.activeTab === "rules") {
