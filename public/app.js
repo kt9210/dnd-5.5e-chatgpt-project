@@ -4718,9 +4718,19 @@ async function commitLevelUpWizard(campaignId) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        entry_type: "level_up",
-        title: `Leveled up to Level ${nextLevel}`,
-        summary: `${ch.character_name || "PC"} advanced from Lv.${curLevel} to Lv.${nextLevel} (+${hpGain} HP via ${hpMethod === "roll" ? "roll" : "average"}, ${asiSummaryLabel}${newCantrip ? `, +cantrip ${newCantrip}` : ""}${extraSpells.length ? `, +spells: ${extraSpells.join(", ")}` : ""}).`
+        source: "dm",
+        event_type: "level_up",
+        summary: `${ch.character_name || "PC"} advanced from Lv.${curLevel} to Lv.${nextLevel} (+${hpGain} HP via ${hpMethod === "roll" ? "roll" : "average"}, ${asiSummaryLabel}${selectedCantrips.length ? `, +cantrips: ${selectedCantrips.join(", ")}` : ""}${extraSpells.length ? `, +spells: ${extraSpells.join(", ")}` : ""}).`,
+        details_json: {
+          title: `Leveled up to Level ${nextLevel}`,
+          from_level: curLevel,
+          to_level: nextLevel,
+          hp_method: hpMethod,
+          hp_gain: hpGain,
+          asi_summary: asiSummaryLabel,
+          cantrips_added: selectedCantrips,
+          spellbook_added: extraSpells
+        }
       })
     }).catch(() => {});
 
