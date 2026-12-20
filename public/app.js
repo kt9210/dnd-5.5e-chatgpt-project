@@ -3114,7 +3114,7 @@ function renderDashboard() {
       const ticks = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5];
       const barGradient = "linear-gradient(90deg, #dc2626 0%, #f97316 25%, #eab308 50%, #4ade80 78%, #059669 100%)";
       return `
-        <div style="display:flex; flex-direction:column; gap:4px; width:min(460px, 100%); flex:1 1 320px;">
+        <div style="display:flex; flex-direction:column; gap:4px; width:min(360px, 100%); flex:0 1 360px;">
           <div style="position:relative; height:9px; border-radius:999px; background:rgba(148,163,184,0.22); overflow:hidden;">
             <div style="position:absolute; left:0; top:0; bottom:0; width:${Math.max(6, pos)}%; background:${barGradient}; background-size:${pos > 0 ? (10000 / Math.max(6, pos)) : 100}% 100%; border-radius:999px; box-shadow:0 0 8px ${color}44;"></div>
           </div>
