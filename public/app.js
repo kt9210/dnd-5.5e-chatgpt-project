@@ -2543,16 +2543,12 @@ function renderDashboard() {
 
       ${charSubTab !== "overview" ? "" : `
       <div class="card" style="padding:12px 14px;">
-        <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:${charOpen.abilities !== false ? "8px" : "0"};">
-          <button type="button" class="link-btn" style="font-size:0.95rem; font-weight:700; padding:0; display:inline-flex; align-items:center; gap:6px;" onclick="${setCharOpen("abilities", charOpen.abilities === false ? "true" : "false")}">
-            <span>${charOpen.abilities === false ? "▸" : "▾"}</span>
-            <span>Abilities</span>
-          </button>
+        <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+          <h3 style="margin:0; font-size:0.95rem;">Abilities</h3>
           <div class="tile-sub" style="font-size:0.8rem;">
             Conditions: ${conditions.length ? conditions.map((cd) => `<span class="badge warn">${esc(typeof cd === "string" ? cd : cd.name || "Condition")}</span>`).join(" ") : "None"}
           </div>
         </div>
-        ${charOpen.abilities === false ? "" : `
         <div style="display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:6px;">
           ${abilities.map(([abbr, val]) => `
             <div style="padding:6px 4px; text-align:center; border:1px solid rgba(148,163,184,0.2); border-radius:8px; background:rgba(15,23,42,0.45); cursor:default; user-select:none;">
@@ -2560,19 +2556,14 @@ function renderDashboard() {
               <div style="font-weight:700; font-size:0.88rem; margin-top:1px;">${esc(val)} <span style="font-weight:500; color:var(--muted);">(${fmtMod(val)})</span></div>
             </div>
           `).join("")}
-        </div>`}
+        </div>
       </div>
 
       ${slotRows.length ? `
         <div class="card" style="padding:12px 14px;">
-          <div class="row" style="align-items:center; justify-content:space-between; gap:10px; margin-bottom:${charOpen.slots !== false ? "10px" : "0"};">
-            <button type="button" class="link-btn" style="font-size:0.95rem; font-weight:700; padding:0; display:inline-flex; align-items:center; gap:6px;" onclick="${setCharOpen("slots", charOpen.slots === false ? "true" : "false")}">
-              <span>${charOpen.slots === false ? "▸" : "▾"}</span>
-              <span>Spell Slots</span>
-              <span class="badge" style="margin-left:4px;">${slotRows.length}</span>
-            </button>
+          <div class="row" style="align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
+            <h3 style="margin:0; font-size:0.95rem;">Spell Slots <span class="badge" style="margin-left:4px;">${slotRows.length}</span></h3>
           </div>
-          ${charOpen.slots === false ? "" : `
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:8px;">
             ${slotRows.map((sl) => {
               const pips = Array.from({ length: sl.max }, (_, idx) => {
@@ -2589,7 +2580,7 @@ function renderDashboard() {
                 </div>
               `;
             }).join("")}
-          </div>`}
+          </div>
         </div>
       ` : ""}`}
 
