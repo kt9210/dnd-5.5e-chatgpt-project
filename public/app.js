@@ -542,100 +542,24 @@ async function loadInitial() {
   }
 }
 
-async function setLevelUpPending(campaignId, nextPending) {
-  if (!campaignId) return;
-  const currentRes = (state.detail?.character?.class_resources_json && typeof state.detail.character.class_resources_json === "object")
-    ? state.detail.character.class_resources_json
-    : {};
-  state.levelUpBannerVisible = Boolean(nextPending);
-  if (!nextPending) state.levelUpModalOpen = false;
-  try {
-    const res = await fetch(`${API}/campaigns/${encodeURIComponent(campaignId)}/character`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        is_level_up: true,
-        partial_update: true,
-        class_resources_json: { ...currentRes, level_up_pending: Boolean(nextPending) }
-      })
-    });
-    if (!res.ok) {
-      state.validationError = `Could not update level-up state (HTTP ${res.status}).`;
-    }
-  } catch (err) {
-    state.validationError = `Network error updating level-up state: ${err?.message || err}`;
-  }
-  await loadCampaign(campaignId, "dashboard");
-}
-window.setLevelUpPending = setLevelUpPending;
-
-async function commitLevelUp(campaignId, payload) {
-  if (!campaignId || !payload) return;
-  try {
-    const resp = await fetch(`${API}/campaigns/${encodeURIComponent(campaignId)}/character`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
-    if (!resp.ok) {
-      state.validationError = `Could not commit level-up (HTTP ${resp.status}).`;
-      render();
-      return;
-    }
-    if (payload.log_summary) {
-      await fetch(`${API}/campaigns/${encodeURIComponent(campaignId)}/logs`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          event_type: "level_up",
-          summary: payload.log_summary
-        })
-      });
-    }
-    state.levelUpModalOpen = false;
-    state.levelUpBannerVisible = false;
-    state.levelUpStep = 1;
-    await loadCampaign(campaignId, "dashboard");
-  } catch (err) {
-    state.validationError = `Network error committing level-up: ${err?.message || err}`;
-    render();
-  }
-}
-window.commitLevelUp = commitLevelUp;
-
 async function loadCampaign(campaignId, targetView = "dashboard") {
-  state.loadingCampaignId = campaignId;
   state.campaignId = campaignId;
   state.view = targetView;
-  state.activeTab = "main";
   state.validationError = "";
   state.notice = "";
   state.newCampaignOpen = false;
-  render();
-  try {
-    const res = await fetch(`${API}/campaigns/${encodeURIComponent(campaignId)}`);
-    if (!res.ok) {
-      state.loadingCampaignId = null;
-      state.detail = null;
-      state.validationError = `Could not open campaign (HTTP ${res.status}).`;
-      showOverview();
-      return;
-    }
-    state.detail = await res.json();
-    state.loadingCampaignId = null;
-    initSetupFormFromDetail();
-    const btnSetup = document.getElementById("btn-setup");
-    const btnDash = document.getElementById("btn-dash");
-    if (btnSetup) btnSetup.style.display = "inline-block";
-    if (btnDash) btnDash.style.display = "inline-block";
-    render();
-  } catch (err) {
-    state.loadingCampaignId = null;
-    state.validationError = `Network error opening campaign: ${err?.message || err}`;
+  const res = await fetch(`${API}/campaigns/${encodeURIComponent(campaignId)}`);
+  if (!res.ok) {
+    state.detail = null;
     showOverview();
+    return;
   }
+  state.detail = await res.json();
+  initSetupFormFromDetail();
+  document.getElementById("btn-setup").style.display = "inline-block";
+  document.getElementById("btn-dash").style.display = "inline-block";
+  render();
 }
-window.loadCampaign = loadCampaign;
 
 function showOverview() {
   state.view = "overview";
@@ -1206,7 +1130,9 @@ function renderTileGroup(title, list) {
       c.level_up_pending ||
       c.pending_level_up ||
       c.level_up_available ||
-      resFlag
+      resFlag ||
+      (state.levelUpSimPreview && state.levelUpSimPreview.campaignId === c.campaign_id) ||
+      (state.levelUpBannerVisible && state.campaignId === c.campaign_id)
     );
     const nextLvl = (Number(c.character_level) || 1) + 1;
     const levelUpBubbleHtml = hasLevelUpBubble
@@ -1220,10 +1146,7 @@ function renderTileGroup(title, list) {
         <div style="min-width:0; flex:1;">
           <div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
             <div class="tile-title" style="margin:0;">${esc(c.campaign_name)}</div>
-            <div class="row" style="gap:6px; align-items:center;">
-              ${state.loadingCampaignId === c.campaign_id ? '<span class="badge info">Opening…</span>' : ""}
-              ${levelUpBubbleHtml}
-            </div>
+            ${levelUpBubbleHtml}
           </div>
           <div class="tile-sub">${esc(c.setting_name || "Unset World")}</div>
           <div class="tile-sub" style="margin-top:3px; color:var(--accent);">${esc(pcLine)}</div>
@@ -2404,10 +2327,12 @@ function renderDashboard() {
       ? conditions.map((cd) => typeof cd === "string" ? cd : cd?.name || "Condition").join(", ")
       : "None";
 
-    const sheetLevel = ch.level || 1;
-    const sheetMaxHp = ch.max_hp ?? 0;
-    const sheetCurrentHp = ch.current_hp ?? 0;
-    const activeSlotEntries = Object.entries(slotsObj || {})
+    const simPreview = state.levelUpSimPreview || null;
+    const simLevel = simPreview ? simPreview.newLevel : (ch.level || 1);
+    const simMaxHp = simPreview ? simPreview.newMaxHp : (ch.max_hp ?? 0);
+    const simCurrentHp = simPreview ? simPreview.newCurrentHp : (ch.current_hp ?? 0);
+    const simSlotsObj = simPreview ? simPreview.newSpellSlots : slotsObj;
+    const activeSlotEntries = Object.entries(simSlotsObj || {})
       .map(([k, v]) => {
         const lvlMatch = String(k).match(/(\d+)/);
         const shortLabel = lvlMatch ? `L${lvlMatch[1]}` : String(k).replace(/_/g, " ");
@@ -2436,11 +2361,26 @@ function renderDashboard() {
           <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
             <div>
               <strong style="color:#fcd34d;">Level Up Available — Lv.${esc(ch.level || 3)} → Lv.${esc((ch.level || 3) + 1)}</strong>
-              <div class="tile-sub" style="margin-top:2px;">Milestone advancement ready for ${esc(ch.character_name || "your PC")}: +${Math.max(1, 4 + Math.floor((Number(ch.con_score ?? 10) - 10) / 2))} Max HP (d6+CON), 4/3 spell slots, +1 cantrip, +2 spellbook spells, 1 ASI/Feat.</div>
+              <div class="tile-sub" style="margin-top:2px;">Milestone advancement ready for ${esc(ch.character_name || "your PC")}: +${avgHpGain} Max HP (d6+CON), 4/3 spell slots, +1 cantrip, +2 spellbook spells, 1 ASI/Feat.</div>
             </div>
             <div class="row" style="gap:8px; flex-wrap:wrap;">
               <button type="button" class="btn primary" style="cursor:pointer;" onclick="state.levelUpStep=1; state.levelUpModalOpen=true; render();">Level Up Now</button>
-              <button type="button" class="btn" style="cursor:pointer;" onclick="setLevelUpPending('${esc(c.campaign_id)}', false);">Dismiss</button>
+              <button type="button" class="btn" style="cursor:pointer;" onclick="
+                (async () => {
+                  state.levelUpBannerVisible=false;
+                  state.levelUpModalOpen=false;
+                  await fetch('${API}/campaigns/' + encodeURIComponent('${esc(c.campaign_id)}') + '/character', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      is_level_up: true,
+                      partial_update: true,
+                      class_resources_json: { ...(${JSON.stringify(existingRes)}), level_up_pending: false }
+                    })
+                  });
+                  await loadCampaign('${esc(c.campaign_id)}', 'dashboard');
+                })();
+              ">Dismiss</button>
             </div>
           </div>
         </div>`
@@ -2618,24 +2558,51 @@ function renderDashboard() {
                   <li><strong>New Spellbook Spells:</strong> ${esc(bookList.join(", ") || "None")}</li>
                 </ul>
                 <button type="button" class="btn primary" style="cursor:pointer;" onclick="
-                  window.commitLevelUp('${esc(c.campaign_id)}', {
-                    is_level_up: true,
-                    partial_update: true,
-                    level: ${nextLvlNum},
-                    int_score: ${nextInt},
-                    max_hp: ${Number(ch.max_hp || 20) + hpGain},
-                    current_hp: Math.min(${Number(ch.max_hp || 20) + hpGain}, ${Number(ch.current_hp || 18) + hpGain}),
-                    hit_dice_json: { d6_max: ${nextLvlNum}, d6_remaining: ${nextLvlNum} },
-                    spell_slots_json: { level_1: 4, level_2: 3 },
-                    class_resources_json: {
-                      ...${JSON.stringify(existingRes)},
-                      cantrips: Array.from(new Set([...${JSON.stringify(existingRes.cantrips || [])}, '${cantPick.replace(/'/g, "\\'")}'])),
-                      spellbook_spells: Array.from(new Set([...${JSON.stringify(existingRes.spellbook_spells || [])}, ...${JSON.stringify(bookList)}])),
+                  (async () => {
+                    const baseMaxHp = Number(${Number(ch.max_hp || 20)});
+                    const baseCurHp = Number(${Number(ch.current_hp || 18)});
+                    const newMaxHp = baseMaxHp + ${hpGain};
+                    const newCurHp = Math.min(newMaxHp, baseCurHp + ${hpGain});
+                    const mergedCantrips = Array.from(new Set([...(${JSON.stringify(existingRes.cantrips || [])}), '${cantPick.replace(/'/g, "\\'")}']));
+                    const mergedBook = Array.from(new Set([...(${JSON.stringify(existingRes.spellbook_spells || [])}), ...(${JSON.stringify(bookList)})]));
+                    const nextRes = {
+                      ...(${JSON.stringify(existingRes)}),
+                      cantrips: mergedCantrips,
+                      spellbook_spells: mergedBook,
                       level_up_pending: false,
                       last_level_up_feat: '${asiPick}'
-                    },
-                    log_summary: 'Advanced to Level ${nextLvlNum} (+${hpGain} HP, +${cantPick}, +${bookList.join(', ') || 'no book spells'})'
-                  });
+                    };
+                    const resp = await fetch('${API}/campaigns/' + encodeURIComponent('${esc(c.campaign_id)}') + '/character', {
+                      method: 'PUT',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        is_level_up: true,
+                        partial_update: true,
+                        level: ${nextLvlNum},
+                        int_score: ${nextInt},
+                        max_hp: newMaxHp,
+                        current_hp: newCurHp,
+                        hit_dice_json: { d6_max: ${nextLvlNum}, d6_remaining: ${nextLvlNum} },
+                        spell_slots_json: { level_1: 4, level_2: 3 },
+                        class_resources_json: nextRes
+                      })
+                    });
+                    if (resp.ok) {
+                      await fetch('${API}/campaigns/' + encodeURIComponent('${esc(c.campaign_id)}') + '/logs', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          event_type: 'level_up',
+                          summary: 'Advanced to Level ${nextLvlNum} (+${hpGain} HP, +${cantPick}, +${bookList.join(', ') || 'no book spells'})'
+                        })
+                      });
+                      state.levelUpModalOpen = false;
+                      state.levelUpBannerVisible = false;
+                      state.levelUpSimPreview = null;
+                      state.levelUpStep = 1;
+                      await loadCampaign('${esc(c.campaign_id)}', 'dashboard');
+                    }
+                  })();
                 ">Commit Level ${nextLvlNum} Now</button>
               `;
             })() : ""}
@@ -2651,26 +2618,7 @@ function renderDashboard() {
         </div>`
       : "";
 
-    const charLevelUpPending = Boolean(res.level_up_pending || state.levelUpBannerVisible);
-    const charNextLvl = Number(ch.level || 3) + 1;
-    const charConMod = Math.floor((Number(ch.con_score ?? 10) - 10) / 2);
-    const charAvgHpGain = Math.max(1, 4 + charConMod);
-    const charLevelUpBannerHtml = charLevelUpPending
-      ? `<div class="card" style="border:1px solid rgba(245,158,11,0.65); background:rgba(245,158,11,0.14); margin-bottom:12px;">
-          <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-            <div>
-              <strong style="color:#fcd34d;">Level Up Available — Lv.${esc(ch.level || 3)} → Lv.${esc(charNextLvl)}</strong>
-              <div class="tile-sub" style="margin-top:2px;">Milestone advancement ready for ${esc(ch.character_name || "your PC")}: +${charAvgHpGain} Max HP (d6+CON), 4/3 spell slots, +1 cantrip, +2 spellbook spells, 1 ASI/Feat.</div>
-            </div>
-            <div class="row" style="gap:8px; flex-wrap:wrap;">
-              <button type="button" class="btn primary" style="cursor:pointer;" onclick="state.activeTab='main'; state.levelUpStep=1; state.levelUpModalOpen=true; render();">Level Up Now</button>
-            </div>
-          </div>
-        </div>`
-      : "";
-
     bodyHtml = `
-      ${charLevelUpBannerHtml}
       <div class="card">
         <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
           <div style="font-weight:700;">
@@ -2680,7 +2628,22 @@ function renderDashboard() {
                 : `<button type="button" class="link-btn" onclick="state.activeTab='locations'; render();">${esc(ws.current_location_name || "Unknown")}</button>`
             } - ${esc(ws.weather || "Clear")}
           </div>
-          <button type="button" class="btn" style="cursor:pointer;" onclick="setLevelUpPending('${esc(c.campaign_id)}', ${!isLevelUpReady});">${isLevelUpReady ? "Hide Level Up" : "Level Up"}</button>
+          <button type="button" class="btn" style="cursor:pointer;" onclick="
+            (async () => {
+              const nextPending = !${isLevelUpReady};
+              state.levelUpBannerVisible = nextPending;
+              await fetch('${API}/campaigns/' + encodeURIComponent('${esc(c.campaign_id)}') + '/character', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  is_level_up: true,
+                  partial_update: true,
+                  class_resources_json: { ...(${JSON.stringify(existingRes)}), level_up_pending: nextPending }
+                })
+              });
+              await loadCampaign('${esc(c.campaign_id)}', 'dashboard');
+            })();
+          ">${isLevelUpReady ? "Hide Level Up" : "Level Up"}</button>
         </div>
       </div>
       ${levelUpBannerHtml}
@@ -2689,9 +2652,9 @@ function renderDashboard() {
         <div class="row" style="align-items:flex-start; gap:14px;">
           ${renderArtThumb(ch.character_image_url, ch.character_name || "PC", "pc", "lg", ch.character_image_key || "")}
           <div style="min-width:0; flex:1;">
-            <h3 style="margin:0;">${esc(ch.character_name || "Unnamed Adventurer")} - ${esc([ch.subclass_name, ch.class_name].filter(Boolean).join(" ") || "Adventurer")} - Lv.${esc(sheetLevel)} <span class="badge">${esc(c.status || "active")}</span> ${c.is_locked ? '<span class="badge ok">Locked</span>' : '<span class="badge warn">Draft</span>'}</h3>
+            <h3 style="margin:0;">${esc(ch.character_name || "Unnamed Adventurer")} - ${esc([ch.subclass_name, ch.class_name].filter(Boolean).join(" ") || "Adventurer")} - Lv.${esc(simLevel)} ${simPreview ? '<span class="badge warn">Simulated Preview</span>' : ""} <span class="badge">${esc(c.status || "active")}</span> ${c.is_locked ? '<span class="badge ok">Locked</span>' : '<span class="badge warn">Draft</span>'}</h3>
             <div style="margin-top:8px;">
-              HP <strong>${esc(sheetCurrentHp)}/${esc(sheetMaxHp)}</strong> (Temp ${esc(ch.temp_hp ?? 0)}) · Spell Slots: ${activeSlotSummaryHtml}${conditions.length ? ` · Conditions: <span class="badge warn">${esc(condSummary)}</span>` : ""}
+              HP <strong>${esc(simCurrentHp)}/${esc(simMaxHp)}</strong> (Temp ${esc(ch.temp_hp ?? 0)}) · Spell Slots: ${activeSlotSummaryHtml}${conditions.length ? ` · Conditions: <span class="badge warn">${esc(condSummary)}</span>` : ""}
             </div>
             <div class="tile-sub" style="margin-top:4px;">
               <strong style="color:#d4a017;">${esc(totalGp.toFixed(0))} GP</strong> · <strong style="color:#94a3b8;">${esc(totalSp)} SP</strong> · <strong style="color:#b45309;">${esc(totalCp)} CP</strong>
