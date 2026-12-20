@@ -2710,6 +2710,43 @@ function renderDashboard() {
                 (slotsObj && Object.keys(slotsObj).some((k) => Number(slotsObj[k] || 0) > 0))
               );
               const isSpellcaster = hasSpellSlots || preparedList.length > 0 || cantripsList.length > 0 || spellbookList.length > 0 || knownList.length > 0;
+              const cantripsMax = Number.isFinite(Number(res.cantrips_max)) && Number(res.cantrips_max) >= 0
+                ? Number(res.cantrips_max)
+                : (subLower.includes("eldritch knight") ? (charLevel >= 10 ? 3 : (charLevel >= 3 ? 2 : 0)) : 0);
+              const knownMax = Number.isFinite(Number(res.known_spells_max)) && Number(res.known_spells_max) >= 0
+                ? Number(res.known_spells_max)
+                : 0;
+              const openCantrips = cantripsMax > 0 ? Math.max(0, cantripsMax - cantripsList.length) : 0;
+              const openPrepared = Math.max(0, prepLimit - preparedList.length);
+              const openKnown = knownMax > 0 ? Math.max(0, knownMax - knownList.length) : 0;
+              const maxSlotLevel = Math.max(0, ...slotRows.map((sl) => Number((String(sl.label || "").match(/(\d+)/) || [0, 0])[1] || 0)));
+              const classAllowedSpells = {
+                wizard: /\b(ray of frost|prestidigitation|mage hand|minor illusion|fire bolt|chill touch|shocking grasp|booming blade|green-flame blade|shield|absorb elements|magic missile|find familiar|detect magic|identify|feather fall|expeditious retreat|silvery barbs|misty step|mirror image|hold person|web|shatter|knock|arcane lock|flaming sphere|scorching ray|see invisibility|counterspell|dispel magic|fireball|haste|fly|hypnotic pattern|blink|glyph of warding|slow|dimension door|banishment|fire shield|greater invisibility|stoneskin|polymorph|wall of fire|wall of force|synaptic static|telekinesis|scrying|chain lightning|disintegrate|contingency|globe of invulnerability|forcecage|teleport|simulacrum|reverse gravity|maze|mind blank|clone|demiplane|wish|meteor swarm|true polymorph|foresight|astral projection|imprisonment|gate|shapechange)\b/i,
+                cleric: /\b(sacred flame|thaumaturgy|guidance|resistance|mending|bless|cure wounds|healing word|shield of faith|spiritual weapon|revivify|greater restoration|divination)\b/i,
+                druid: /\b(druidcraft|guidance|resistance|thorn whip|entangle|healing word|pass without trace|polymorph)\b/i,
+                bard: /\b(vicious mockery|mage hand|prestidigitation|healing word|faerie fire|hypnotic pattern|dimension door)\b/i,
+                paladin: /\b(bless|shield of faith|cure wounds|command|wrathful smite|find steed|revivify)\b/i,
+                ranger: /\b(hunter's mark|goodberry|cure wounds|pass without trace|spike growth)\b/i,
+                sorcerer: /\b(fire bolt|ray of frost|prestidigitation|mage hand|shield|magic missile|misty step|fireball|counterspell|haste|polymorph|wish)\b/i,
+                warlock: /\b(eldritch blast|mage hand|prestidigitation|hex|armor of agathys|hunger of hadar|dimension door|forcecage)\b/i
+              };
+              const listKey = subLower.includes("eldritch knight") || subLower.includes("arcane trickster")
+                ? "wizard"
+                : (Object.keys(classAllowedSpells).find((k) => clsLower.includes(k)) || "");
+              const allRecorded = Array.from(new Set([...cantripsList, ...preparedList, ...spellbookList, ...knownList, ...alwaysList].map((s) => String(s).toLowerCase())));
+              const disallowedRecorded = listKey
+                ? allRecorded.filter((name) => {
+                    if (alwaysList.some((a) => String(a).toLowerCase() === name)) return false;
+                    const inList = classAllowedSpells[listKey].test(name);
+                    if (!inList) return true;
+                    if (subLower.includes("eldritch knight")) {
+                      const isSchoolFree = /\b(find familiar|misty step|counterspell|dimension door|haste|fly|greater invisibility|see invisibility|mirror image)\b/i.test(name);
+                      const isAbjOrEvo = /\b(shield|absorb elements|mage armor|alarm|protection from evil and good|snare|counterspell|dispel magic|glyph of warding|fire shield|stoneskin|globe of invulnerability|fire bolt|ray of frost|shocking grasp|magic missile|burning hands|chromatic orb|thunderwave|witch bolt|shatter|scorching ray|flaming sphere|fireball|lightning bolt|wall of fire|contingency)\b/i.test(name);
+                      if (!isSchoolFree && !isAbjOrEvo && !/\b(prestidigitation|mage hand|minor illusion|booming blade|green-flame blade)\b/i.test(name)) return true;
+                    }
+                    return false;
+                  })
+                : [];
               const notes = [];
               if (isSpellcaster) {
                 if (!cantripsList.length) {
@@ -2727,6 +2764,9 @@ function renderDashboard() {
                 if (!alwaysList.length && (clsLower.includes("paladin") || clsLower.includes("cleric") || clsLower.includes("ranger") || clsLower.includes("artificer"))) {
                   notes.push("No always-prepared / oath spells recorded");
                 }
+                if (disallowedRecorded.length) {
+                  notes.push(`Ineligible for ${ch.subclass_name || ch.class_name}: ${disallowedRecorded.join(", ")}`);
+                }
               }
               if (!selectedPresets.length && !spellbookList.length && !preparedList.length) {
                 notes.push("Starter spell/gear choices not recorded");
@@ -2734,8 +2774,15 @@ function renderDashboard() {
               if (res.level_up_pending) {
                 notes.push("Pending level-up choices to commit");
               }
+              const openChoiceParts = [];
+              if (openCantrips > 0) openChoiceParts.push(`${openCantrips} cantrip${openCantrips === 1 ? "" : "s"}`);
+              if (openPrepared > 0) openChoiceParts.push(`${openPrepared} prepared spell${openPrepared === 1 ? "" : "s"}`);
+              if (openKnown > 0) openChoiceParts.push(`${openKnown} known spell${openKnown === 1 ? "" : "s"}`);
+              const openChoiceHtml = openChoiceParts.length
+                ? `<div class="tile-sub" style="margin-top:8px; font-size:0.78rem; color:#7dd3fc;"><strong>Open Spell Picks:</strong> You can still choose ${esc(openChoiceParts.join(", "))}${maxSlotLevel ? ` (up to Level ${maxSlotLevel} slots)` : ""}.</div>`
+                : "";
               if (!notes.length) {
-                return `<div class="tile-sub" style="margin-top:10px; font-size:0.78rem; color:#86efac;">Prep &amp; choices complete (${preparedList.length}/${prepLimit} prepped).</div>`;
+                return `<div class="tile-sub" style="margin-top:10px; font-size:0.78rem; color:#86efac;">Prep &amp; choices complete (${preparedList.length}/${prepLimit} prepped).</div>${openChoiceHtml}`;
               }
               return `
                 <div style="margin-top:10px; padding:8px 10px; border-radius:8px; border:1px solid rgba(245,158,11,0.35); background:rgba(245,158,11,0.08);">
@@ -2745,7 +2792,7 @@ function renderDashboard() {
                     </div>
                     <button type="button" class="link-btn" style="font-size:0.78rem; padding:0;" onclick="state.charSubTab='spells'; render();">Open Spells →</button>
                   </div>
-                </div>
+                </div>${openChoiceHtml}
               `;
             })()}
           </div>
@@ -2888,6 +2935,45 @@ function renderDashboard() {
         const spellAttack = Number(ch.proficiency_bonus || 2) + intModNum;
         const charLevel = Math.max(1, Number(ch.level || 1));
         const clsLower = String(ch.class_name || "").toLowerCase();
+        const subLower = String(ch.subclass_name || "").toLowerCase();
+        const slotMaxLevel = Math.max(0, ...slotRows.map((sl) => Number((String(sl.label || "").match(/(\d+)/) || [0, 0])[1] || 0)));
+        const maxAllowedSpellLevel = (() => {
+          if (slotMaxLevel > 0) return slotMaxLevel;
+          if (subLower.includes("eldritch knight") || subLower.includes("arcane trickster")) return 4;
+          if (["paladin", "ranger", "artificer"].some((k) => clsLower.includes(k))) return 5;
+          return 9;
+        })();
+        const classSpellRegex = {
+          wizard: /\b(ray of frost|prestidigitation|mage hand|minor illusion|fire bolt|chill touch|shocking grasp|booming blade|green-flame blade|shield|absorb elements|magic missile|find familiar|detect magic|identify|feather fall|expeditious retreat|silvery barbs|misty step|mirror image|hold person|web|shatter|knock|arcane lock|flaming sphere|scorching ray|see invisibility|counterspell|dispel magic|fireball|haste|fly|hypnotic pattern|blink|glyph of warding|slow|dimension door|banishment|fire shield|greater invisibility|stoneskin|polymorph|wall of fire|wall of force|synaptic static|telekinesis|scrying|chain lightning|disintegrate|contingency|globe of invulnerability|forcecage|teleport|simulacrum|reverse gravity|maze|mind blank|clone|demiplane|wish|meteor swarm|true polymorph|foresight|astral projection|imprisonment|gate|shapechange)\b/i,
+          cleric: /\b(sacred flame|thaumaturgy|guidance|resistance|mending|bless|cure wounds|healing word|shield of faith|spiritual weapon|revivify|greater restoration|divination)\b/i,
+          druid: /\b(druidcraft|guidance|resistance|thorn whip|entangle|healing word|pass without trace|polymorph)\b/i,
+          bard: /\b(vicious mockery|mage hand|prestidigitation|healing word|faerie fire|hypnotic pattern|dimension door)\b/i,
+          paladin: /\b(bless|shield of faith|cure wounds|command|wrathful smite|find steed|revivify)\b/i,
+          ranger: /\b(hunter's mark|goodberry|cure wounds|pass without trace|spike growth)\b/i,
+          sorcerer: /\b(fire bolt|ray of frost|prestidigitation|mage hand|shield|magic missile|misty step|fireball|counterspell|haste|polymorph|wish)\b/i,
+          warlock: /\b(eldritch blast|mage hand|prestidigitation|hex|armor of agathys|hunger of hadar|dimension door|forcecage)\b/i
+        };
+        const activeSpellListKey = subLower.includes("eldritch knight") || subLower.includes("arcane trickster")
+          ? "wizard"
+          : (Object.keys(classSpellRegex).find((k) => clsLower.includes(k)) || "");
+        const annotatedSpells = spellRecords.map((sp) => {
+          const key = String(sp.name || "").toLowerCase();
+          const hasFeatureOverride = sp.isAlwaysPrepared || Boolean(res.feature_spells?.[key]);
+          const inClassList = !activeSpellListKey || classSpellRegex[activeSpellListKey].test(key);
+          const inSlotLevelCap = sp.levelNum === 0 || sp.levelNum <= maxAllowedSpellLevel;
+          let schoolAllowed = true;
+          if (subLower.includes("eldritch knight") && !hasFeatureOverride && sp.levelNum > 0) {
+            const isFreePick = /\b(find familiar|misty step|counterspell|dimension door|haste|fly|greater invisibility|see invisibility|mirror image)\b/i.test(key);
+            const isAbjOrEvo = /\b(shield|absorb elements|mage armor|alarm|protection from evil and good|snare|counterspell|dispel magic|glyph of warding|fire shield|stoneskin|globe of invulnerability|fire bolt|ray of frost|shocking grasp|magic missile|burning hands|chromatic orb|thunderwave|witch bolt|shatter|scorching ray|flaming sphere|fireball|lightning bolt|wall of fire|contingency)\b/i.test(key);
+            schoolAllowed = isFreePick || isAbjOrEvo;
+          }
+          const isAllowedForClass = hasFeatureOverride || (inClassList && inSlotLevelCap && schoolAllowed);
+          const restrictionReason = !inClassList
+            ? "Not on class spell list"
+            : (!inSlotLevelCap ? `Above max slot level (Lv.${maxAllowedSpellLevel})` : (!schoolAllowed ? "Outside EK Abjuration/Evocation" : ""));
+          return { ...sp, isAllowedForClass, restrictionReason };
+        });
+        const restrictedSpells = annotatedSpells.filter((sp) => !sp.isAllowedForClass);
         const defaultPrepLimit = clsLower.includes("wizard")
           ? Math.max(1, charLevel + intModNum)
           : Math.max(2, charLevel + Math.max(0, intModNum));
@@ -2895,10 +2981,21 @@ function renderDashboard() {
           ? Number(res.prepared_spells_max)
           : defaultPrepLimit;
         const allowPrepSwaps = res.allow_prep_swaps !== false;
-        const preparedSpellsList = spellRecords.filter((sp) => sp.isPrepared && !sp.isCantrip);
+        const preparedSpellsList = annotatedSpells.filter((sp) => sp.isPrepared && !sp.isCantrip);
         const overPrepLimit = preparedSpellsList.length > prepLimit;
+        const openPrepSlots = Math.max(0, prepLimit - preparedSpellsList.length);
+        const cantripCap = Number.isFinite(Number(res.cantrips_max)) && Number(res.cantrips_max) >= 0
+          ? Number(res.cantrips_max)
+          : (subLower.includes("eldritch knight") ? (charLevel >= 10 ? 3 : (charLevel >= 3 ? 2 : 0)) : 0);
+        const openCantripSlots = cantripCap > 0 ? Math.max(0, cantripCap - cantrips.length) : 0;
+        const filteredAnnotated = annotatedSpells.filter((sp) => {
+          if (activeSpellFilter === "cantrips") return sp.levelNum === 0;
+          if (activeSpellFilter.startsWith("level_")) return sp.levelNum === Number(activeSpellFilter.slice(6));
+          if (activeSpellFilter === "prepared") return sp.isPrepared;
+          return true;
+        });
         const groupedSpells = Array.from(
-          filteredSpells.reduce((acc, sp) => {
+          filteredAnnotated.reduce((acc, sp) => {
             const key = sp.levelNum;
             if (!acc.has(key)) acc.set(key, { levelNum: key, label: sp.levelLabel, items: [] });
             acc.get(key).items.push(sp);
