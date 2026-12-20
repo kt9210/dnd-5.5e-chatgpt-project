@@ -3325,6 +3325,18 @@ function renderDashboard() {
                 const clockBubble = hasClock
                   ? `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid ${chipBorder}; background:${chipBg}; color:${chipText}; font-size:0.74rem; vertical-align:middle;" title="${cur} / ${max} ticks"><strong>${cur}/${max}</strong></span>`
                   : "";
+                const questKind = (() => {
+                  const explicit = String(q.quest_type || q.kind || q.category || q.tier || "").toLowerCase();
+                  if (explicit.includes("main") || explicit.includes("primary") || explicit.includes("story")) return "main";
+                  if (explicit.includes("side") || explicit.includes("secondary") || explicit.includes("optional")) return "side";
+                  const hay = `${q.title || ""} ${q.notes || ""}`.toLowerCase();
+                  if (/\b(main quest|primary|charter|manifest|truce|lockdown|drift)\b/.test(hay)) return "main";
+                  if (/\b(side quest|errand|favor|beacon|relight|delivery|smuggl)\b/.test(hay)) return "side";
+                  return "";
+                })();
+                const questKindBadge = questKind === "main"
+                  ? '<span class="badge warn">Main Quest</span>'
+                  : (questKind === "side" ? '<span class="badge">Side Quest</span>' : "");
                 return `
                   <div class="row" style="align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
                     ${hasClock ? `<div class="row" style="align-items:center; gap:6px; flex-shrink:0;">${renderClockDialSvg(cur, max, dialColor)}${clockBubble}</div>` : ""}
@@ -3334,7 +3346,8 @@ function renderDashboard() {
                           ${isFactionQuest
                             ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.activeTab='factions'; state.focusQuestId=''; state.questReturnTab='quests'; render();">${esc(q.title)}</button>`
                             : `<button type="button" class="link-btn" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`}
-                          <span class="badge">${esc(q.status || "active")}</span>
+                          ${questKindBadge}
+                          ${clockBubble ? "" : `<span class="badge">${esc(q.status || "active")}</span>`}
                           ${isFactionQuest ? `<span class="badge info">Faction Quest · ${esc(resolveFactionTag(q, factions))}</span>` : ""}
                         </div>
                       </div>
