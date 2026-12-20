@@ -3026,33 +3026,10 @@ function renderDashboard() {
       ${charSubTab !== "gear" ? "" : `
       <div class="card">
         <h3>Inventory</h3>
-        <div class="tile-sub" style="margin-bottom:10px;">
+        <div class="tile-sub" style="margin-bottom:12px;">
           <strong style="color:#d4a017;">${esc(totalGp.toFixed(0))} GP</strong> · <strong style="color:#94a3b8;">${esc(totalSp)} SP</strong> · <strong style="color:#b45309;">${esc(totalCp)} CP</strong>
         </div>
-        <div class="row" style="gap:6px; flex-wrap:wrap; margin-bottom:12px;">
-          ${invCategoryTabs.map(([key, label]) => {
-            const count = key === "all"
-              ? invItems.length
-              : invItems.filter((it) => resolvePrimaryInvCat(it) === key).length;
-            const isActive = activeInvTab === key;
-            const tabColorMap = {
-              weapon: "border-color:rgba(239,68,68,0.55); color:#fca5a5; background:rgba(239,68,68,0.12);",
-              armor: "border-color:rgba(59,130,246,0.55); color:#93c5fd; background:rgba(59,130,246,0.12);",
-              consumable: "border-color:rgba(34,197,94,0.55); color:#86efac; background:rgba(34,197,94,0.12);",
-              arcane: "border-color:rgba(168,85,247,0.55); color:#d8b4fe; background:rgba(168,85,247,0.12);",
-              quest_item: "border-color:rgba(245,158,11,0.6); color:#fcd34d; background:rgba(245,158,11,0.14);",
-              special: "border-color:rgba(20,184,166,0.6); color:#5eead4; background:rgba(20,184,166,0.14);",
-              currency: "border-color:rgba(234,179,8,0.6); color:#fde047; background:rgba(234,179,8,0.14);",
-              gear: "border-color:rgba(148,163,184,0.45); color:#cbd5e1; background:rgba(148,163,184,0.1);"
-            };
-            const baseStyle = tabColorMap[key] || "border-color:rgba(125,211,252,0.4); color:#e2e8f0; background:rgba(15,23,42,0.5);";
-            const activeStyle = isActive
-              ? "box-shadow:0 0 0 1px currentColor, inset 0 0 0 1px rgba(255,255,255,0.12); font-weight:700;"
-              : "opacity:0.9;";
-            return `<button type="button" class="subtab-btn ${isActive ? "active" : ""}" style="cursor:pointer; ${baseStyle} ${activeStyle}" onclick="state.invCategoryTab='${key}'; render();">${esc(label)} <span class="badge" style="margin-left:4px;">${count}</span></button>`;
-          }).join("")}
-        </div>
-        ${filteredInvItems.length
+        ${invItems.length
           ? (() => {
               const presetCatalog = Array.isArray(state.presets?.preset_spells_and_gear) ? state.presets.preset_spells_and_gear : [];
               const resolveItemDescription = (it) => {
@@ -3086,17 +3063,6 @@ function renderDashboard() {
                 if (lower === "spell_component") return "Spellcasting Focus";
                 return raw.replace(/_/g, " ");
               };
-              const categoryBadgeStyle = (catRaw) => {
-                const cat = normalizeInvCat(catRaw);
-                if (cat === "weapon") return "background:rgba(239,68,68,0.16); color:#fca5a5; border:1px solid rgba(239,68,68,0.4);";
-                if (cat === "armor") return "background:rgba(59,130,246,0.16); color:#93c5fd; border:1px solid rgba(59,130,246,0.4);";
-                if (cat === "consumable") return "background:rgba(34,197,94,0.16); color:#86efac; border:1px solid rgba(34,197,94,0.4);";
-                if (cat === "arcane") return "background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);";
-                if (cat === "quest_item") return "background:rgba(245,158,11,0.18); color:#fcd34d; border:1px solid rgba(245,158,11,0.45);";
-                if (cat === "special") return "background:rgba(20,184,166,0.18); color:#5eead4; border:1px solid rgba(20,184,166,0.45);";
-                if (cat === "currency") return "background:rgba(234,179,8,0.18); color:#fde047; border:1px solid rgba(234,179,8,0.45);";
-                return "background:rgba(148,163,184,0.16); color:#cbd5e1; border:1px solid rgba(148,163,184,0.35);";
-              };
               const isEquippableItem = (it) => {
                 const cat = resolvePrimaryInvCat(it);
                 if (["weapon", "armor"].includes(cat)) return true;
@@ -3105,7 +3071,7 @@ function renderDashboard() {
               };
               const dedupedItems = [];
               const seenMap = new Map();
-              for (const it of filteredInvItems) {
+              for (const it of invItems) {
                 const normName = String(it?.item_name || "").trim().toLowerCase();
                 const normCat = resolvePrimaryInvCat(it);
                 const key = `${normName}::${normCat}`;
@@ -3121,13 +3087,12 @@ function renderDashboard() {
                   if (!prev.notes && it?.notes) prev.notes = it.notes;
                 }
               }
-              const renderInvRow = (it, hideTypeBadge = false) => {
+              const renderInvRow = (it) => {
                 const parts = [];
                 if (Number(it.value_gp) > 0) parts.push(`${esc(it.value_gp)} gp`);
                 if (Number(it.value_sp) > 0) parts.push(`${esc(it.value_sp)} sp`);
                 if (Number(it.value_cp) > 0) parts.push(`${esc(it.value_cp)} cp`);
                 const desc = resolveItemDescription(it);
-                const cat = resolvePrimaryInvCat(it);
                 const isEquipped = Boolean(it.is_equipped);
                 const isAttuned = Boolean(it.is_attuned);
                 const equippable = isEquippableItem(it);
@@ -3137,17 +3102,14 @@ function renderDashboard() {
                 const attuneBadge = isAttuned
                   ? `<span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.45);">Attuned</span>`
                   : "";
-                const typeBadge = hideTypeBadge
-                  ? ""
-                  : ` <span class="badge" style="${categoryBadgeStyle(cat)}">${esc(formatCategoryLabel(cat))}</span>`;
+                const equipBtnStyle = isEquipped
+                  ? "background:rgba(239,68,68,0.16); color:#fca5a5; border:1px solid rgba(248,113,113,0.55);"
+                  : "background:rgba(16,185,129,0.18); color:#6ee7b7; border:1px solid rgba(52,211,153,0.55);";
                 const equipControl = equippable
-                  ? `<button type="button" class="subtab-btn ${isEquipped ? "active" : ""}" style="cursor:pointer; font-size:0.75rem; padding:3px 8px;" onclick="toggleInventoryEquipped('${esc(it.id)}', ${!isEquipped});">${isEquipped ? "Unequip" : "Equip"}</button>`
+                  ? `<button type="button" class="btn" style="cursor:pointer; font-size:0.78rem; padding:5px 11px; font-weight:600; border-radius:6px; flex-shrink:0; ${equipBtnStyle}" aria-pressed="${isEquipped ? "true" : "false"}" onclick="toggleInventoryEquipped('${esc(it.id)}', ${!isEquipped});">${isEquipped ? "Unequip" : "Equip"}</button>`
                   : "";
-                return `<div style="margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid rgba(148,163,184,0.12);"><div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;"><div><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity ?? 1)}${typeBadge} ${statusBadge}${attuneBadge ? ` ${attuneBadge}` : ""}${parts.length ? ` · ${parts.join(", ")}` : ""}</div>${equipControl}</div><div class="tile-sub" style="margin-top:2px;">${esc(desc)}</div></div>`;
+                return `<div style="margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid rgba(148,163,184,0.12);"><div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;"><div><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity ?? 1)} ${statusBadge}${attuneBadge ? ` ${attuneBadge}` : ""}${parts.length ? ` · ${parts.join(", ")}` : ""}</div>${equipControl}</div><div class="tile-sub" style="margin-top:3px;">${esc(desc)}</div></div>`;
               };
-              if (activeInvTab !== "all") {
-                return dedupedItems.map((it) => renderInvRow(it, true)).join("");
-              }
               const groupOrder = [
                 ["weapon", "Weapons"],
                 ["armor", "Armor & Shields"],
@@ -3168,10 +3130,10 @@ function renderDashboard() {
                 .filter(([, items]) => items.length > 0)
                 .map(([k, items]) => {
                   const title = groupOrder.find(([key]) => key === k)?.[1] || formatCategoryLabel(k);
-                  return `<div style="margin-bottom:12px; padding:10px 12px; border-radius:8px; border:1px solid rgba(148,163,184,0.18); background:rgba(15,23,42,0.35);"><div style="font-weight:700; font-size:0.84rem; color:#e2e8f0; margin-bottom:8px;">${esc(title)} <span class="badge" style="margin-left:4px;">${items.length}</span></div>${items.map((it) => renderInvRow(it, true)).join("")}</div>`;
+                  return `<div style="margin-bottom:12px; padding:10px 12px; border-radius:8px; border:1px solid rgba(148,163,184,0.18); background:rgba(15,23,42,0.35);"><div style="font-weight:700; font-size:0.86rem; color:#e2e8f0; margin-bottom:8px;">${esc(title)} <span class="badge" style="margin-left:4px;">${items.length}</span></div>${items.map(renderInvRow).join("")}</div>`;
                 }).join("");
             })()
-          : `<div class="empty">${activeInvTab === "all" ? "No inventory items recorded yet" : "No items in this category"}</div>`}
+          : '<div class="empty">No inventory items recorded yet</div>'}
       </div>
       `}
     `;
