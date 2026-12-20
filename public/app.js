@@ -241,6 +241,73 @@ function resolveWorldArtPath(keyOrName) {
   return "/worlds/homebrew-default.webp";
 }
 
+const SPECIES_ART_MAP = {
+  aasimar: "/species/aasimar.webp",
+  dragonborn: "/species/dragonborn.webp",
+  dwarf: "/species/dwarf.webp",
+  elf: "/species/high_elf.webp",
+  high_elf: "/species/high_elf.webp",
+  wood_elf: "/species/wood_elf.webp",
+  drow: "/species/drow.webp",
+  gnome: "/species/rock_gnome.webp",
+  forest_gnome: "/species/forest_gnome.webp",
+  rock_gnome: "/species/rock_gnome.webp",
+  goliath: "/species/goliath.webp",
+  halfling: "/species/halfling.webp",
+  human: "/species/human.webp",
+  orc: "/species/orc.webp",
+  tiefling: "/species/infernal_tiefling.webp",
+  abyssal_tiefling: "/species/abyssal_tiefling.webp",
+  chthonic_tiefling: "/species/chthonic_tiefling.webp",
+  infernal_tiefling: "/species/infernal_tiefling.webp",
+  changeling: "/species/changeling.webp",
+  genasi: "/species/air_genasi.webp",
+  air_genasi: "/species/air_genasi.webp",
+  earth_genasi: "/species/earth_genasi.webp",
+  fire_genasi: "/species/fire_genasi.webp",
+  water_genasi: "/species/water_genasi.webp",
+  tabaxi: "/species/tabaxi.webp",
+  warforged: "/species/warforged.webp",
+  dhampir: "/species/dhampir.webp",
+  reborn: "/species/reborn.webp",
+  dhampir_reborn: "/species/dhampir.webp",
+  mapach: "/species/mapach.webp",
+  corvum: "/species/corvum.webp",
+  mapach_corvum: "/species/mapach.webp"
+};
+
+function resolveSpeciesArtPath(keyOrName) {
+  const raw = String(keyOrName || "").trim().toLowerCase();
+  if (!raw) return "";
+  if (SPECIES_ART_MAP[raw]) return SPECIES_ART_MAP[raw];
+  const slug = raw.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  if (SPECIES_ART_MAP[slug]) return SPECIES_ART_MAP[slug];
+  if (slug.includes("high_elf")) return SPECIES_ART_MAP.high_elf;
+  if (slug.includes("wood_elf")) return SPECIES_ART_MAP.wood_elf;
+  if (slug.includes("drow")) return SPECIES_ART_MAP.drow;
+  if (slug.includes("elf")) return SPECIES_ART_MAP.elf;
+  if (slug.includes("forest_gnome")) return SPECIES_ART_MAP.forest_gnome;
+  if (slug.includes("rock_gnome")) return SPECIES_ART_MAP.rock_gnome;
+  if (slug.includes("gnome")) return SPECIES_ART_MAP.gnome;
+  if (slug.includes("abyssal")) return SPECIES_ART_MAP.abyssal_tiefling;
+  if (slug.includes("chthonic")) return SPECIES_ART_MAP.chthonic_tiefling;
+  if (slug.includes("infernal")) return SPECIES_ART_MAP.infernal_tiefling;
+  if (slug.includes("tiefling")) return SPECIES_ART_MAP.tiefling;
+  if (slug.includes("air_genasi")) return SPECIES_ART_MAP.air_genasi;
+  if (slug.includes("earth_genasi")) return SPECIES_ART_MAP.earth_genasi;
+  if (slug.includes("fire_genasi")) return SPECIES_ART_MAP.fire_genasi;
+  if (slug.includes("water_genasi")) return SPECIES_ART_MAP.water_genasi;
+  if (slug.includes("genasi")) return SPECIES_ART_MAP.genasi;
+  if (slug.includes("reborn")) return SPECIES_ART_MAP.reborn;
+  if (slug.includes("dhampir")) return SPECIES_ART_MAP.dhampir;
+  if (slug.includes("corvum")) return SPECIES_ART_MAP.corvum;
+  if (slug.includes("mapach")) return SPECIES_ART_MAP.mapach;
+  for (const [k, v] of Object.entries(SPECIES_ART_MAP)) {
+    if (slug.includes(k)) return v;
+  }
+  return "";
+}
+
 function renderArtThumb(url, label, kind = "world", sizeClass = "", imageKey = "") {
   const pal = getThemePalette(`${kind} ${label}`);
   const initial = (label || "?").trim().charAt(0).toUpperCase() || "?";
@@ -255,7 +322,7 @@ function renderArtThumb(url, label, kind = "world", sizeClass = "", imageKey = "
   </svg>`;
   const compactSvg = svg.replace(/\s*\n\s*/g, " ");
   const fallbackSrc = `data:image/svg+xml;utf8,${encodeURIComponent(compactSvg)}`;
-  const rawImgSrc = url || (kind === "world" ? resolveWorldArtPath(label) : "");
+  const rawImgSrc = url || (kind === "world" ? resolveWorldArtPath(label) : (kind === "species" ? resolveSpeciesArtPath(label) : ""));
   const isSafeNonWorldUrl = rawImgSrc
     && !String(rawImgSrc).includes("raw.githubusercontent.com")
     && (
@@ -266,7 +333,7 @@ function renderArtThumb(url, label, kind = "world", sizeClass = "", imageKey = "
     );
   const imgSrc = kind === "world"
     ? resolveWorldArtPath(label)
-    : (isSafeNonWorldUrl ? rawImgSrc : "");
+    : (kind === "species" ? resolveSpeciesArtPath(label) : (isSafeNonWorldUrl ? rawImgSrc : ""));
   if (imgSrc) {
     const posStyle = kind === "world" ? "object-position: 62% center;" : "object-position: center 20%;";
     const keyAttr = imageKey ? ` data-image-key="${esc(imageKey)}"` : "";
