@@ -82,10 +82,13 @@ export default async function (req, res) {
     .map((q) => `${q.title} [${q.status || "active"}]`)
     .join(", ");
 
+  const minorEventCount = recentLogs.filter((l) => String(l.event_type || "").toLowerCase() !== "diary").length;
+  const targetParagraphs = minorEventCount >= 6 || body.extra_context ? 3 : (minorEventCount >= 3 ? 2 : 1);
+
   const prompt = [
     "Write a first-person in-character campaign diary entry for the Story Diary tab.",
     "Tone: cinematic, atmospheric, grounded, like a real journal after a session—NOT a DM recap, NOT a bullet list, and NEVER use 'Scene 1' or game-system jargon.",
-    "Length: 2 to 3 short paragraphs separated by blank lines.",
+    `Length: write ${targetParagraphs} full paragraph${targetParagraphs === 1 ? "" : "s"} (minimum 1, maximum 3 full paragraphs, separated by blank lines) scaled to how much occurred this session.`,
     `Character: ${character.character_name || "Adventurer"} (Lv.${character.level || 1} ${[character.subclass_name, character.class_name].filter(Boolean).join(" ") || "Adventurer"})`,
     `Campaign: ${campaign.campaign_name || "Campaign"} in ${campaign.setting_name || "an uncharted realm"}`,
     `Location: ${world.current_location_name || "current location"} (Day ${world.in_game_day || 1}, ${world.weather || "clear"})`,
@@ -97,11 +100,17 @@ export default async function (req, res) {
     .filter(Boolean)
     .join("\n");
 
+  const splitParagraphs = (txt) =>
+    String(txt || "")
+      .split(/\n\s*\n+/)
+      .map((p) => p.replace(/\s+/g, " ").trim())
+      .filter(Boolean);
+
   let narrative = "";
   try {
     const aiOut = await ai.generateText({
       prompt,
-      maxTokens: 420,
+      maxTokens: 520,
       temperature: 0.8
     });
     narrative = String(aiOut?.text || aiOut || "").trim();
@@ -109,12 +118,30 @@ export default async function (req, res) {
     narrative = "";
   }
 
-  if (!narrative) {
+  let paragraphs = splitParagraphs(narrative);
+  if (!paragraphs.length) {
     const loc = world.current_location_name || "the current district";
     const pc = character.character_name || "I";
     const leadEvent = recentLogs.find((l) => l.event_type !== "diary")?.summary || "the road stayed quiet.";
-    narrative = `${loc} held its breath as dusk settled over the lanterns, and ${pc} took stock of what the day had actually cost. ${leadEvent}\n\nWhatever ledger the factions are balancing tonight, the ink on our side of the table isn't finished drying yet.`;
+    paragraphs = [`${loc} held its breath as dusk settled over the lanterns, and ${pc} took stock of what the day had actually cost. ${leadEvent}`];
   }
+
+  if (paragraphs.length > 3) {
+    paragraphs = [
+      paragraphs[0],
+      paragraphs[1],
+      paragraphs.slice(2).join(" ")
+    ];
+  }
+
+  const fallbackPool = [
+    `Around ${world.current_location_name || "camp"}, the conversations carried more weight than the steel at my hip—every promise made in the dark leaves a debt someone has to collect.`,
+    `Before turning in on Day ${world.in_game_day || 1}, I checked the gear and the remaining stakes on our ledger, knowing tomorrow's road won't wait for us to finish hesitating.`
+  ];
+  while (paragraphs.length < targetParagraphs) {
+    paragraphs.push(fallbackPool[(paragraphs.length - 1) % fallbackPool.length]);
+  }
+  narrative = paragraphs.join("\n\n");
 
   const title =
     String(body.title || "").trim() ||
