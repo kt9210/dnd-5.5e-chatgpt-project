@@ -2468,6 +2468,91 @@ function renderDashboard() {
         </div>
       ` : ""}
 
+      ${(() => {
+        const cantrips = Array.isArray(res.cantrips) ? res.cantrips : [];
+        const prepared = Array.isArray(res.prepared_spells) ? res.prepared_spells : [];
+        const spellbook = Array.isArray(res.spellbook_spells) ? res.spellbook_spells : [];
+        const knownSpells = Array.isArray(res.known_spells) ? res.known_spells : [];
+        const spellMeta = {
+          "ray of frost": { level: "Cantrip", school: "Evocation", summary: "Ranged spell attack (60 ft) for 1d8 cold damage and -10 ft speed until your next turn." },
+          "prestidigitation": { level: "Cantrip", school: "Transmutation", summary: "Minor utility tricks: clean/soil objects, chill/warm/flavor, spark or snuff small flames, or brief illusions." },
+          "mage hand": { level: "Cantrip", school: "Conjuration", summary: "Spectral hand (30 ft) to manipulate objects, open unlocked doors, or stow gear as an action." },
+          "shield": { level: "Level 1", school: "Abjuration", summary: "Reaction (+5 AC until start of next turn, including against the triggering hit; negates Magic Missile)." },
+          "magic missile": { level: "Level 1", school: "Evocation", summary: "Three darts (1d4 + 1 force each) that automatically hit chosen targets within 120 ft." },
+          "detect magic": { level: "Level 1", school: "Divination", summary: "Sense active magic within 30 ft; ritual-castable to avoid burning a slot." },
+          "comprehend languages": { level: "Level 1", school: "Divination", summary: "Understand literal spoken and written languages for 1 hour; ritual-castable." },
+          "feather fall": { level: "Level 1", school: "Transmutation", summary: "Reaction to slow up to 5 falling creatures (60 ft) so they take no fall damage." },
+          "misty step": { level: "Level 2", school: "Conjuration", summary: "Bonus action teleport up to 30 ft to an unoccupied space you can see." },
+          "scorching ray": { level: "Level 2", school: "Evocation", summary: "Three ranged spell attacks (2d6 fire damage each) against one or multiple targets within 120 ft." }
+        };
+        const catalogSpells = Array.isArray(state.presets?.preset_spells_and_gear)
+          ? state.presets.preset_spells_and_gear.filter((p) => String(p?.entry_type || "").toLowerCase() === "spell")
+          : [];
+        const allNames = Array.from(new Set([...cantrips, ...prepared, ...spellbook, ...knownSpells].map((s) => String(s || "").trim()).filter(Boolean)));
+        const activeSpellFilter = state.spellFilterTab || "all";
+        const getSpellRecord = (name) => {
+          const key = name.toLowerCase();
+          const meta = spellMeta[key];
+          const presetHit = catalogSpells.find((p) => String(p?.display_name || "").toLowerCase().startsWith(key));
+          const isCantrip = cantrips.some((c) => String(c).toLowerCase() === key) || (meta?.level === "Cantrip") || /cantrip/i.test(presetHit?.tag_label || "");
+          const isPrepared = prepared.some((p) => String(p).toLowerCase() === key);
+          const inBook = spellbook.some((b) => String(b).toLowerCase() === key);
+          const lvlMatch = (presetHit?.tag_label || "").match(/level\s*(\d+)/i);
+          const levelLabel = meta?.level || (isCantrip ? "Cantrip" : (lvlMatch ? `Level ${lvlMatch[1]}` : "Spell"));
+          const schoolLabel = meta?.school || (presetHit?.tag_label ? String(presetHit.tag_label).split("·")[0].trim() : "Arcane");
+          const summary = meta?.summary || presetHit?.summary || "Prepared or recorded arcane spell.";
+          return { name, isCantrip, isPrepared, inBook, levelLabel, schoolLabel, summary };
+        };
+        const spellRecords = allNames.map(getSpellRecord);
+        const filteredSpells = spellRecords.filter((sp) => {
+          if (activeSpellFilter === "cantrips") return sp.isCantrip;
+          if (activeSpellFilter === "prepared") return sp.isPrepared && !sp.isCantrip;
+          if (activeSpellFilter === "spellbook") return sp.inBook;
+          return true;
+        });
+        const spellTabs = [
+          ["all", "All", spellRecords.length],
+          ["cantrips", "Cantrips", spellRecords.filter((s) => s.isCantrip).length],
+          ["prepared", "Prepared", spellRecords.filter((s) => s.isPrepared && !s.isCantrip).length],
+          ["spellbook", "Spellbook", spellRecords.filter((s) => s.inBook).length]
+        ];
+        const spellMod = fmtMod(ch.int_score ?? ch.base_int ?? 10);
+        const spellSaveDc = 8 + Number(ch.proficiency_bonus || 2) + Math.floor((Number(ch.int_score ?? ch.base_int ?? 10) - 10) / 2);
+        const spellAttack = Number(ch.proficiency_bonus || 2) + Math.floor((Number(ch.int_score ?? ch.base_int ?? 10) - 10) / 2);
+        return `
+          <div class="card" style="padding:12px 14px;">
+            <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+              <h3 style="margin:0; font-size:0.95rem;">Spells</h3>
+              <div class="row" style="gap:6px; flex-wrap:wrap;">
+                <span class="badge info">Spell DC ${esc(spellSaveDc)}</span>
+                <span class="badge info">Spell Atk +${esc(spellAttack)}</span>
+                <span class="badge">INT Mod ${esc(spellMod)}</span>
+              </div>
+            </div>
+            <div class="row" style="gap:6px; flex-wrap:wrap; margin-bottom:12px;">
+              ${spellTabs.map(([k, lbl, cnt]) => {
+                const active = activeSpellFilter === k;
+                return `<button type="button" class="subtab-btn ${active ? "active" : ""}" style="cursor:pointer;" onclick="state.spellFilterTab='${k}'; render();">${esc(lbl)} <span class="badge" style="margin-left:4px;">${cnt}</span></button>`;
+              }).join("")}
+            </div>
+            ${filteredSpells.length
+              ? filteredSpells.map((sp) => `
+                <div style="margin-bottom:7px; padding-bottom:7px; border-bottom:1px solid rgba(148,163,184,0.12);">
+                  <div class="row" style="align-items:center; gap:6px; flex-wrap:wrap;">
+                    <strong>${esc(sp.name)}</strong>
+                    <span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);">${esc(sp.levelLabel)}</span>
+                    <span class="badge">${esc(sp.schoolLabel)}</span>
+                    ${sp.isPrepared && !sp.isCantrip ? '<span class="badge ok">Prepared</span>' : ""}
+                    ${sp.inBook ? '<span class="badge info">Spellbook</span>' : ""}
+                  </div>
+                  <div class="tile-sub" style="margin-top:2px;">${esc(sp.summary)}</div>
+                </div>
+              `).join("")
+              : '<div class="empty">No spells in this filter yet</div>'}
+          </div>
+        `;
+      })()}
+
       <div class="card">
         <h3>Gear</h3>
         <div class="tile-sub" style="margin-bottom:10px;">
