@@ -3324,7 +3324,11 @@ function renderDashboard() {
         faction: { border: "rgba(56,189,248,0.55)", bg: "rgba(56,189,248,0.14)", text: "#7dd3fc", dot: "#38bdf8" },
         other: { border: "rgba(148,163,184,0.38)", bg: "rgba(148,163,184,0.12)", text: "#cbd5e1", dot: "#94a3b8" }
       };
-      const hasQuestClock = (q) => q?.entry_type === "clock" || Boolean(q?.has_clock);
+      const hasQuestClock = (q) =>
+        q?.entry_type === "clock" ||
+        Boolean(q?.has_clock) ||
+        Boolean(q?.clock_type || q?.clock_kind || q?.clock_style) ||
+        Number(q?.progress_max ?? 0) > 1;
       const enrichedQuests = questListItems.map((q) => {
         const kind = questKindOf(q);
         const paletteKey = q.isFactionQuest ? "faction" : (kind || "other");
