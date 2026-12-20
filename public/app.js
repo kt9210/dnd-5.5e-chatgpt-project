@@ -2487,26 +2487,24 @@ function renderDashboard() {
       </button>
     `;
   } else if (state.activeTab === "character") {
-    const safeCh = (ch && typeof ch === "object") ? ch : {};
-    const res = (safeCh.class_resources_json && typeof safeCh.class_resources_json === "object") ? safeCh.class_resources_json : {};
-    const rawInvItems = Array.isArray(d.inventory_items) ? d.inventory_items : [];
+    const res = (ch.class_resources_json && typeof ch.class_resources_json === "object") ? ch.class_resources_json : {};
+    const rawInvItems = d.inventory_items || [];
     const isInInventory = (it) => {
-      if (!it || typeof it !== "object") return false;
-      const qty = Number(it.quantity ?? 1);
+      const qty = Number(it?.quantity ?? 1);
       if (!Number.isFinite(qty) || qty <= 0) return false;
-      const status = String(it.status || it.item_status || "").toLowerCase().trim();
+      const status = String(it?.status || it?.item_status || "").toLowerCase().trim();
       if (["sold", "consumed", "spent", "depleted", "removed", "deleted", "archived"].includes(status)) return false;
       return true;
     };
     const invItems = rawInvItems.filter(isInInventory);
-    const conditions = Array.isArray(safeCh.conditions_json) ? safeCh.conditions_json : [];
+    const conditions = Array.isArray(ch.conditions_json) ? ch.conditions_json : [];
     const abilities = [
-      ["STR", safeCh.str_score ?? safeCh.base_str ?? 10],
-      ["DEX", safeCh.dex_score ?? safeCh.base_dex ?? 10],
-      ["CON", safeCh.con_score ?? safeCh.base_con ?? 10],
-      ["INT", safeCh.int_score ?? safeCh.base_int ?? 10],
-      ["WIS", safeCh.wis_score ?? safeCh.base_wis ?? 10],
-      ["CHA", safeCh.cha_score ?? safeCh.base_cha ?? 10]
+      ["STR", ch.str_score ?? ch.base_str ?? 10],
+      ["DEX", ch.dex_score ?? ch.base_dex ?? 10],
+      ["CON", ch.con_score ?? ch.base_con ?? 10],
+      ["INT", ch.int_score ?? ch.base_int ?? 10],
+      ["WIS", ch.wis_score ?? ch.base_wis ?? 10],
+      ["CHA", ch.cha_score ?? ch.base_cha ?? 10]
     ];
     const fmtMod = (score) => {
       const mod = Math.floor((Number(score || 10) - 10) / 2);
@@ -2712,43 +2710,6 @@ function renderDashboard() {
                 (slotsObj && Object.keys(slotsObj).some((k) => Number(slotsObj[k] || 0) > 0))
               );
               const isSpellcaster = hasSpellSlots || preparedList.length > 0 || cantripsList.length > 0 || spellbookList.length > 0 || knownList.length > 0;
-              const cantripsMax = Number.isFinite(Number(res.cantrips_max)) && Number(res.cantrips_max) >= 0
-                ? Number(res.cantrips_max)
-                : (subLower.includes("eldritch knight") ? (charLevel >= 10 ? 3 : (charLevel >= 3 ? 2 : 0)) : 0);
-              const knownMax = Number.isFinite(Number(res.known_spells_max)) && Number(res.known_spells_max) >= 0
-                ? Number(res.known_spells_max)
-                : 0;
-              const openCantrips = cantripsMax > 0 ? Math.max(0, cantripsMax - cantripsList.length) : 0;
-              const openPrepared = Math.max(0, prepLimit - preparedList.length);
-              const openKnown = knownMax > 0 ? Math.max(0, knownMax - knownList.length) : 0;
-              const maxSlotLevel = Math.max(0, ...slotRows.map((sl) => Number((String(sl.label || "").match(/(\d+)/) || [0, 0])[1] || 0)));
-              const classAllowedSpells = {
-                wizard: /\b(ray of frost|prestidigitation|mage hand|minor illusion|fire bolt|chill touch|shocking grasp|booming blade|green-flame blade|shield|absorb elements|magic missile|find familiar|detect magic|identify|feather fall|expeditious retreat|silvery barbs|misty step|mirror image|hold person|web|shatter|knock|arcane lock|flaming sphere|scorching ray|see invisibility|counterspell|dispel magic|fireball|haste|fly|hypnotic pattern|blink|glyph of warding|slow|dimension door|banishment|fire shield|greater invisibility|stoneskin|polymorph|wall of fire|wall of force|synaptic static|telekinesis|scrying|chain lightning|disintegrate|contingency|globe of invulnerability|forcecage|teleport|simulacrum|reverse gravity|maze|mind blank|clone|demiplane|wish|meteor swarm|true polymorph|foresight|astral projection|imprisonment|gate|shapechange)\b/i,
-                cleric: /\b(sacred flame|thaumaturgy|guidance|resistance|mending|bless|cure wounds|healing word|shield of faith|spiritual weapon|revivify|greater restoration|divination)\b/i,
-                druid: /\b(druidcraft|guidance|resistance|thorn whip|entangle|healing word|pass without trace|polymorph)\b/i,
-                bard: /\b(vicious mockery|mage hand|prestidigitation|healing word|faerie fire|hypnotic pattern|dimension door)\b/i,
-                paladin: /\b(bless|shield of faith|cure wounds|command|wrathful smite|find steed|revivify)\b/i,
-                ranger: /\b(hunter's mark|goodberry|cure wounds|pass without trace|spike growth)\b/i,
-                sorcerer: /\b(fire bolt|ray of frost|prestidigitation|mage hand|shield|magic missile|misty step|fireball|counterspell|haste|polymorph|wish)\b/i,
-                warlock: /\b(eldritch blast|mage hand|prestidigitation|hex|armor of agathys|hunger of hadar|dimension door|forcecage)\b/i
-              };
-              const listKey = subLower.includes("eldritch knight") || subLower.includes("arcane trickster")
-                ? "wizard"
-                : (Object.keys(classAllowedSpells).find((k) => clsLower.includes(k)) || "");
-              const allRecorded = Array.from(new Set([...cantripsList, ...preparedList, ...spellbookList, ...knownList, ...alwaysList].map((s) => String(s).toLowerCase())));
-              const disallowedRecorded = listKey
-                ? allRecorded.filter((name) => {
-                    if (alwaysList.some((a) => String(a).toLowerCase() === name)) return false;
-                    const inList = classAllowedSpells[listKey].test(name);
-                    if (!inList) return true;
-                    if (subLower.includes("eldritch knight")) {
-                      const isSchoolFree = /\b(find familiar|misty step|counterspell|dimension door|haste|fly|greater invisibility|see invisibility|mirror image)\b/i.test(name);
-                      const isAbjOrEvo = /\b(shield|absorb elements|mage armor|alarm|protection from evil and good|snare|counterspell|dispel magic|glyph of warding|fire shield|stoneskin|globe of invulnerability|fire bolt|ray of frost|shocking grasp|magic missile|burning hands|chromatic orb|thunderwave|witch bolt|shatter|scorching ray|flaming sphere|fireball|lightning bolt|wall of fire|contingency)\b/i.test(name);
-                      if (!isSchoolFree && !isAbjOrEvo && !/\b(prestidigitation|mage hand|minor illusion|booming blade|green-flame blade)\b/i.test(name)) return true;
-                    }
-                    return false;
-                  })
-                : [];
               const notes = [];
               if (isSpellcaster) {
                 if (!cantripsList.length) {
@@ -2766,9 +2727,6 @@ function renderDashboard() {
                 if (!alwaysList.length && (clsLower.includes("paladin") || clsLower.includes("cleric") || clsLower.includes("ranger") || clsLower.includes("artificer"))) {
                   notes.push("No always-prepared / oath spells recorded");
                 }
-                if (disallowedRecorded.length) {
-                  notes.push(`Ineligible for ${ch.subclass_name || ch.class_name}: ${disallowedRecorded.join(", ")}`);
-                }
               }
               if (!selectedPresets.length && !spellbookList.length && !preparedList.length) {
                 notes.push("Starter spell/gear choices not recorded");
@@ -2776,66 +2734,17 @@ function renderDashboard() {
               if (res.level_up_pending) {
                 notes.push("Pending level-up choices to commit");
               }
-              const hasOpenKnownPicks = openCantrips > 0 || openPrepared > 0 || openKnown > 0;
-              const openChoiceParts = [];
-              if (openCantrips > 0) openChoiceParts.push(`${openCantrips} cantrip${openCantrips === 1 ? "" : "s"}`);
-              if (openPrepared > 0) openChoiceParts.push(`${openPrepared} prepared spell${openPrepared === 1 ? "" : "s"}`);
-              if (openKnown > 0) openChoiceParts.push(`${openKnown} known spell${openKnown === 1 ? "" : "s"}`);
-              const openChoiceSummary = openChoiceParts.length
-                ? `Open Spell Picks: add ${openChoiceParts.join(", ")}${maxSlotLevel ? ` (up to Level ${maxSlotLevel})` : ""}.`
-                : "";
-              const eligiblePickerOptions = (() => {
-                const basePool = [
-                  "Ray of Frost", "Prestidigitation", "Mage Hand", "Minor Illusion", "Fire Bolt", "Shocking Grasp",
-                  "Shield", "Absorb Elements", "Magic Missile", "Find Familiar", "Detect Magic", "Feather Fall",
-                  "Misty Step", "Mirror Image", "Counterspell", "Dispel Magic", "Fireball", "Haste", "Fly",
-                  "Dimension Door", "Banishment", "Fire Shield", "Sacred Flame", "Guidance", "Bless", "Healing Word",
-                  "Hunter's Mark", "Hex", "Eldritch Blast"
-                ];
-                const knownSet = new Set(allRecorded);
-                return basePool.filter((name) => {
-                  const key = name.toLowerCase();
-                  if (knownSet.has(key)) return false;
-                  if (!listKey || !classAllowedSpells[listKey].test(key)) return false;
-                  if (subLower.includes("eldritch knight")) {
-                    const isFreePick = /\b(find familiar|misty step|counterspell|dimension door|haste|fly|greater invisibility|see invisibility|mirror image)\b/i.test(key);
-                    const isAbjOrEvo = /\b(shield|absorb elements|mage armor|alarm|protection from evil and good|snare|counterspell|dispel magic|glyph of warding|fire shield|stoneskin|globe of invulnerability|fire bolt|ray of frost|shocking grasp|magic missile|burning hands|chromatic orb|thunderwave|witch bolt|shatter|scorching ray|flaming sphere|fireball|lightning bolt|wall of fire|contingency)\b/i.test(key);
-                    const isCantrip = /\b(prestidigitation|mage hand|minor illusion|fire bolt|ray of frost|shocking grasp)\b/i.test(key);
-                    if (!isCantrip && !isFreePick && !isAbjOrEvo) return false;
-                  }
-                  return true;
-                });
-              })();
-              const pickerHtml = hasOpenKnownPicks && eligiblePickerOptions.length
-                ? `<div class="row" style="align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px;">
-                    <select id="inline-spell-picker" style="padding:5px 8px; border-radius:6px; background:#0f172a; color:#e2e8f0; border:1px solid rgba(245,158,11,0.45); font-size:0.78rem;">
-                      ${eligiblePickerOptions.map((nm) => `<option value="${esc(nm)}">${esc(nm)}</option>`).join("")}
-                    </select>
-                    <button type="button" class="btn" style="cursor:pointer; font-size:0.78rem; padding:5px 10px; background:rgba(245,158,11,0.2); color:#fde68a; border:1px solid rgba(245,158,11,0.55);" onclick="window.__addEligibleSpell && window.__addEligibleSpell(document.getElementById('inline-spell-picker')?.value || '');">Add Spell</button>
-                  </div>`
-                : "";
-              const openPickerBtn = (hasOpenKnownPicks || disallowedRecorded.length)
-                ? `<button type="button" class="btn" style="cursor:pointer; font-size:0.76rem; padding:4px 9px; background:rgba(56,189,248,0.16); color:#7dd3fc; border:1px solid rgba(56,189,248,0.45);" onclick="state.spellChoiceModalOpen=true; render();">Choose Spells</button>`
-                : "";
-              const cleanInvalidBtn = disallowedRecorded.length
-                ? `<button type="button" class="btn" style="cursor:pointer; font-size:0.76rem; padding:4px 9px; background:rgba(239,68,68,0.18); color:#fca5a5; border:1px solid rgba(248,113,113,0.5);" onclick="window.__pruneIneligibleSpells && window.__pruneIneligibleSpells();">Remove Ineligible</button>`
-                : "";
-              if (!notes.length && !hasOpenKnownPicks) {
+              if (!notes.length) {
                 return `<div class="tile-sub" style="margin-top:10px; font-size:0.78rem; color:#86efac;">Prep &amp; choices complete (${preparedList.length}/${prepLimit} prepped).</div>`;
               }
               return `
                 <div style="margin-top:10px; padding:8px 10px; border-radius:8px; border:1px solid rgba(245,158,11,0.35); background:rgba(245,158,11,0.08);">
                   <div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
                     <div class="tile-sub" style="font-size:0.8rem; color:#fcd34d;">
-                      <strong>Check Choices:</strong> ${esc([...notes, openChoiceSummary].filter(Boolean).join(" · "))}
+                      <strong>Check Choices:</strong> ${esc(notes.join(" · "))}
                     </div>
-                    <div class="row" style="gap:6px; align-items:center; flex-wrap:wrap;">
-                      ${openPickerBtn}
-                      ${cleanInvalidBtn}
-                      <button type="button" class="link-btn" style="font-size:0.78rem; padding:0;" onclick="state.charSubTab='spells'; render();">Open Spells →</button>
-                    </div>
+                    <button type="button" class="link-btn" style="font-size:0.78rem; padding:0;" onclick="state.charSubTab='spells'; render();">Open Spells →</button>
                   </div>
-                  ${openChoiceHtml}
                 </div>
               `;
             })()}
@@ -2924,26 +2833,15 @@ function renderDashboard() {
           const inBook = spellbook.some((b) => String(b).toLowerCase() === key);
           const lvlMatch = (presetHit?.tag_label || "").match(/level\s*(\d+)/i);
           const knownLevelNum = spellLevelsByName[key];
-          const inferredLevelNum = (() => {
-            if (isCantrip) return 0;
-            const metaMatch = String(meta?.level || "").match(/(\d+)/);
-            if (metaMatch) return Number(metaMatch[1]);
-            if (lvlMatch) return Number(lvlMatch[1]);
-            if (knownLevelNum) return knownLevelNum;
-            if (/\b(prestidigitation|mage hand|minor illusion|fire bolt|ray of frost|chill touch|sacred flame|thaumaturgy|druidcraft|guidance|resistance|mending|message|shocking grasp|booming blade|green-flame blade)\b/.test(key)) return 0;
-            if (/\b(shield|absorb elements|magic missile|find familiar|detect magic|identify|feather fall|expeditious retreat|silvery barbs|bless|cure wounds|healing word)\b/.test(key)) return 1;
-            if (/\b(misty step|mirror image|hold person|web|shatter|knock|arcane lock|flaming sphere|scorching ray|see invisibility)\b/.test(key)) return 2;
-            if (/\b(counterspell|dispel magic|fireball|haste|fly|hypnotic pattern|blink|glyph of warding|revivify|slow)\b/.test(key)) return 3;
-            if (/\b(dimension door|banishment|fire shield|greater invisibility|stoneskin|polymorph|wall of fire)\b/.test(key)) return 4;
-            return null;
-          })();
-          const levelNum = inferredLevelNum !== null ? inferredLevelNum : 0;
-          const resolvedLevelLabel = meta?.level
-            || (levelNum === 0 ? "Cantrip" : (lvlMatch ? `Level ${lvlMatch[1]}` : (knownLevelNum ? `Level ${knownLevelNum}` : `Level ${levelNum}`)));
+          const levelLabel = meta?.level
+            || (isCantrip ? "Cantrip" : (lvlMatch ? `Level ${lvlMatch[1]}` : (knownLevelNum ? `Level ${knownLevelNum}` : "Spell")));
+          const levelNum = isCantrip
+            ? 0
+            : (levelLabel.match(/(\d+)/) ? Number(levelLabel.match(/(\d+)/)[1]) : (knownLevelNum || 99));
           const schoolLabel = meta?.school || (presetHit?.tag_label ? String(presetHit.tag_label).split("·")[0].trim() : "Arcane");
           const summary = meta?.summary || presetHit?.summary || "Prepared or recorded arcane spell.";
           let hasSlotsRemaining = true;
-          if (!isCantrip && levelNum >= 1 && slotsByLevel.size) {
+          if (!isCantrip && levelNum >= 1 && levelNum < 99 && slotsByLevel.size) {
             const directSlot = slotsByLevel.get(levelNum);
             if (directSlot) {
               hasSlotsRemaining = directSlot.cur > 0;
@@ -2953,7 +2851,7 @@ function renderDashboard() {
             }
           }
           const isOutOfSlots = isPrepared && !isCantrip && !hasSlotsRemaining;
-          return { name, isCantrip, isAlwaysPrepared, isPrepared, inBook, levelLabel: resolvedLevelLabel, levelNum, schoolLabel, summary, isOutOfSlots };
+          return { name, isCantrip, isAlwaysPrepared, isPrepared, inBook, levelLabel, levelNum, schoolLabel, summary, isOutOfSlots };
         };
         const spellRecords = allNames.map(getSpellRecord).sort((a, b) => a.levelNum - b.levelNum || a.name.localeCompare(b.name));
         const distinctLevels = Array.from(new Set(spellRecords.map((s) => s.levelNum))).sort((a, b) => a - b);
@@ -2979,45 +2877,6 @@ function renderDashboard() {
         const spellAttack = Number(ch.proficiency_bonus || 2) + intModNum;
         const charLevel = Math.max(1, Number(ch.level || 1));
         const clsLower = String(ch.class_name || "").toLowerCase();
-        const subLower = String(ch.subclass_name || "").toLowerCase();
-        const slotMaxLevel = Math.max(0, ...slotRows.map((sl) => Number((String(sl.label || "").match(/(\d+)/) || [0, 0])[1] || 0)));
-        const maxAllowedSpellLevel = (() => {
-          if (slotMaxLevel > 0) return slotMaxLevel;
-          if (subLower.includes("eldritch knight") || subLower.includes("arcane trickster")) return 4;
-          if (["paladin", "ranger", "artificer"].some((k) => clsLower.includes(k))) return 5;
-          return 9;
-        })();
-        const classSpellRegex = {
-          wizard: /\b(ray of frost|prestidigitation|mage hand|minor illusion|fire bolt|chill touch|shocking grasp|booming blade|green-flame blade|shield|absorb elements|magic missile|find familiar|detect magic|identify|feather fall|expeditious retreat|silvery barbs|misty step|mirror image|hold person|web|shatter|knock|arcane lock|flaming sphere|scorching ray|see invisibility|counterspell|dispel magic|fireball|haste|fly|hypnotic pattern|blink|glyph of warding|slow|dimension door|banishment|fire shield|greater invisibility|stoneskin|polymorph|wall of fire|wall of force|synaptic static|telekinesis|scrying|chain lightning|disintegrate|contingency|globe of invulnerability|forcecage|teleport|simulacrum|reverse gravity|maze|mind blank|clone|demiplane|wish|meteor swarm|true polymorph|foresight|astral projection|imprisonment|gate|shapechange)\b/i,
-          cleric: /\b(sacred flame|thaumaturgy|guidance|resistance|mending|bless|cure wounds|healing word|shield of faith|spiritual weapon|revivify|greater restoration|divination)\b/i,
-          druid: /\b(druidcraft|guidance|resistance|thorn whip|entangle|healing word|pass without trace|polymorph)\b/i,
-          bard: /\b(vicious mockery|mage hand|prestidigitation|healing word|faerie fire|hypnotic pattern|dimension door)\b/i,
-          paladin: /\b(bless|shield of faith|cure wounds|command|wrathful smite|find steed|revivify)\b/i,
-          ranger: /\b(hunter's mark|goodberry|cure wounds|pass without trace|spike growth)\b/i,
-          sorcerer: /\b(fire bolt|ray of frost|prestidigitation|mage hand|shield|magic missile|misty step|fireball|counterspell|haste|polymorph|wish)\b/i,
-          warlock: /\b(eldritch blast|mage hand|prestidigitation|hex|armor of agathys|hunger of hadar|dimension door|forcecage)\b/i
-        };
-        const activeSpellListKey = subLower.includes("eldritch knight") || subLower.includes("arcane trickster")
-          ? "wizard"
-          : (Object.keys(classSpellRegex).find((k) => clsLower.includes(k)) || "");
-        const annotatedSpells = spellRecords.map((sp) => {
-          const key = String(sp.name || "").toLowerCase();
-          const hasFeatureOverride = sp.isAlwaysPrepared || Boolean(res.feature_spells?.[key]);
-          const inClassList = !activeSpellListKey || classSpellRegex[activeSpellListKey].test(key);
-          const inSlotLevelCap = sp.levelNum === 0 || sp.levelNum <= maxAllowedSpellLevel;
-          let schoolAllowed = true;
-          if (subLower.includes("eldritch knight") && !hasFeatureOverride && sp.levelNum > 0) {
-            const isFreePick = /\b(find familiar|misty step|counterspell|dimension door|haste|fly|greater invisibility|see invisibility|mirror image)\b/i.test(key);
-            const isAbjOrEvo = /\b(shield|absorb elements|mage armor|alarm|protection from evil and good|snare|counterspell|dispel magic|glyph of warding|fire shield|stoneskin|globe of invulnerability|fire bolt|ray of frost|shocking grasp|magic missile|burning hands|chromatic orb|thunderwave|witch bolt|shatter|scorching ray|flaming sphere|fireball|lightning bolt|wall of fire|contingency)\b/i.test(key);
-            schoolAllowed = isFreePick || isAbjOrEvo;
-          }
-          const isAllowedForClass = hasFeatureOverride || (inClassList && inSlotLevelCap && schoolAllowed);
-          const restrictionReason = !inClassList
-            ? "Not on class spell list"
-            : (!inSlotLevelCap ? `Above max slot level (Lv.${maxAllowedSpellLevel})` : (!schoolAllowed ? "Outside EK Abjuration/Evocation" : ""));
-          return { ...sp, isAllowedForClass, restrictionReason };
-        });
-        const restrictedSpells = annotatedSpells.filter((sp) => !sp.isAllowedForClass);
         const defaultPrepLimit = clsLower.includes("wizard")
           ? Math.max(1, charLevel + intModNum)
           : Math.max(2, charLevel + Math.max(0, intModNum));
@@ -3025,21 +2884,10 @@ function renderDashboard() {
           ? Number(res.prepared_spells_max)
           : defaultPrepLimit;
         const allowPrepSwaps = res.allow_prep_swaps !== false;
-        const preparedSpellsList = annotatedSpells.filter((sp) => sp.isPrepared && !sp.isCantrip);
+        const preparedSpellsList = spellRecords.filter((sp) => sp.isPrepared && !sp.isCantrip);
         const overPrepLimit = preparedSpellsList.length > prepLimit;
-        const openPrepSlots = Math.max(0, prepLimit - preparedSpellsList.length);
-        const cantripCap = Number.isFinite(Number(res.cantrips_max)) && Number(res.cantrips_max) >= 0
-          ? Number(res.cantrips_max)
-          : (subLower.includes("eldritch knight") ? (charLevel >= 10 ? 3 : (charLevel >= 3 ? 2 : 0)) : 0);
-        const openCantripSlots = cantripCap > 0 ? Math.max(0, cantripCap - cantrips.length) : 0;
-        const filteredAnnotated = annotatedSpells.filter((sp) => {
-          if (activeSpellFilter === "cantrips") return sp.levelNum === 0;
-          if (activeSpellFilter.startsWith("level_")) return sp.levelNum === Number(activeSpellFilter.slice(6));
-          if (activeSpellFilter === "prepared") return sp.isPrepared;
-          return true;
-        });
         const groupedSpells = Array.from(
-          filteredAnnotated.reduce((acc, sp) => {
+          filteredSpells.reduce((acc, sp) => {
             const key = sp.levelNum;
             if (!acc.has(key)) acc.set(key, { levelNum: key, label: sp.levelLabel, items: [] });
             acc.get(key).items.push(sp);
@@ -3047,129 +2895,6 @@ function renderDashboard() {
           }, new Map()).values()
         );
         if (typeof window !== "undefined") {
-          window.__addEligibleSpell = async (spellName) => {
-            const trimmed = String(spellName || "").trim();
-            if (!trimmed) return;
-            const campId = state.selectedCampaignId || c.campaign_id;
-            if (!campId) return;
-            const curRes = (state.detail?.character?.class_resources_json && typeof state.detail.character.class_resources_json === "object")
-              ? state.detail.character.class_resources_json
-              : {};
-            const isCantripOpt = /\b(ray of frost|prestidigitation|mage hand|minor illusion|fire bolt|shocking grasp)\b/i.test(trimmed);
-            const nextRes = { ...curRes };
-            if (isCantripOpt) {
-              const curCantrips = Array.isArray(curRes.cantrips) ? [...curRes.cantrips] : [];
-              if (!curCantrips.some((s) => String(s).toLowerCase() === trimmed.toLowerCase())) curCantrips.push(trimmed);
-              nextRes.cantrips = curCantrips;
-            } else {
-              const curBook = Array.isArray(curRes.spellbook_spells) ? [...curRes.spellbook_spells] : [];
-              if (!curBook.some((s) => String(s).toLowerCase() === trimmed.toLowerCase())) curBook.push(trimmed);
-              nextRes.spellbook_spells = curBook;
-              const curPrep = Array.isArray(curRes.prepared_spells) ? [...curRes.prepared_spells] : [];
-              if (curPrep.length < prepLimit && !curPrep.some((s) => String(s).toLowerCase() === trimmed.toLowerCase())) {
-                curPrep.push(trimmed);
-                nextRes.prepared_spells = curPrep;
-              }
-            }
-            state.detail.character.class_resources_json = nextRes;
-            state.spellPrepNotice = "";
-            render();
-            try {
-              await fetch(`${API}/campaigns/${encodeURIComponent(campId)}/character`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ class_resources_json: nextRes })
-              });
-            } catch (_) {}
-          };
-          window.__pruneIneligibleSpells = async () => {
-            const campId = state.selectedCampaignId || c.campaign_id;
-            if (!campId) return;
-            const charObj = state.detail?.character || ch || {};
-            const curRes = (charObj.class_resources_json && typeof charObj.class_resources_json === "object")
-              ? charObj.class_resources_json
-              : {};
-            const clsL = String(charObj.class_name || "").toLowerCase();
-            const subL = String(charObj.subclass_name || "").toLowerCase();
-            const alwaysSet = new Set([
-              ...(Array.isArray(curRes.always_prepared_spells) ? curRes.always_prepared_spells : []),
-              ...(Array.isArray(curRes.permanently_prepared_spells) ? curRes.permanently_prepared_spells : []),
-              ...(Array.isArray(curRes.innate_spells) ? curRes.innate_spells : [])
-            ].map((s) => String(s || "").trim().toLowerCase()).filter(Boolean));
-            const allowRegexMap = {
-              wizard: /\b(ray of frost|prestidigitation|mage hand|minor illusion|fire bolt|chill touch|shocking grasp|booming blade|green-flame blade|shield|absorb elements|magic missile|find familiar|detect magic|identify|feather fall|expeditious retreat|silvery barbs|misty step|mirror image|hold person|web|shatter|knock|arcane lock|flaming sphere|scorching ray|see invisibility|counterspell|dispel magic|fireball|haste|fly|hypnotic pattern|blink|glyph of warding|slow|dimension door|banishment|fire shield|greater invisibility|stoneskin|polymorph|wall of fire|wall of force|synaptic static|telekinesis|scrying|chain lightning|disintegrate|contingency|globe of invulnerability|forcecage|teleport|simulacrum|reverse gravity|maze|mind blank|clone|demiplane|wish|meteor swarm|true polymorph|foresight|astral projection|imprisonment|gate|shapechange)\b/i,
-              cleric: /\b(sacred flame|thaumaturgy|guidance|resistance|mending|bless|cure wounds|healing word|shield of faith|spiritual weapon|revivify|greater restoration|divination)\b/i,
-              druid: /\b(druidcraft|guidance|resistance|thorn whip|entangle|healing word|pass without trace|polymorph)\b/i,
-              bard: /\b(vicious mockery|mage hand|prestidigitation|healing word|faerie fire|hypnotic pattern|dimension door)\b/i,
-              paladin: /\b(bless|shield of faith|cure wounds|command|wrathful smite|find steed|revivify)\b/i,
-              ranger: /\b(hunter's mark|goodberry|cure wounds|pass without trace|spike growth)\b/i,
-              sorcerer: /\b(fire bolt|ray of frost|prestidigitation|mage hand|shield|magic missile|misty step|fireball|counterspell|haste|polymorph|wish)\b/i,
-              warlock: /\b(eldritch blast|mage hand|prestidigitation|hex|armor of agathys|hunger of hadar|dimension door|forcecage)\b/i
-            };
-            const listK = subL.includes("eldritch knight") || subL.includes("arcane trickster")
-              ? "wizard"
-              : (Object.keys(allowRegexMap).find((k) => clsL.includes(k)) || "");
-            const isSpellAllowed = (nm) => {
-              const key = String(nm || "").trim().toLowerCase();
-              if (!key) return false;
-              if (alwaysSet.has(key) || Boolean(curRes.feature_spells?.[key])) return true;
-              if (!listK || !allowRegexMap[listK].test(key)) return false;
-              if (subL.includes("eldritch knight")) {
-                const isFreePick = /\b(find familiar|misty step|counterspell|dimension door|haste|fly|greater invisibility|see invisibility|mirror image)\b/i.test(key);
-                const isAbjOrEvo = /\b(shield|absorb elements|mage armor|alarm|protection from evil and good|snare|counterspell|dispel magic|glyph of warding|fire shield|stoneskin|globe of invulnerability|fire bolt|ray of frost|shocking grasp|magic missile|burning hands|chromatic orb|thunderwave|witch bolt|shatter|scorching ray|flaming sphere|fireball|lightning bolt|wall of fire|contingency)\b/i.test(key);
-                const isCantrip = /\b(prestidigitation|mage hand|minor illusion|fire bolt|ray of frost|shocking grasp|booming blade|green-flame blade)\b/i.test(key);
-                return isCantrip || isFreePick || isAbjOrEvo;
-              }
-              return true;
-            };
-            const keepAllowed = (arr) => (Array.isArray(arr) ? arr : []).filter(isSpellAllowed);
-            const nextRes = {
-              ...curRes,
-              cantrips: keepAllowed(curRes.cantrips),
-              prepared_spells: keepAllowed(curRes.prepared_spells),
-              spellbook_spells: keepAllowed(curRes.spellbook_spells),
-              known_spells: keepAllowed(curRes.known_spells)
-            };
-            state.detail.character.class_resources_json = nextRes;
-            state.spellPrepNotice = "";
-            render();
-            try {
-              await fetch(`${API}/campaigns/${encodeURIComponent(campId)}/character`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ class_resources_json: nextRes })
-              });
-              await selectCampaign(campId);
-            } catch (_) {}
-          };
-          window.__removeSpellFromLists = async (spellName) => {
-            const target = String(spellName || "").trim().toLowerCase();
-            if (!target) return;
-            const campId = state.selectedCampaignId || c.campaign_id;
-            if (!campId) return;
-            const charObj = state.detail?.character || ch || {};
-            const curRes = (charObj.class_resources_json && typeof charObj.class_resources_json === "object")
-              ? charObj.class_resources_json
-              : {};
-            const drop = (arr) => (Array.isArray(arr) ? arr : []).filter((s) => String(s || "").trim().toLowerCase() !== target);
-            const nextRes = {
-              ...curRes,
-              cantrips: drop(curRes.cantrips),
-              prepared_spells: drop(curRes.prepared_spells),
-              spellbook_spells: drop(curRes.spellbook_spells),
-              known_spells: drop(curRes.known_spells)
-            };
-            state.detail.character.class_resources_json = nextRes;
-            render();
-            try {
-              await fetch(`${API}/campaigns/${encodeURIComponent(campId)}/character`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ class_resources_json: nextRes })
-              });
-              await selectCampaign(campId);
-            } catch (_) {}
-          };
           window.__togglePreparedSpell = async (spellName, nextChecked) => {
             const campId = state.selectedCampaignId || c.campaign_id;
             if (!campId) return;
@@ -5994,122 +5719,6 @@ function renderLevelUpPopup() {
   `;
 }
 
-function renderSpellChoiceModal() {
-  if (!state.spellChoiceModalOpen || !state.detail || typeof state.detail !== "object" || !state.detail.character) return "";
-  const ch = state.detail.character;
-  const res = (ch.class_resources_json && typeof ch.class_resources_json === "object") ? ch.class_resources_json : {};
-  const featureSpells = (res.feature_spells && typeof res.feature_spells === "object") ? res.feature_spells : {};
-  const slotsObj = (ch.spell_slots_json && typeof ch.spell_slots_json === "object") ? ch.spell_slots_json : {};
-  const clsL = String(ch.class_name || "").toLowerCase();
-  const subL = String(ch.subclass_name || "").toLowerCase();
-  const charLevel = Math.max(1, Number(ch.level || 1));
-  const intModNum = Math.floor((Number(ch.int_score ?? ch.base_int ?? 10) - 10) / 2);
-  const prepLimit = Number.isFinite(Number(res.prepared_spells_max)) && Number(res.prepared_spells_max) > 0
-    ? Number(res.prepared_spells_max)
-    : (clsL.includes("wizard") ? Math.max(1, charLevel + intModNum) : Math.max(2, charLevel + Math.max(0, intModNum)));
-  const cantripCap = Number.isFinite(Number(res.cantrips_max)) && Number(res.cantrips_max) >= 0
-    ? Number(res.cantrips_max)
-    : (subL.includes("eldritch knight") ? (charLevel >= 10 ? 3 : (charLevel >= 3 ? 2 : 0)) : 0);
-  const knownMax = Number.isFinite(Number(res.known_spells_max)) && Number(res.known_spells_max) >= 0
-    ? Number(res.known_spells_max)
-    : 0;
-  const cantripsList = Array.isArray(res.cantrips) ? res.cantrips.filter(Boolean) : [];
-  const preparedList = Array.isArray(res.prepared_spells) ? res.prepared_spells.filter(Boolean) : [];
-  const spellbookList = Array.isArray(res.spellbook_spells) ? res.spellbook_spells.filter(Boolean) : [];
-  const knownList = Array.isArray(res.known_spells) ? res.known_spells.filter(Boolean) : [];
-  const alwaysList = [
-    ...(Array.isArray(res.always_prepared_spells) ? res.always_prepared_spells : []),
-    ...(Array.isArray(res.permanently_prepared_spells) ? res.permanently_prepared_spells : []),
-    ...(Array.isArray(res.innate_spells) ? res.innate_spells : [])
-  ].filter(Boolean);
-  const alwaysSet = new Set(alwaysList.map((s) => String(s).toLowerCase()));
-  const allowRegexMap = {
-    wizard: /\b(ray of frost|prestidigitation|mage hand|minor illusion|fire bolt|chill touch|shocking grasp|booming blade|green-flame blade|shield|absorb elements|magic missile|find familiar|detect magic|identify|feather fall|expeditious retreat|silvery barbs|misty step|mirror image|hold person|web|shatter|knock|arcane lock|flaming sphere|scorching ray|see invisibility|counterspell|dispel magic|fireball|haste|fly|hypnotic pattern|blink|glyph of warding|slow|dimension door|banishment|fire shield|greater invisibility|stoneskin|polymorph|wall of fire|wall of force|synaptic static|telekinesis|scrying|chain lightning|disintegrate|contingency|globe of invulnerability|forcecage|teleport|simulacrum|reverse gravity|maze|mind blank|clone|demiplane|wish|meteor swarm|true polymorph|foresight|astral projection|imprisonment|gate|shapechange)\b/i,
-    cleric: /\b(sacred flame|thaumaturgy|guidance|resistance|mending|bless|cure wounds|healing word|shield of faith|spiritual weapon|revivify|greater restoration|divination)\b/i,
-    druid: /\b(druidcraft|guidance|resistance|thorn whip|entangle|healing word|pass without trace|polymorph)\b/i,
-    bard: /\b(vicious mockery|mage hand|prestidigitation|healing word|faerie fire|hypnotic pattern|dimension door)\b/i,
-    paladin: /\b(bless|shield of faith|cure wounds|command|wrathful smite|find steed|revivify)\b/i,
-    ranger: /\b(hunter's mark|goodberry|cure wounds|pass without trace|spike growth)\b/i,
-    sorcerer: /\b(fire bolt|ray of frost|prestidigitation|mage hand|shield|magic missile|misty step|fireball|counterspell|haste|polymorph|wish)\b/i,
-    warlock: /\b(eldritch blast|mage hand|prestidigitation|hex|armor of agathys|hunger of hadar|dimension door|forcecage)\b/i
-  };
-  const listK = subL.includes("eldritch knight") || subL.includes("arcane trickster")
-    ? "wizard"
-    : (Object.keys(allowRegexMap).find((k) => clsL.includes(k)) || "");
-  const isSpellAllowed = (nm) => {
-    const key = String(nm || "").trim().toLowerCase();
-    if (!key) return false;
-    if (alwaysSet.has(key) || Boolean(featureSpells[key])) return true;
-    if (!listK || !allowRegexMap[listK].test(key)) return false;
-    if (subL.includes("eldritch knight")) {
-      const isFreePick = /\b(find familiar|misty step|counterspell|dimension door|haste|fly|greater invisibility|see invisibility|mirror image)\b/i.test(key);
-      const isAbjOrEvo = /\b(shield|absorb elements|mage armor|alarm|protection from evil and good|snare|counterspell|dispel magic|glyph of warding|fire shield|stoneskin|globe of invulnerability|fire bolt|ray of frost|shocking grasp|magic missile|burning hands|chromatic orb|thunderwave|witch bolt|shatter|scorching ray|flaming sphere|fireball|lightning bolt|wall of fire|contingency)\b/i.test(key);
-      const isCantrip = /\b(prestidigitation|mage hand|minor illusion|fire bolt|ray of frost|shocking grasp|booming blade|green-flame blade)\b/i.test(key);
-      return isCantrip || isFreePick || isAbjOrEvo;
-    }
-    return true;
-  };
-  const recordedNames = Array.from(new Set([...cantripsList, ...preparedList, ...spellbookList, ...knownList, ...alwaysList].map((s) => String(s || "").trim()).filter(Boolean)));
-  const recordedSet = new Set(recordedNames.map((s) => s.toLowerCase()));
-  const eligiblePool = [
-    "Ray of Frost", "Prestidigitation", "Mage Hand", "Minor Illusion", "Fire Bolt", "Shocking Grasp", "Booming Blade", "Green-Flame Blade",
-    "Shield", "Absorb Elements", "Magic Missile", "Find Familiar", "Detect Magic", "Feather Fall",
-    "Misty Step", "Mirror Image", "Counterspell", "Dispel Magic", "Fireball", "Haste", "Fly",
-    "Dimension Door", "Banishment", "Fire Shield", "Sacred Flame", "Guidance", "Bless", "Healing Word",
-    "Hunter's Mark", "Hex", "Eldritch Blast"
-  ].filter((nm) => !recordedSet.has(nm.toLowerCase()) && isSpellAllowed(nm));
-  const openCantrips = cantripCap > 0 ? Math.max(0, cantripCap - cantripsList.length) : 0;
-  const openPrepared = Math.max(0, prepLimit - preparedList.length);
-  const openKnown = knownMax > 0 ? Math.max(0, knownMax - knownList.length) : 0;
-  const hasIneligible = recordedNames.some((nm) => !isSpellAllowed(nm));
-  const maxSlotLevel = Math.max(0, ...Object.entries(slotsObj).filter(([, v]) => Number(v?.max ?? v ?? 0) > 0).map(([k]) => Number((String(k).match(/(\d+)/) || [0, 0])[1] || 0)));
-  return `
-    <div style="position:fixed; inset:0; z-index:999; background:rgba(7,9,14,0.84); backdrop-filter:blur(6px); overflow-y:auto; padding:24px 16px;" onclick="state.spellChoiceModalOpen=false; render();">
-      <div class="card" style="max-width:760px; margin:24px auto; border:1px solid rgba(245,158,11,0.5); background:#111622;" onclick="event.stopPropagation();">
-        <div class="row" style="align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px;">
-          <div>
-            <h3 style="margin:0;">Spell Choices — ${esc(ch.character_name || "Adventurer")}</h3>
-            <div class="tile-sub" style="margin-top:3px;">
-              Open picks: <strong>${openCantrips}</strong> cantrip${openCantrips === 1 ? "" : "s"} · <strong>${openPrepared}</strong> prepared · <strong>${openKnown}</strong> known${maxSlotLevel ? ` · Max slot: Level ${maxSlotLevel}` : ""}
-            </div>
-          </div>
-          <div class="row" style="gap:8px; align-items:center;">
-            ${hasIneligible ? `<button type="button" class="btn" style="cursor:pointer; font-size:0.78rem; padding:5px 10px; background:rgba(239,68,68,0.18); color:#fca5a5; border:1px solid rgba(248,113,113,0.5);" onclick="window.__pruneIneligibleSpells && window.__pruneIneligibleSpells();">Remove Ineligible</button>` : ""}
-            <button type="button" class="btn" style="cursor:pointer;" onclick="state.spellChoiceModalOpen=false; render();">Close</button>
-          </div>
-        </div>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:12px;">
-          <div style="padding:10px 12px; border-radius:8px; border:1px solid rgba(148,163,184,0.25); background:rgba(15,23,42,0.55);">
-            <div style="font-weight:700; font-size:0.86rem; color:#e2e8f0; margin-bottom:8px;">Known / Recorded (${recordedNames.length})</div>
-            ${recordedNames.length ? recordedNames.map((nm) => {
-              const allowed = isSpellAllowed(nm);
-              const isAlways = alwaysSet.has(nm.toLowerCase());
-              const safeNm = JSON.stringify(nm).replace(/"/g, "&quot;");
-              return `<div class="row" style="align-items:center; justify-content:space-between; gap:8px; padding:5px 0; border-bottom:1px solid rgba(148,163,184,0.12);">
-                <div>
-                  <strong style="font-size:0.84rem; color:${allowed ? "#e2e8f0" : "#fca5a5"};">${esc(nm)}</strong>
-                  ${!allowed ? `<span class="badge warn" style="margin-left:6px;">Ineligible</span>` : (isAlways ? `<span class="badge info" style="margin-left:6px;">Always Prepped</span>` : "")}
-                </div>
-                ${!isAlways ? `<button type="button" class="btn" style="cursor:pointer; font-size:0.74rem; padding:3px 8px;" onclick="window.__removeSpellFromLists && window.__removeSpellFromLists(${safeNm});">Remove</button>` : ""}
-              </div>`;
-            }).join("") : `<div class="empty">No spells recorded yet</div>`}
-          </div>
-          <div style="padding:10px 12px; border-radius:8px; border:1px solid rgba(56,189,248,0.3); background:rgba(15,23,42,0.55);">
-            <div style="font-weight:700; font-size:0.86rem; color:#7dd3fc; margin-bottom:8px;">Missing / Eligible to Add (${eligiblePool.length})</div>
-            ${eligiblePool.length ? eligiblePool.map((nm) => {
-              const safeNm = JSON.stringify(nm).replace(/"/g, "&quot;");
-              return `<div class="row" style="align-items:center; justify-content:space-between; gap:8px; padding:5px 0; border-bottom:1px solid rgba(148,163,184,0.12);">
-                <strong style="font-size:0.84rem; color:#e2e8f0;">${esc(nm)}</strong>
-                <button type="button" class="btn" style="cursor:pointer; font-size:0.74rem; padding:3px 9px; background:rgba(16,185,129,0.18); color:#6ee7b7; border:1px solid rgba(52,211,153,0.5);" onclick="window.__addEligibleSpell && window.__addEligibleSpell(${safeNm});">Add</button>
-              </div>`;
-            }).join("") : `<div class="empty">All eligible spells in catalog are already recorded</div>`}
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
 function render() {
   if (!state.apDetailKey && typeof window !== "undefined" && window.location.hash.startsWith("#ap=")) {
     const hashKey = decodeURIComponent(window.location.hash.slice(4)).trim();
@@ -6137,8 +5746,6 @@ function render() {
     if (apOverlay) host.insertAdjacentHTML("beforeend", apOverlay);
     const entityPopup = renderEntityPopup();
     if (entityPopup) host.insertAdjacentHTML("beforeend", entityPopup);
-    const spellModal = renderSpellChoiceModal();
-    if (spellModal) host.insertAdjacentHTML("beforeend", spellModal);
   }
 }
 
