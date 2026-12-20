@@ -2783,7 +2783,10 @@ function renderDashboard() {
                     <div class="tile-sub" style="font-size:0.8rem; color:#fcd34d;">
                       <strong>Check Choices:</strong> ${esc(notes.join(" · "))}
                     </div>
-                    <button type="button" class="link-btn" style="font-size:0.78rem; padding:0;" onclick="state.charSubTab='spells'; render();">Open Spells →</button>
+                    <div class="row" style="gap:8px; align-items:center; flex-wrap:wrap;">
+                      <button type="button" class="btn" style="cursor:pointer; font-size:0.76rem; padding:4px 9px; background:rgba(56,189,248,0.16); color:#7dd3fc; border:1px solid rgba(56,189,248,0.45);" onclick="state.spellPickerOpen=true; render();">Add Spells</button>
+                      <button type="button" class="link-btn" style="font-size:0.78rem; padding:0;" onclick="state.charSubTab='spells'; render();">Open Spells →</button>
+                    </div>
                   </div>
                 </div>
               `;
@@ -5791,6 +5794,137 @@ function renderLevelUpPopup() {
   `;
 }
 
+function renderSpellPickerWindow() {
+  if (!state.spellPickerOpen || !state.detail || typeof state.detail !== "object" || !state.detail.character) return "";
+  const ch = state.detail.character;
+  const cid = state.detail.campaign?.campaign_id || state.selectedCampaignId || state.activeCampaignId;
+  if (!cid) return "";
+  const res = (ch.class_resources_json && typeof ch.class_resources_json === "object") ? ch.class_resources_json : {};
+  const clsL = String(ch.class_name || "").toLowerCase();
+  const subL = String(ch.subclass_name || "").toLowerCase();
+  const charLevel = Math.max(1, Number(ch.level || 1));
+  const intModNum = Math.floor((Number(ch.int_score ?? ch.base_int ?? 10) - 10) / 2);
+  const prepLimit = Number.isFinite(Number(res.prepared_spells_max)) && Number(res.prepared_spells_max) > 0
+    ? Number(res.prepared_spells_max)
+    : (clsL.includes("wizard") ? Math.max(1, charLevel + intModNum) : Math.max(2, charLevel + Math.max(0, intModNum)));
+  const knownMax = Number.isFinite(Number(res.known_spells_max)) && Number(res.known_spells_max) > 0
+    ? Number(res.known_spells_max)
+    : (subL.includes("eldritch knight") ? (charLevel >= 19 ? 13 : (charLevel >= 16 ? 11 : (charLevel >= 13 ? 10 : (charLevel >= 10 ? 7 : (charLevel >= 7 ? 5 : (charLevel >= 3 ? 3 : 0)))))) : 0);
+  const cantrips = Array.isArray(res.cantrips) ? res.cantrips.filter(Boolean) : [];
+  const prepared = Array.isArray(res.prepared_spells) ? res.prepared_spells.filter(Boolean) : [];
+  const spellbook = Array.isArray(res.spellbook_spells) ? res.spellbook_spells.filter(Boolean) : [];
+  const known = Array.isArray(res.known_spells) ? res.known_spells.filter(Boolean) : [];
+  const always = [
+    ...(Array.isArray(res.always_prepared_spells) ? res.always_prepared_spells : []),
+    ...(Array.isArray(res.permanently_prepared_spells) ? res.permanently_prepared_spells : []),
+    ...(Array.isArray(res.innate_spells) ? res.innate_spells : [])
+  ].filter(Boolean);
+  const recorded = Array.from(new Set([...cantrips, ...prepared, ...spellbook, ...known, ...always].map((s) => String(s).trim()).filter(Boolean)));
+  const recordedSet = new Set(recorded.map((s) => s.toLowerCase()));
+  const poolByClass = {
+    wizard: ["Ray of Frost", "Prestidigitation", "Mage Hand", "Minor Illusion", "Fire Bolt", "Shocking Grasp", "Booming Blade", "Shield", "Absorb Elements", "Magic Missile", "Find Familiar", "Detect Magic", "Feather Fall", "Misty Step", "Mirror Image", "Counterspell", "Dispel Magic", "Fireball", "Haste", "Fly", "Dimension Door", "Banishment", "Fire Shield"],
+    cleric: ["Sacred Flame", "Guidance", "Resistance", "Mending", "Bless", "Cure Wounds", "Healing Word", "Shield of Faith", "Spiritual Weapon", "Revivify", "Greater Restoration"],
+    druid: ["Druidcraft", "Guidance", "Resistance", "Thorn Whip", "Entangle", "Healing Word", "Pass without Trace", "Polymorph"],
+    bard: ["Vicious Mockery", "Mage Hand", "Prestidigitation", "Healing Word", "Faerie Fire", "Hypnotic Pattern", "Dimension Door"],
+    paladin: ["Bless", "Shield of Faith", "Cure Wounds", "Command", "Wrathful Smite", "Find Steed", "Revivify"],
+    ranger: ["Hunter's Mark", "Goodberry", "Cure Wounds", "Pass without Trace", "Spike Growth"],
+    sorcerer: ["Fire Bolt", "Ray of Frost", "Prestidigitation", "Mage Hand", "Shield", "Magic Missile", "Misty Step", "Fireball", "Counterspell", "Haste", "Polymorph"],
+    warlock: ["Eldritch Blast", "Mage Hand", "Prestidigitation", "Hex", "Armor of Agathys", "Hunger of Hadar", "Dimension Door"]
+  };
+  const key = subL.includes("eldritch knight") || subL.includes("arcane trickster")
+    ? "wizard"
+    : (Object.keys(poolByClass).find((k) => clsL.includes(k)) || "");
+  const isAllowed = (nm) => {
+    const low = String(nm || "").toLowerCase();
+    if (always.some((a) => String(a).toLowerCase() === low)) return true;
+    if (key && !poolByClass[key].some((p) => p.toLowerCase() === low)) return false;
+    if (subL.includes("eldritch knight")) {
+      return /\b(ray of frost|prestidigitation|mage hand|minor illusion|fire bolt|shocking grasp|booming blade|shield|absorb elements|magic missile|find familiar|misty step|mirror image|counterspell|dispel magic|fireball|haste|fly|dimension door|fire shield)\b/i.test(low);
+    }
+    return true;
+  };
+  const eligibleToAdd = (key ? poolByClass[key] : []).filter((nm) => !recordedSet.has(nm.toLowerCase()) && isAllowed(nm));
+  if (typeof window !== "undefined") {
+    window.__addClassSpell = async (nm) => {
+      const target = String(nm || "").trim();
+      if (!target || !isAllowed(target)) return;
+      const cur = (state.detail?.character?.class_resources_json && typeof state.detail.character.class_resources_json === "object")
+        ? state.detail.character.class_resources_json
+        : {};
+      const isCant = /\b(ray of frost|prestidigitation|mage hand|minor illusion|fire bolt|shocking grasp|booming blade|sacred flame|guidance|resistance|mending|druidcraft|vicious mockery|eldritch blast)\b/i.test(target);
+      const next = { ...cur };
+      if (isCant) {
+        next.cantrips = Array.from(new Set([...(Array.isArray(cur.cantrips) ? cur.cantrips : []), target]));
+      } else {
+        next.known_spells = Array.from(new Set([...(Array.isArray(cur.known_spells) ? cur.known_spells : []), target]));
+        const curPrep = Array.isArray(cur.prepared_spells) ? [...cur.prepared_spells] : [];
+        if (curPrep.length < prepLimit && !curPrep.some((s) => String(s).toLowerCase() === target.toLowerCase())) {
+          curPrep.push(target);
+          next.prepared_spells = curPrep;
+        }
+      }
+      state.detail.character.class_resources_json = next;
+      render();
+      try {
+        await fetch(`${API}/campaigns/${encodeURIComponent(cid)}/character`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ class_resources_json: next })
+        });
+      } catch (_) {}
+    };
+    window.__removeClassSpell = async (nm) => {
+      const low = String(nm || "").trim().toLowerCase();
+      if (!low) return;
+      const cur = (state.detail?.character?.class_resources_json && typeof state.detail.character.class_resources_json === "object")
+        ? state.detail.character.class_resources_json
+        : {};
+      const drop = (arr) => (Array.isArray(arr) ? arr : []).filter((s) => String(s).toLowerCase() !== low);
+      const next = { ...cur, cantrips: drop(cur.cantrips), prepared_spells: drop(cur.prepared_spells), spellbook_spells: drop(cur.spellbook_spells), known_spells: drop(cur.known_spells) };
+      state.detail.character.class_resources_json = next;
+      render();
+      try {
+        await fetch(`${API}/campaigns/${encodeURIComponent(cid)}/character`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ class_resources_json: next })
+        });
+      } catch (_) {}
+    };
+  }
+  const knownCount = known.length ? known.length : recorded.length;
+  return `
+    <div style="position:fixed; inset:0; z-index:999; background:rgba(7,9,14,0.84); backdrop-filter:blur(6px); overflow-y:auto; padding:24px 16px;" onclick="state.spellPickerOpen=false; render();">
+      <div class="card" style="max-width:740px; margin:24px auto; border:1px solid rgba(56,189,248,0.45); background:#111622;" onclick="event.stopPropagation();">
+        <div class="row" style="align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;">Add Spells — ${esc(ch.character_name || "Adventurer")}</h3>
+            <div class="tile-sub" style="margin-top:3px;">${knownMax ? `Known: ${knownCount}/${knownMax}` : `Recorded: ${recorded.length}`} · Prepared: ${prepared.length}/${prepLimit}</div>
+          </div>
+          <button type="button" class="btn" style="cursor:pointer;" onclick="state.spellPickerOpen=false; render();">Close</button>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:12px;">
+          <div style="padding:10px 12px; border-radius:8px; border:1px solid rgba(148,163,184,0.25); background:rgba(15,23,42,0.55);">
+            <div style="font-weight:700; font-size:0.85rem; margin-bottom:8px;">Known / Recorded (${recorded.length})</div>
+            ${recorded.length ? recorded.map((nm) => {
+              const safeNm = JSON.stringify(nm).replace(/"/g, "&quot;");
+              const ok = isAllowed(nm);
+              return `<div class="row" style="align-items:center; justify-content:space-between; gap:8px; padding:4px 0; border-bottom:1px solid rgba(148,163,184,0.12);"><span style="font-size:0.84rem; color:${ok ? "#e2e8f0" : "#fca5a5"};">${esc(nm)}${!ok ? " (Ineligible)" : ""}</span><button type="button" class="btn" style="cursor:pointer; font-size:0.74rem; padding:3px 8px;" onclick="window.__removeClassSpell(${safeNm});">Remove</button></div>`;
+            }).join("") : `<div class="empty">No spells recorded</div>`}
+          </div>
+          <div style="padding:10px 12px; border-radius:8px; border:1px solid rgba(56,189,248,0.3); background:rgba(15,23,42,0.55);">
+            <div style="font-weight:700; font-size:0.85rem; color:#7dd3fc; margin-bottom:8px;">Eligible to Add (${eligibleToAdd.length})</div>
+            ${eligibleToAdd.length ? eligibleToAdd.map((nm) => {
+              const safeNm = JSON.stringify(nm).replace(/"/g, "&quot;");
+              return `<div class="row" style="align-items:center; justify-content:space-between; gap:8px; padding:4px 0; border-bottom:1px solid rgba(148,163,184,0.12);"><span style="font-size:0.84rem;">${esc(nm)}</span><button type="button" class="btn" style="cursor:pointer; font-size:0.74rem; padding:3px 9px; background:rgba(16,185,129,0.18); color:#6ee7b7; border:1px solid rgba(52,211,153,0.5);" onclick="window.__addClassSpell(${safeNm});">Add</button></div>`;
+            }).join("") : `<div class="empty">No additional eligible spells in pool</div>`}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function render() {
   if (!state.apDetailKey && typeof window !== "undefined" && window.location.hash.startsWith("#ap=")) {
     const hashKey = decodeURIComponent(window.location.hash.slice(4)).trim();
@@ -5818,6 +5952,8 @@ function render() {
     if (apOverlay) host.insertAdjacentHTML("beforeend", apOverlay);
     const entityPopup = renderEntityPopup();
     if (entityPopup) host.insertAdjacentHTML("beforeend", entityPopup);
+    const spellPicker = renderSpellPickerWindow();
+    if (spellPicker) host.insertAdjacentHTML("beforeend", spellPicker);
   }
 }
 
