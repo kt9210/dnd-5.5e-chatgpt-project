@@ -2613,6 +2613,11 @@ function renderDashboard() {
         );
         const allNames = Array.from(new Set([...cantrips, ...prepared, ...spellbook, ...knownSpells, ...Array.from(alwaysPrepared)].map((s) => String(s || "").trim()).filter(Boolean)));
         const activeSpellFilter = state.spellFilterTab || "all";
+        const slotsByLevel = new Map();
+        for (const sl of slotRows) {
+          const m = String(sl.label || "").match(/(\d+)/);
+          if (m) slotsByLevel.set(Number(m[1]), sl);
+        }
         const getSpellRecord = (name) => {
           const key = name.toLowerCase();
           const meta = spellMeta[key];
@@ -2626,7 +2631,18 @@ function renderDashboard() {
           const levelNum = isCantrip ? 0 : (levelLabel.match(/(\d+)/) ? Number(levelLabel.match(/(\d+)/)[1]) : 99);
           const schoolLabel = meta?.school || (presetHit?.tag_label ? String(presetHit.tag_label).split("·")[0].trim() : "Arcane");
           const summary = meta?.summary || presetHit?.summary || "Prepared or recorded arcane spell.";
-          return { name, isCantrip, isAlwaysPrepared, isPrepared, inBook, levelLabel, levelNum, schoolLabel, summary };
+          let hasSlotsRemaining = true;
+          if (!isCantrip && levelNum >= 1 && levelNum < 99 && slotsByLevel.size) {
+            const directSlot = slotsByLevel.get(levelNum);
+            if (directSlot) {
+              hasSlotsRemaining = directSlot.cur > 0;
+            } else {
+              const higherAvailable = Array.from(slotsByLevel.entries()).some(([l, s]) => l >= levelNum && s.cur > 0);
+              hasSlotsRemaining = higherAvailable;
+            }
+          }
+          const isOutOfSlots = isPrepared && !isCantrip && !hasSlotsRemaining;
+          return { name, isCantrip, isAlwaysPrepared, isPrepared, inBook, levelLabel, levelNum, schoolLabel, summary, isOutOfSlots };
         };
         const spellRecords = allNames.map(getSpellRecord).sort((a, b) => a.levelNum - b.levelNum || a.name.localeCompare(b.name));
         const distinctLevels = Array.from(new Set(spellRecords.map((s) => s.levelNum))).sort((a, b) => a - b);
@@ -2764,12 +2780,13 @@ function renderDashboard() {
                 </div>
                 ${preparedSpellsList.length
                   ? preparedSpellsList.map((sp) => `
-                    <div style="margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid rgba(134,239,172,0.14);">
+                    <div style="margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid rgba(134,239,172,0.14); ${sp.isOutOfSlots ? "opacity:0.48; filter:grayscale(0.65);" : ""}">
                       <div class="row" style="align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
                         <div class="row" style="align-items:center; gap:6px; flex-wrap:wrap;">
                           <strong>${esc(sp.name)}</strong>
                           <span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);">${esc(sp.levelLabel)}</span>
                           <span class="badge">${esc(sp.schoolLabel)}</span>
+                          ${sp.isOutOfSlots ? '<span class="badge warn">No Slots Left</span>' : ""}
                         </div>
                         ${renderSpellCheckbox(sp)}
                       </div>
