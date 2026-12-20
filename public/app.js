@@ -4175,7 +4175,17 @@ function renderDashboard() {
     const unresolvedSaves = saves.filter((s) => s.resolved === false);
     const isHighlightsTab = state.activeTab === "highlights";
     const activeLogFilter = isHighlightsTab ? "highlights" : (state.logFilterTab || "all");
-    const logTypeMeta = (rawType) => {
+    const isLevelUpEntry = (l) => {
+      const t = String(l?.event_type || "").toLowerCase().trim();
+      if (t === "level_up" || t.includes("level_up") || t.includes("milestone") || t.includes("advanc")) return true;
+      const det = (l?.details_json && typeof l.details_json === "object") ? l.details_json : {};
+      return Boolean(det.level_up || det.to_level || det.hp_gain || det.asi_summary);
+    };
+    const logTypeMeta = (lOrType) => {
+      const rawType = typeof lOrType === "string" ? lOrType : (lOrType?.event_type || "event");
+      if (typeof lOrType === "object" && lOrType !== null && isLevelUpEntry(lOrType)) {
+        return { key: "progression", label: "Milestone", border: "rgba(245,158,11,0.55)", bg: "rgba(245,158,11,0.14)", text: "#fcd34d", dot: "#f59e0b" };
+      }
       const t = String(rawType || "event").toLowerCase();
       if (t.includes("combat") || t.includes("battle") || t.includes("fight")) {
         return { key: "combat", label: "Combat", border: "rgba(239,68,68,0.55)", bg: "rgba(239,68,68,0.14)", text: "#fca5a5", dot: "#ef4444" };
@@ -4216,7 +4226,7 @@ function renderDashboard() {
       .sort(compareChronologicalLogs);
     const enrichedLogs = (isHighlightsTab ? diaryLogs : sessionMinorLogs).map((l) => ({
       ...l,
-      meta: logTypeMeta(l.event_type)
+      meta: logTypeMeta(l)
     }));
     const filteredLogs = isHighlightsTab
       ? enrichedLogs
