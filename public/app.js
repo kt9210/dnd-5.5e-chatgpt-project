@@ -2810,6 +2810,39 @@ function renderDashboard() {
               const isKnownCaster = subLower.includes("eldritch knight") || subLower.includes("arcane trickster") || clsLower.includes("sorcerer") || clsLower.includes("bard") || clsLower.includes("warlock") || clsLower.includes("ranger");
               const prepLimit = (isKnownCaster && knownMax > 0) ? Math.min(rawPrepLimit, knownMax) : rawPrepLimit;
               const recordedUnion = new Set([...cantripsList, ...preparedList, ...spellbookList, ...knownList, ...alwaysList].map((s) => String(s || "").trim().toLowerCase()).filter(Boolean));
+              const cantripSet = new Set(cantripsList.map((s) => String(s || "").trim().toLowerCase()));
+              const leveledKnownList = knownList.length
+                ? knownList.filter((s) => !cantripSet.has(String(s || "").trim().toLowerCase()))
+                : Array.from(recordedUnion).filter((s) => !cantripSet.has(s) && !/\b(ray of frost|prestidigitation|mage hand|minor illusion|fire bolt|shocking grasp|booming blade|green-flame blade|sacred flame|guidance|resistance|mending|druidcraft|vicious mockery|eldritch blast)\b/i.test(s));
+              const leveledKnownCount = leveledKnownList.length;
+              const classAllowedMap = {
+                wizard: /\b(ray of frost|prestidigitation|mage hand|minor illusion|fire bolt|chill touch|shocking grasp|booming blade|green-flame blade|shield|absorb elements|magic missile|find familiar|detect magic|identify|feather fall|expeditious retreat|silvery barbs|misty step|mirror image|hold person|web|shatter|knock|arcane lock|flaming sphere|scorching ray|see invisibility|counterspell|dispel magic|fireball|haste|fly|hypnotic pattern|blink|glyph of warding|slow|dimension door|banishment|fire shield|greater invisibility|stoneskin|polymorph|wall of fire|wall of force|synaptic static|telekinesis|scrying|chain lightning|disintegrate|contingency|globe of invulnerability|forcecage|teleport|simulacrum|reverse gravity|maze|mind blank|clone|demiplane|wish|meteor swarm|true polymorph|foresight|astral projection|imprisonment|gate|shapechange)\b/i,
+                cleric: /\b(sacred flame|thaumaturgy|guidance|resistance|mending|bless|cure wounds|healing word|shield of faith|spiritual weapon|revivify|greater restoration|divination)\b/i,
+                druid: /\b(druidcraft|guidance|resistance|thorn whip|entangle|healing word|pass without trace|polymorph)\b/i,
+                bard: /\b(vicious mockery|mage hand|prestidigitation|healing word|faerie fire|hypnotic pattern|dimension door)\b/i,
+                paladin: /\b(bless|shield of faith|cure wounds|command|wrathful smite|find steed|revivify)\b/i,
+                ranger: /\b(hunter's mark|goodberry|cure wounds|pass without trace|spike growth)\b/i,
+                sorcerer: /\b(fire bolt|ray of frost|prestidigitation|mage hand|shield|magic missile|misty step|fireball|counterspell|haste|polymorph|wish)\b/i,
+                warlock: /\b(eldritch blast|mage hand|prestidigitation|hex|armor of agathys|hunger of hadar|dimension door|forcecage)\b/i
+              };
+              const listKey = subLower.includes("eldritch knight") || subLower.includes("arcane trickster")
+                ? "wizard"
+                : (Object.keys(classAllowedMap).find((k) => clsLower.includes(k)) || "");
+              const alwaysSet = new Set(alwaysList.map((s) => String(s || "").trim().toLowerCase()));
+              const featSpells = (res.feature_spells && typeof res.feature_spells === "object") ? res.feature_spells : {};
+              const isEligibleForClass = (nm) => {
+                const key = String(nm || "").trim().toLowerCase();
+                if (!key) return false;
+                if (alwaysSet.has(key) || Boolean(featSpells[key])) return true;
+                if (!listKey || !classAllowedMap[listKey].test(key)) return false;
+                if (subLower.includes("eldritch knight")) {
+                  const isFreePick = /\b(find familiar|misty step|counterspell|dimension door|haste|fly|greater invisibility|see invisibility|mirror image)\b/i.test(key);
+                  const isAbjOrEvo = /\b(shield|absorb elements|mage armor|alarm|protection from evil and good|snare|counterspell|dispel magic|glyph of warding|fire shield|stoneskin|globe of invulnerability|fire bolt|ray of frost|shocking grasp|magic missile|burning hands|chromatic orb|thunderwave|witch bolt|shatter|scorching ray|flaming sphere|fireball|lightning bolt|wall of fire|contingency)\b/i.test(key);
+                  const isCantrip = /\b(prestidigitation|mage hand|minor illusion|fire bolt|ray of frost|shocking grasp|booming blade|green-flame blade)\b/i.test(key);
+                  return isCantrip || isFreePick || isAbjOrEvo;
+                }
+                return true;
+              };
               const ineligibleList = Array.from(recordedUnion).filter((nm) => !isEligibleForClass(nm));
               const notes = [];
               if (isSpellcaster) {
