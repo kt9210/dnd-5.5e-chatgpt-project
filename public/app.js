@@ -2372,20 +2372,20 @@ function renderDashboard() {
     const invCategoryTabs = [
       ["all", "All"],
       ["gear", "Gear"],
+      ["arcane", "Arcane"],
       ["weapon", "Weapons"],
       ["armor", "Armor"],
       ["consumable", "Consumables"],
-      ["spell_component", "Spell Components"],
       ["quest_item", "Quest Items"],
       ["special", "Special"]
     ];
     const normalizeInvCat = (catRaw) => {
       const cat = String(catRaw || "adventuring gear").toLowerCase().trim();
-      if (cat === "gear" || cat === "adventuring gear" || cat === "spell_focus" || cat === "arcane focus" || cat === "arcane_tome" || cat === "adventuring_pack" || cat === "equipment pack") return "gear";
+      if (cat === "arcane" || cat === "spell_focus" || cat === "arcane focus" || cat === "arcane_tome" || cat === "spellbook" || cat === "spell_component" || cat === "spell components" || cat === "component" || cat === "wand" || cat === "staff" || cat === "rod" || cat === "scroll") return "arcane";
+      if (cat === "gear" || cat === "adventuring gear" || cat === "adventuring_pack" || cat === "equipment pack") return "gear";
       if (cat === "weapon" || cat === "weapons") return "weapon";
       if (cat === "armor") return "armor";
-      if (cat === "consumable" || cat === "potion" || cat === "scroll" || cat === "wondrous item") return "consumable";
-      if (cat === "spell_component" || cat === "spell components" || cat === "component") return "spell_component";
+      if (cat === "consumable" || cat === "potion" || cat === "wondrous item") return "consumable";
       if (cat === "quest_item" || cat === "quest items") return "quest_item";
       if (cat === "special" || cat === "other gear" || cat === "document" || cat === "charter" || cat === "contract" || cat === "permit" || cat === "key_item") return "special";
       if (cat === "currency") return "currency";
@@ -2483,7 +2483,7 @@ function renderDashboard() {
               weapon: "border-color:rgba(239,68,68,0.55); color:#fca5a5; background:rgba(239,68,68,0.12);",
               armor: "border-color:rgba(59,130,246,0.55); color:#93c5fd; background:rgba(59,130,246,0.12);",
               consumable: "border-color:rgba(34,197,94,0.55); color:#86efac; background:rgba(34,197,94,0.12);",
-              spell_component: "border-color:rgba(168,85,247,0.55); color:#d8b4fe; background:rgba(168,85,247,0.12);",
+              arcane: "border-color:rgba(168,85,247,0.55); color:#d8b4fe; background:rgba(168,85,247,0.12);",
               quest_item: "border-color:rgba(245,158,11,0.6); color:#fcd34d; background:rgba(245,158,11,0.14);",
               special: "border-color:rgba(20,184,166,0.6); color:#5eead4; background:rgba(20,184,166,0.14);",
               currency: "border-color:rgba(234,179,8,0.6); color:#fde047; background:rgba(234,179,8,0.14);",
@@ -2526,7 +2526,7 @@ function renderDashboard() {
                 if (cat === "weapon") return "background:rgba(239,68,68,0.16); color:#fca5a5; border:1px solid rgba(239,68,68,0.4);";
                 if (cat === "armor") return "background:rgba(59,130,246,0.16); color:#93c5fd; border:1px solid rgba(59,130,246,0.4);";
                 if (cat === "consumable") return "background:rgba(34,197,94,0.16); color:#86efac; border:1px solid rgba(34,197,94,0.4);";
-                if (cat === "spell_component") return "background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);";
+                if (cat === "arcane") return "background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);";
                 if (cat === "quest_item") return "background:rgba(245,158,11,0.18); color:#fcd34d; border:1px solid rgba(245,158,11,0.45);";
                 if (cat === "special") return "background:rgba(20,184,166,0.18); color:#5eead4; border:1px solid rgba(20,184,166,0.45);";
                 if (cat === "currency") return "background:rgba(234,179,8,0.18); color:#fde047; border:1px solid rgba(234,179,8,0.45);";
