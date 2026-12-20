@@ -2805,13 +2805,47 @@ function renderDashboard() {
           "ray of frost": { level: "Cantrip", school: "Evocation", summary: "Ranged spell attack (60 ft) for 1d8 cold damage and -10 ft speed until your next turn." },
           "prestidigitation": { level: "Cantrip", school: "Transmutation", summary: "Minor utility tricks: clean/soil objects, chill/warm/flavor, spark or snuff small flames, or brief illusions." },
           "mage hand": { level: "Cantrip", school: "Conjuration", summary: "Spectral hand (30 ft) to manipulate objects, open unlocked doors, or stow gear as an action." },
+          "minor illusion": { level: "Cantrip", school: "Illusion", summary: "Create a sound or static image (30 ft) for 1 minute; Investigation check vs. spell save DC reveals it." },
+          "fire bolt": { level: "Cantrip", school: "Evocation", summary: "Ranged spell attack (120 ft) for 1d10 fire damage; ignites unattended flammable objects." },
+          "shocking grasp": { level: "Cantrip", school: "Evocation", summary: "Melee spell attack (advantage on metal armor) for 1d8 lightning damage and denies opportunity attacks." },
+          "booming blade": { level: "Cantrip", school: "Evocation", summary: "Melee weapon attack sheathing the blade in thunder; target takes 1d8 thunder if it willingly moves 5+ ft." },
+          "green-flame blade": { level: "Cantrip", school: "Evocation", summary: "Melee weapon attack that leaps arc-fire to a second creature within 5 ft for spellcasting-mod fire damage." },
+          "sacred flame": { level: "Cantrip", school: "Evocation", summary: "DEX save (60 ft) for 1d8 radiant damage; ignores cover and benefits from no bonus on AC." },
+          "guidance": { level: "Cantrip", school: "Divination", summary: "Touch a willing creature to add 1d4 to one ability check before the spell ends (Concentration)." },
+          "resistance": { level: "Cantrip", school: "Abjuration", summary: "Touch a willing creature to add 1d4 to one saving throw before the spell ends (Concentration)." },
+          "mending": { level: "Cantrip", school: "Transmutation", summary: "Repairs a single break or tear in an object up to 1 ft across (1-minute casting time)." },
+          "druidcraft": { level: "Cantrip", school: "Transmutation", summary: "Minor nature effects: predict weather, sprout a blossom, snuff a flame, or create a sensory puff." },
+          "vicious mockery": { level: "Cantrip", school: "Enchantment", summary: "WIS save (60 ft) for 1d4 psychic damage and disadvantage on the target's next attack roll." },
+          "eldritch blast": { level: "Cantrip", school: "Evocation", summary: "Ranged spell attack (120 ft) for 1d10 force damage; fires extra beams at levels 5, 11, and 17." },
           "shield": { level: "Level 1", school: "Abjuration", summary: "Reaction (+5 AC until start of next turn, including against the triggering hit; negates Magic Missile)." },
+          "absorb elements": { level: "Level 1", school: "Abjuration", summary: "Reaction for resistance to triggering elemental damage plus +1d6 matching damage on next melee hit." },
           "magic missile": { level: "Level 1", school: "Evocation", summary: "Three darts (1d4 + 1 force each) that automatically hit chosen targets within 120 ft." },
+          "find familiar": { level: "Level 1", school: "Conjuration", summary: "Summon a spirit familiar (ritual) to scout, deliver touch spells, or grant Help on checks." },
           "detect magic": { level: "Level 1", school: "Divination", summary: "Sense active magic within 30 ft; ritual-castable to avoid burning a slot." },
           "comprehend languages": { level: "Level 1", school: "Divination", summary: "Understand literal spoken and written languages for 1 hour; ritual-castable." },
           "feather fall": { level: "Level 1", school: "Transmutation", summary: "Reaction to slow up to 5 falling creatures (60 ft) so they take no fall damage." },
+          "bless": { level: "Level 1", school: "Enchantment", summary: "Up to 3 creatures add 1d4 to attack rolls and saving throws for 1 minute (Concentration)." },
+          "cure wounds": { level: "Level 1", school: "Abjuration", summary: "Touch restoration healing 2d8 + spellcasting modifier HP (5.5e base)." },
+          "healing word": { level: "Level 1", school: "Abjuration", summary: "Bonus action (60 ft) healing 2d4 + spellcasting modifier HP (5.5e base)." },
+          "shield of faith": { level: "Level 1", school: "Abjuration", summary: "Bonus action (60 ft) granting +2 AC for 10 minutes (Concentration)." },
+          "hunter's mark": { level: "Level 1", school: "Divination", summary: "Bonus action mark (90 ft) dealing +1d6 force damage on weapon hits (Concentration)." },
+          "hex": { level: "Level 1", school: "Enchantment", summary: "Bonus action curse (90 ft) adding +1d6 necrotic damage on attacks and disadvantage on one check." },
           "misty step": { level: "Level 2", school: "Conjuration", summary: "Bonus action teleport up to 30 ft to an unoccupied space you can see." },
-          "scorching ray": { level: "Level 2", school: "Evocation", summary: "Three ranged spell attacks (2d6 fire damage each) against one or multiple targets within 120 ft." }
+          "mirror image": { level: "Level 2", school: "Illusion", summary: "Three illusory duplicates distract attacks (d20 roll 6+/8+/11+ redirects hit to a duplicate)." },
+          "scorching ray": { level: "Level 2", school: "Evocation", summary: "Three ranged spell attacks (2d6 fire damage each) against one or multiple targets within 120 ft." },
+          "spiritual weapon": { level: "Level 2", school: "Evocation", summary: "Bonus action spectral force weapon (60 ft) attacking for 1d8 + spellcasting modifier damage." },
+          "counterspell": { level: "Level 3", school: "Abjuration", summary: "Reaction (60 ft) to disrupt a spell cast with a slot; CON save vs. DC or counter check." },
+          "dispel magic": { level: "Level 3", school: "Abjuration", summary: "End spells of 3rd level or lower on a target (120 ft); ability check for higher-level spells." },
+          "fireball": { level: "Level 3", school: "Evocation", summary: "20-ft radius sphere (150 ft); DEX save or 8d6 fire damage (half on save)." },
+          "haste": { level: "Level 3", school: "Transmutation", summary: "Willing ally gains +2 AC, advantage on DEX saves, doubled speed, and one extra weapon/Dash/Hide action." },
+          "fly": { level: "Level 3", school: "Transmutation", summary: "Touch grants 60-ft fly speed for 10 minutes (Concentration)." },
+          "revivify": { level: "Level 3", school: "Necromancy", summary: "Return a creature that died within 1 minute to life with 1 HP (300 gp diamond consumed)." },
+          "dimension door": { level: "Level 4", school: "Conjuration", summary: "Teleport yourself and one willing ally up to 500 ft; no sightline required." },
+          "banishment": { level: "Level 4", school: "Abjuration", summary: "CHA save (30 ft) to banish a creature to a harmless demiplane for 1 minute (Concentration)." },
+          "fire shield": { level: "Level 4", school: "Evocation", summary: "Warm/chill shield granting resistance to cold/fire and 2d8 retaliatory damage to melee attackers." },
+          "polymorph": { level: "Level 4", school: "Transmutation", summary: "Transform a creature into a Beast of CR <= level/target for up to 1 hour (Concentration)." },
+          "steel wind strike": { level: "Level 5", school: "Conjuration", summary: "Melee spell attacks against up to 5 creatures (500 ft) for 6d10 force damage each, then teleport." },
+          "greater restoration": { level: "Level 5", school: "Abjuration", summary: "End charm, petrification, curse, max-HP reduction, or 1 level of exhaustion (100 gp diamond dust)." }
         };
         const catalogSpells = Array.isArray(state.presets?.preset_spells_and_gear)
           ? state.presets.preset_spells_and_gear.filter((p) => String(p?.entry_type || "").toLowerCase() === "spell")
@@ -2882,7 +2916,7 @@ function renderDashboard() {
             ? 0
             : (levelLabel.match(/(\d+)/) ? Number(levelLabel.match(/(\d+)/)[1]) : (knownLevelNum || 99));
           const schoolLabel = meta?.school || (presetHit?.tag_label ? String(presetHit.tag_label).split("·")[0].trim() : "Arcane");
-          const summary = meta?.summary || presetHit?.summary || "Prepared or recorded arcane spell.";
+          const summary = meta?.summary || presetHit?.summary || `${name} (${levelLabel} ${schoolLabel} spell — check rulebook/GM ruling for exact casting & dice effects).`;
           let hasSlotsRemaining = true;
           if (!isCantrip && levelNum >= 1 && levelNum < 99 && slotsByLevel.size) {
             const directSlot = slotsByLevel.get(levelNum);
@@ -5822,14 +5856,21 @@ function renderSpellPickerWindow() {
   const recorded = Array.from(new Set([...cantrips, ...prepared, ...spellbook, ...known, ...always].map((s) => String(s).trim()).filter(Boolean)));
   const recordedSet = new Set(recorded.map((s) => s.toLowerCase()));
   const poolByClass = {
-    wizard: ["Ray of Frost", "Prestidigitation", "Mage Hand", "Minor Illusion", "Fire Bolt", "Shocking Grasp", "Booming Blade", "Shield", "Absorb Elements", "Magic Missile", "Find Familiar", "Detect Magic", "Feather Fall", "Misty Step", "Mirror Image", "Counterspell", "Dispel Magic", "Fireball", "Haste", "Fly", "Dimension Door", "Banishment", "Fire Shield"],
+    wizard: [
+      "Ray of Frost", "Prestidigitation", "Mage Hand", "Minor Illusion", "Fire Bolt", "Shocking Grasp", "Booming Blade", "Green-Flame Blade",
+      "Shield", "Absorb Elements", "Magic Missile", "Find Familiar", "Detect Magic", "Comprehend Languages", "Feather Fall",
+      "Misty Step", "Mirror Image", "Scorching Ray",
+      "Counterspell", "Dispel Magic", "Fireball", "Haste", "Fly",
+      "Dimension Door", "Banishment", "Fire Shield", "Polymorph",
+      "Steel Wind Strike"
+    ],
     cleric: ["Sacred Flame", "Guidance", "Resistance", "Mending", "Bless", "Cure Wounds", "Healing Word", "Shield of Faith", "Spiritual Weapon", "Revivify", "Greater Restoration"],
-    druid: ["Druidcraft", "Guidance", "Resistance", "Thorn Whip", "Entangle", "Healing Word", "Pass without Trace", "Polymorph"],
-    bard: ["Vicious Mockery", "Mage Hand", "Prestidigitation", "Healing Word", "Faerie Fire", "Hypnotic Pattern", "Dimension Door"],
-    paladin: ["Bless", "Shield of Faith", "Cure Wounds", "Command", "Wrathful Smite", "Find Steed", "Revivify"],
-    ranger: ["Hunter's Mark", "Goodberry", "Cure Wounds", "Pass without Trace", "Spike Growth"],
-    sorcerer: ["Fire Bolt", "Ray of Frost", "Prestidigitation", "Mage Hand", "Shield", "Magic Missile", "Misty Step", "Fireball", "Counterspell", "Haste", "Polymorph"],
-    warlock: ["Eldritch Blast", "Mage Hand", "Prestidigitation", "Hex", "Armor of Agathys", "Hunger of Hadar", "Dimension Door"]
+    druid: ["Druidcraft", "Guidance", "Resistance", "Mending", "Cure Wounds", "Healing Word", "Polymorph"],
+    bard: ["Prestidigitation", "Mage Hand", "Minor Illusion", "Vicious Mockery", "Healing Word", "Cure Wounds", "Dispel Magic", "Dimension Door", "Polymorph"],
+    paladin: ["Bless", "Shield of Faith", "Cure Wounds", "Revivify", "Dispel Magic", "Greater Restoration"],
+    ranger: ["Cure Wounds", "Detect Magic", "Revivify", "Greater Restoration"],
+    sorcerer: ["Fire Bolt", "Ray of Frost", "Prestidigitation", "Mage Hand", "Minor Illusion", "Shocking Grasp", "Shield", "Absorb Elements", "Magic Missile", "Feather Fall", "Misty Step", "Mirror Image", "Scorching Ray", "Counterspell", "Dispel Magic", "Fireball", "Haste", "Fly", "Dimension Door", "Banishment", "Polymorph"],
+    warlock: ["Eldritch Blast", "Mage Hand", "Prestidigitation", "Minor Illusion", "Misty Step", "Counterspell", "Dispel Magic", "Dimension Door", "Banishment"]
   };
   const key = subL.includes("eldritch knight") || subL.includes("arcane trickster")
     ? "wizard"
@@ -5839,11 +5880,16 @@ function renderSpellPickerWindow() {
     if (always.some((a) => String(a).toLowerCase() === low)) return true;
     if (key && !poolByClass[key].some((p) => p.toLowerCase() === low)) return false;
     if (subL.includes("eldritch knight")) {
-      return /\b(ray of frost|prestidigitation|mage hand|minor illusion|fire bolt|shocking grasp|booming blade|shield|absorb elements|magic missile|find familiar|misty step|mirror image|counterspell|dispel magic|fireball|haste|fly|dimension door|fire shield)\b/i.test(low);
+      return /\b(ray of frost|prestidigitation|mage hand|minor illusion|fire bolt|shocking grasp|booming blade|green-flame blade|shield|absorb elements|magic missile|find familiar|misty step|mirror image|scorching ray|counterspell|dispel magic|fireball|haste|fly|dimension door|banishment|fire shield)\b/i.test(low);
     }
     return true;
   };
-  const eligibleToAdd = (key ? poolByClass[key] : []).filter((nm) => !recordedSet.has(nm.toLowerCase()) && isAllowed(nm));
+  const catalogExtra = (Array.isArray(state.presets?.preset_spells_and_gear) ? state.presets.preset_spells_and_gear : [])
+    .filter((p) => String(p?.entry_type || "").toLowerCase() === "spell")
+    .map((p) => String(p?.display_name || "").trim())
+    .filter(Boolean);
+  const combinedPool = Array.from(new Set([...(key ? poolByClass[key] : []), ...catalogExtra]));
+  const eligibleToAdd = combinedPool.filter((nm) => !recordedSet.has(nm.toLowerCase()) && isAllowed(nm));
   if (typeof window !== "undefined") {
     window.__addClassSpell = async (nm) => {
       const target = String(nm || "").trim();
