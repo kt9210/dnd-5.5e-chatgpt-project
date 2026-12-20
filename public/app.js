@@ -594,7 +594,6 @@ async function commitLevelUp(campaignId, payload) {
     }
     state.levelUpModalOpen = false;
     state.levelUpBannerVisible = false;
-    state.levelUpSimPreview = null;
     state.levelUpStep = 1;
     await loadCampaign(campaignId, "dashboard");
   } catch (err) {
@@ -1207,9 +1206,7 @@ function renderTileGroup(title, list) {
       c.level_up_pending ||
       c.pending_level_up ||
       c.level_up_available ||
-      resFlag ||
-      (state.levelUpSimPreview && state.levelUpSimPreview.campaignId === c.campaign_id) ||
-      (state.levelUpBannerVisible && state.campaignId === c.campaign_id)
+      resFlag
     );
     const nextLvl = (Number(c.character_level) || 1) + 1;
     const levelUpBubbleHtml = hasLevelUpBubble
@@ -2407,12 +2404,10 @@ function renderDashboard() {
       ? conditions.map((cd) => typeof cd === "string" ? cd : cd?.name || "Condition").join(", ")
       : "None";
 
-    const simPreview = state.levelUpSimPreview || null;
-    const simLevel = simPreview ? simPreview.newLevel : (ch.level || 1);
-    const simMaxHp = simPreview ? simPreview.newMaxHp : (ch.max_hp ?? 0);
-    const simCurrentHp = simPreview ? simPreview.newCurrentHp : (ch.current_hp ?? 0);
-    const simSlotsObj = simPreview ? simPreview.newSpellSlots : slotsObj;
-    const activeSlotEntries = Object.entries(simSlotsObj || {})
+    const sheetLevel = ch.level || 1;
+    const sheetMaxHp = ch.max_hp ?? 0;
+    const sheetCurrentHp = ch.current_hp ?? 0;
+    const activeSlotEntries = Object.entries(slotsObj || {})
       .map(([k, v]) => {
         const lvlMatch = String(k).match(/(\d+)/);
         const shortLabel = lvlMatch ? `L${lvlMatch[1]}` : String(k).replace(/_/g, " ");
@@ -2694,9 +2689,9 @@ function renderDashboard() {
         <div class="row" style="align-items:flex-start; gap:14px;">
           ${renderArtThumb(ch.character_image_url, ch.character_name || "PC", "pc", "lg", ch.character_image_key || "")}
           <div style="min-width:0; flex:1;">
-            <h3 style="margin:0;">${esc(ch.character_name || "Unnamed Adventurer")} - ${esc([ch.subclass_name, ch.class_name].filter(Boolean).join(" ") || "Adventurer")} - Lv.${esc(simLevel)} ${simPreview ? '<span class="badge warn">Simulated Preview</span>' : ""} <span class="badge">${esc(c.status || "active")}</span> ${c.is_locked ? '<span class="badge ok">Locked</span>' : '<span class="badge warn">Draft</span>'}</h3>
+            <h3 style="margin:0;">${esc(ch.character_name || "Unnamed Adventurer")} - ${esc([ch.subclass_name, ch.class_name].filter(Boolean).join(" ") || "Adventurer")} - Lv.${esc(sheetLevel)} <span class="badge">${esc(c.status || "active")}</span> ${c.is_locked ? '<span class="badge ok">Locked</span>' : '<span class="badge warn">Draft</span>'}</h3>
             <div style="margin-top:8px;">
-              HP <strong>${esc(simCurrentHp)}/${esc(simMaxHp)}</strong> (Temp ${esc(ch.temp_hp ?? 0)}) · Spell Slots: ${activeSlotSummaryHtml}${conditions.length ? ` · Conditions: <span class="badge warn">${esc(condSummary)}</span>` : ""}
+              HP <strong>${esc(sheetCurrentHp)}/${esc(sheetMaxHp)}</strong> (Temp ${esc(ch.temp_hp ?? 0)}) · Spell Slots: ${activeSlotSummaryHtml}${conditions.length ? ` · Conditions: <span class="badge warn">${esc(condSummary)}</span>` : ""}
             </div>
             <div class="tile-sub" style="margin-top:4px;">
               <strong style="color:#d4a017;">${esc(totalGp.toFixed(0))} GP</strong> · <strong style="color:#94a3b8;">${esc(totalSp)} SP</strong> · <strong style="color:#b45309;">${esc(totalCp)} CP</strong>
