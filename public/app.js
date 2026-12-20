@@ -2663,13 +2663,35 @@ function renderDashboard() {
         </div>
       </button>
       <div class="card">
-        <h3>Current Quest</h3>
-        ${quests.length
-          ? quests.slice(0, 2).map((q) => {
-              const titleHtml = `<button type="button" class="link-btn" onclick="state.questReturnTab='main'; state.focusQuestId='${esc(q.id)}'; state.activeTab='quests'; render();"><strong>${esc(q.title)}</strong></button>`;
-              return `<div style="margin-bottom:4px;">${titleHtml} (${esc(q.progress_current)}/${esc(q.progress_max)}) — <span class="badge">${esc(q.status)}</span>${q.notes ? `<div class="tile-sub">${esc(q.notes)}</div>` : ""}</div>`;
-            }).join("")
-          : '<div class="empty">No active quest yet</div>'}
+        <h3>Current Quests</h3>
+        ${(() => {
+          if (!quests.length) return '<div class="empty">No active quest yet</div>';
+          const classifyMainSide = (q) => {
+            const explicit = String(q.quest_type || q.kind || q.category || q.tier || "").toLowerCase();
+            if (explicit.includes("main") || explicit.includes("primary") || explicit.includes("story")) return "main";
+            if (explicit.includes("side") || explicit.includes("secondary") || explicit.includes("optional")) return "side";
+            const hay = `${q.title || ""} ${q.notes || ""}`.toLowerCase();
+            if (/\b(main quest|primary|charter|manifest|truce|lockdown|drift)\b/.test(hay)) return "main";
+            if (/\b(side quest|errand|favor|beacon|relight|delivery|smuggl)\b/.test(hay)) return "side";
+            return "";
+          };
+          const mainQuests = quests.filter((q) => classifyMainSide(q) === "main");
+          const sideQuests = quests.filter((q) => classifyMainSide(q) === "side");
+          const otherQuests = quests.filter((q) => !classifyMainSide(q));
+          const leftList = mainQuests.length ? mainQuests : otherQuests.slice(0, 1);
+          const rightList = sideQuests.length ? sideQuests : otherQuests.slice(mainQuests.length ? 0 : 1);
+          const renderCol = (colTitle, accentHex, items) => `
+            <div style="flex:1; min-width:260px; padding:10px 12px; border-radius:10px; border:1px solid rgba(148,163,184,0.2); border-left:3px solid ${accentHex}; background:rgba(15,23,42,0.45);">
+              <div style="font-weight:700; color:${accentHex}; margin-bottom:8px;">${esc(colTitle)} (${items.length})</div>
+              ${items.length ? items.slice(0, 3).map((q) => {
+                const titleHtml = `<button type="button" class="link-btn" style="color:#e2e8f0;" onclick="state.questReturnTab='main'; state.focusQuestId='${esc(q.id)}'; state.activeTab='quests'; render();"><strong>${esc(q.title)}</strong></button>`;
+                const hasClock = q.entry_type === "clock" || Boolean(q.has_clock) || Number(q.progress_max ?? 0) > 1;
+                return `<div style="margin-bottom:8px;">${titleHtml} ${hasClock ? `<span class="badge">(${esc(q.progress_current)}/${esc(q.progress_max)})</span>` : `<span class="badge">${esc(q.status)}</span>`}${q.notes ? `<div class="tile-sub" style="margin-top:2px;">${esc(q.notes)}</div>` : ""}</div>`;
+              }).join("") : '<div class="empty">None active</div>'}
+            </div>
+          `;
+          return `<div class="row" style="align-items:stretch; gap:12px; flex-wrap:wrap;">${renderCol("Main Quests", "#f59e0b", leftList)}${renderCol("Side Quests", "#14b8a6", rightList)}</div>`;
+        })()}
       </div>
       <button type="button" class="card" style="display:block; width:100%; text-align:left; cursor:pointer; border-left:4px solid ${unresolvedSaves.length ? "var(--warn, #d97706)" : "var(--ok, #16a34a)"};" onclick="state.activeTab='logs'; render();">
         <div class="row" style="align-items:center; justify-content:space-between; gap:12px;">
