@@ -367,8 +367,8 @@ function renderWorldHeroArt(worldName, label) {
     </svg>`;
   const compactFallback = fallbackSvg.replace(/\s*\n\s*/g, " ");
   const fallbackSrc = `data:image/svg+xml;utf8,${encodeURIComponent(compactFallback)}`;
-  return `<div class="world-banner-hero" style="height:auto; max-height:none; padding:10px; background:#0b0e14;">
-    <img src="${esc(artPath)}" alt="${safeLabel} atlas artwork" style="width:100%; height:auto; max-height:520px; object-fit:contain; display:block; margin:0 auto; border-radius:8px;" onerror="this.onerror=null;this.src=${esc(JSON.stringify(fallbackSrc))};" />
+  return `<div class="world-banner-hero" style="height:auto; min-height:220px; max-height:460px; padding:12px; background:#0b0e14; display:flex; align-items:center; justify-content:center;">
+    <img src="${esc(artPath)}" alt="${safeLabel} atlas artwork" style="width:100%; max-height:436px; height:auto; object-fit:contain; display:block; border-radius:8px;" onerror="this.onerror=null;this.src=${esc(JSON.stringify(fallbackSrc))};" />
   </div>`;
 }
 
@@ -784,6 +784,24 @@ function setNewDiceMode(mode) {
   render();
 }
 
+function buildAutoCampaignTitle(d, chosenAp, chosenSetting) {
+  if (chosenAp && chosenAp.ap_title) {
+    return String(chosenAp.ap_title).trim();
+  }
+  const cleanSetting = String(chosenSetting || "Homebrew World").replace(/\s*\([^)]*\)\s*/g, "").trim() || "Homebrew World";
+  const flavors = Array.isArray(d?.worldFlavors) && d.worldFlavors.length
+    ? d.worldFlavors
+    : (Array.isArray(d?.hookFlavors) ? d.hookFlavors : []);
+  if (flavors.length) {
+    const label = flavors.slice(0, 2).map((t) => String(t).replace(/[-_]+/g, " ").replace(/\b\w/g, (m) => m.toUpperCase())).join(" & ");
+    return `${cleanSetting}: ${label} Chronicles`;
+  }
+  if (d?.isHomebrew) {
+    return `${cleanSetting} Chronicles`;
+  }
+  return `${cleanSetting} — Frontier Chronicle`;
+}
+
 async function submitNewCampaign() {
   ensureDraftDefaults();
   const d = state.draftNew;
@@ -800,6 +818,7 @@ async function submitNewCampaign() {
 
   const aps = state.presets.preset_adventure_paths || [];
   const chosenAp = aps.find((a) => a.ap_key === d.adventurePathKey) || null;
+  const autoCampaignTitle = buildAutoCampaignTitle(d, chosenAp, chosenSetting);
 
   const computedHook = (d.hookMode === "ap_hook" && chosenAp)
     ? (chosenAp.default_hook || `${chosenAp.ap_title} opening hook.`)
@@ -814,6 +833,7 @@ async function submitNewCampaign() {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
+      campaign_name: autoCampaignTitle,
       setting_name: chosenSetting,
       upscaling_mode: "builtin_5e_to_55e",
       adventure_tier: d.adventureTier || "standard_fantasy",
