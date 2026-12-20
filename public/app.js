@@ -3034,22 +3034,47 @@ function renderDashboard() {
               const presetCatalog = Array.isArray(state.presets?.preset_spells_and_gear) ? state.presets.preset_spells_and_gear : [];
               const resolveItemDescription = (it) => {
                 const rawNotes = String(it?.notes || "").trim();
-                const isSourceNote = /^(?:from|source|looted from|bought at|purchased at|acquired from|found at|received from|starter build selection)\b/i.test(rawNotes) || /\bduring session\b/i.test(rawNotes);
+                const cat = normalizeInvCat(it?.item_category);
+                const rawCat = String(it?.item_category || "").toLowerCase();
+                const nameKey = String(it?.item_name || "").trim().toLowerCase();
+                const isSourceNote = /^(?:from|source|looted from|bought at|purchased at|acquired from|found at|received from|starter build selection|stocked for|sold \d+|upgraded at)\b/i.test(rawNotes) || /\b(?:during session|session \d+|for the .* finale|for high-tier rituals)\b/i.test(rawNotes);
                 const isPlaceholder = /^(?:no description recorded in catalog yet\.?|placeholder|tbd|n\/a|none)$/i.test(rawNotes);
-                if (rawNotes && !isSourceNote && !isPlaceholder) return rawNotes;
+
+                const mechanicsCatalog = [
+                  { match: /\b(potion|draught).*supreme healing\b/, text: "Restores 10d4 + 20 HP as a bonus action (or action); removes poisoned, blinded, deafened, or paralyzed conditions." },
+                  { match: /\b(potion|draught).*superior healing\b/, text: "Restores 8d4 + 8 HP as a bonus action (or action)." },
+                  { match: /\b(potion|draught).*greater healing\b/, text: "Restores 4d4 + 4 HP as a bonus action (or action)." },
+                  { match: /\b(potion|draught).*healing\b/, text: "Restores 2d4 + 2 HP as a bonus action (or action)." },
+                  { match: /\bantitoxin\b/, text: "Grants advantage on saving throws against poison for 1 hour (no dice roll on the vial itself)." },
+                  { match: /\bscroll of revivify\b/, text: "Returns a creature that died within the last minute to life with 1 HP (no dice roll)." },
+                  { match: /\bscroll of greater restoration\b/, text: "Ends one charm, petrification, curse, max-HP reduction, or 1 level of exhaustion (no dice roll)." },
+                  { match: /\bdiamond\b/, text: "Material component for Revivify (300 gp, consumed), Greater Restoration (100 gp, consumed), or Chromatic Orb (50 gp, non-consumed); no dice roll." },
+                  { match: /\bpearl\b/, text: "Material component for Identify (100 gp, non-consumed) or arcane ward calibration; no dice roll." },
+                  { match: /\b(incense|censer)\b/, text: "Material component for Divination or planar ward rituals; no dice roll." },
+                  { match: /\b(chalk|salt-oil|lantern oil)\b/, text: "Fuels lanterns/braziers or marks wards; no dice roll on its own (lamp/spell effects vary)." }
+                ];
+                const mechHit = mechanicsCatalog.find((m) => m.match.test(nameKey));
+                if (mechHit) return mechHit.text;
+
+                const isConsumableOrComponent =
+                  cat === "consumable" ||
+                  /\b(component|material|reagent|scroll|potion|elixir|draught|diamond|pearl|incense)\b/.test(rawCat);
+                if (!isConsumableOrComponent && rawNotes && !isSourceNote && !isPlaceholder) return rawNotes;
+
                 const direct = String(it?.description || it?.summary || "").trim();
                 if (direct && !/^(?:no description recorded in catalog yet\.?|placeholder|tbd|n\/a|none)$/i.test(direct)) return direct;
-                const nameKey = String(it?.item_name || "").trim().toLowerCase();
+
                 const presetHit = presetCatalog.find((p) => {
                   const pName = String(p?.display_name || "").trim().toLowerCase();
                   return pName === nameKey || (nameKey.length >= 5 && (pName.includes(nameKey) || nameKey.includes(pName)));
                 });
                 if (presetHit?.summary) return String(presetHit.summary).trim();
-                const cat = normalizeInvCat(it?.item_category);
+
                 const label = String(it?.item_name || "Relic").trim();
+                if (cat === "consumable") return `${label} — single-use effect; check GM/spell ruling for exact dice roll or saving throw DC.`;
+                if (/\b(component|material|reagent)\b/.test(rawCat)) return `${label} — spellcasting component/focus material; no dice roll unless specified by the casting spell.`;
                 if (cat === "weapon") return `${label} carries the faint oil-scent of old campfires and a balanced edge etched for decisive strikes.`;
                 if (cat === "armor") return `${label} bears hammered ward-lines and scuffed plates that turn aside blades while holding a steady guard.`;
-                if (cat === "consumable") return `${label} sloshes inside sealed glass with a warm, luminous draught brewed to pull adventurers back from the brink.`;
                 if (cat === "arcane") return `${label} hums softly when near ley-lines, its runes catching stray starlight like water in a dark basin.`;
                 if (cat === "quest_item") return `${label} holds the weight of a resolved oath, its surface marked by the exact tide and seal that claimed it.`;
                 if (cat === "currency") return `${label} gleams with stamped mint-marks from distant charters, ready to settle debts across any port.`;
