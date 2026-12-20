@@ -2356,7 +2356,7 @@ function renderDashboard() {
             <div style="font-weight:700; color:#fcd34d;">Level Up Available — Lv.${esc(ch.level || 1)} → Lv.${esc(nextLvlNum)}</div>
             <div class="tile-sub" style="margin-top:2px;">Milestone advancement is ready for ${esc(ch.character_name || "your PC")}. Open Character to review and apply it.</div>
           </div>
-          <button type="button" class="btn primary" style="cursor:pointer;" onclick="state.levelUpModalOpen=true; state.levelUpStep=1; render();">Level Up → Lv.${esc(nextLvlNum)}</button>
+          <button type="button" class="btn primary" style="cursor:pointer;" onclick="state.levelUpModalOpen=false; state.levelUpStep=1; state.levelUpError=''; state.view='level_up'; render();">Level Up → Lv.${esc(nextLvlNum)}</button>
         </div>
       </div>`
       : "";
@@ -4678,11 +4678,22 @@ async function commitLevelUpWizard(campaignId) {
 }
 
 function renderLevelUpPopup() {
-  if (!state.levelUpModalOpen || state.view !== "dashboard") return "";
+  if (state.view !== "level_up") return "";
   const d = state.detail || {};
   const c = d.campaign || {};
   const ch = d.character || {};
-  if (!c.campaign_id || !ch.character_name) return "";
+  if (!c.campaign_id || !ch.character_name) {
+    return `
+      <div class="card" style="max-width:760px; margin:24px auto;">
+        <h3>Level Up</h3>
+        <div class="tile-sub" style="margin-bottom:12px;">No active character is loaded for level-up.</div>
+        <button type="button" class="btn" style="cursor:pointer;" onclick="state.view='dashboard'; render();">← Back to Main Campaign</button>
+      </div>
+    `;
+  }
+  const res = (ch.class_resources_json && typeof ch.class_resources_json === "object")
+    ? ch.class_resources_json
+    : {};
 
   const step = Math.max(1, Math.min(5, Number(state.levelUpStep) || 1));
   const curLevel = Math.max(1, Number(ch.level) || 1);
@@ -5005,19 +5016,23 @@ function renderLevelUpPopup() {
   }
 
   return `
-    <div style="position:fixed; inset:0; z-index:9999; background:rgba(2,6,23,0.78); display:flex; align-items:center; justify-content:center; padding:16px;" onclick="if(event.target===this){state.levelUpModalOpen=false; render();}">
-      <div class="card" style="width:min(580px, 100%); max-height:90vh; overflow:auto; border:1px solid rgba(245,158,11,0.65); background:#0f172a; box-shadow:0 24px 60px rgba(0,0,0,0.65);">
-        <div class="row" style="align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px;">
+    <div style="max-width:920px; margin:0 auto; padding:18px 16px 32px;">
+      <div class="row" style="align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; flex-wrap:wrap;">
+        <button type="button" class="btn" style="cursor:pointer;" onclick="state.view='dashboard'; render();">← Back to Main Campaign</button>
+        <div class="tile-sub">Step ${step} of 5 · ${esc(stepTitles[step - 1])}</div>
+      </div>
+      <div class="card" style="border:1px solid rgba(245,158,11,0.55); background:#0f172a; box-shadow:0 16px 40px rgba(0,0,0,0.45);">
+        <div class="row" style="align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; flex-wrap:wrap;">
           <div>
-            <h3 style="margin:0; color:#fcd34d;">Level Up — ${esc(ch.character_name)} (Lv.${curLevel} → Lv.${nextLevel})</h3>
-            <div class="tile-sub">Step ${step} of 5 · ${esc(stepTitles[step - 1])}</div>
+            <h2 style="margin:0; color:#fcd34d;">Level Up — ${esc(ch.character_name)} (Lv.${curLevel} → Lv.${nextLevel})</h2>
+            <div class="tile-sub" style="margin-top:3px;">${esc([ch.subclass_name, ch.class_name].filter(Boolean).join(" ") || "Adventurer")} · ${esc(stepTitles[step - 1])}</div>
           </div>
-          <button type="button" class="btn" style="cursor:pointer;" onclick="state.levelUpModalOpen=false; render();">✕</button>
+          <span class="badge warn" style="border:1px solid rgba(245,158,11,0.65); background:rgba(245,158,11,0.16); color:#fcd34d;">Step ${step} / 5</span>
         </div>
-        <div style="display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:4px; margin-bottom:14px;">
-          ${stepTitles.map((t, i) => `<div style="height:5px; border-radius:999px; background:${i + 1 <= step ? "#f59e0b" : "rgba(148,163,184,0.25)"};" title="${esc(t)}"></div>`).join("")}
+        <div style="display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:6px; margin-bottom:16px;">
+          ${stepTitles.map((t, i) => `<button type="button" style="cursor:pointer; border:none; padding:0; height:7px; border-radius:999px; background:${i + 1 <= step ? "#f59e0b" : "rgba(148,163,184,0.25)"};" title="${esc(t)}" onclick="state.levelUpStep=${i + 1}; render();"></button>`).join("")}
         </div>
-        <div style="padding:12px 14px; border-radius:10px; border:1px solid rgba(148,163,184,0.2); background:rgba(2,6,23,0.45); margin-bottom:14px;">
+        <div style="padding:16px; border-radius:10px; border:1px solid rgba(148,163,184,0.2); background:rgba(2,6,23,0.45); margin-bottom:16px;">
           ${stepBody}
         </div>
         ${state.levelUpError ? `<div class="tile-sub" style="color:#fca5a5; margin-bottom:10px;">${esc(state.levelUpError)}</div>` : ""}
@@ -5048,10 +5063,13 @@ function render() {
       state.worldDetailKey = worldKey;
     }
   }
+  const host = document.getElementById("app");
   if (state.view === "overview") renderOverview();
   else if (state.view === "setup") renderSetup();
-  else renderDashboard();
-  const host = document.getElementById("app");
+  else if (state.view === "level_up") {
+    if (host) host.innerHTML = renderLevelUpPopup();
+    return;
+  } else renderDashboard();
   if (host) {
     const worldOverlay = renderWorldReaderOverlay();
     if (worldOverlay) host.insertAdjacentHTML("beforeend", worldOverlay);
@@ -5059,8 +5077,6 @@ function render() {
     if (apOverlay) host.insertAdjacentHTML("beforeend", apOverlay);
     const entityPopup = renderEntityPopup();
     if (entityPopup) host.insertAdjacentHTML("beforeend", entityPopup);
-    const levelUpPopup = renderLevelUpPopup();
-    if (levelUpPopup) host.insertAdjacentHTML("beforeend", levelUpPopup);
   }
 }
 
