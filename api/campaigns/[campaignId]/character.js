@@ -143,7 +143,13 @@ export default async function (req, res) {
   const existing = existingCharRows[0] || null;
   const isLocked = Boolean(campaign.is_locked) || Boolean(campaign.scene_1_launched) || Boolean(existing?.is_locked);
 
-  if (isLocked && body.enforce_build_lock !== false) {
+  const isLevelUpCommit =
+    body.level_up === true &&
+    Boolean(existing) &&
+    Number(body.level) === Number(existing.level || 1) + 1 &&
+    Boolean(existing.class_resources_json?.level_up_pending);
+
+  if (isLocked && body.enforce_build_lock !== false && !isLevelUpCommit) {
     const buildKeys = [
       "species_or_lineage",
       "class_name",

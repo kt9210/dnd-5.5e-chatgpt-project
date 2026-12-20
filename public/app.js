@@ -4701,6 +4701,7 @@ async function commitLevelUpWizard(campaignId) {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        level_up: true,
         level: nextLevel,
         max_hp: nextMaxHp,
         current_hp: nextCurHp,
@@ -5164,6 +5165,8 @@ function renderLevelUpPopup() {
     if (asiMode === "asi") {
       if (asiChoice === "split_1_1") {
         asiSummaryLabel = `ASI: +1 ${asiPrimary.toUpperCase()} / +1 ${asiSecondary.toUpperCase()}`;
+      } else if (asiChoice === "int_plus_2") {
+        asiSummaryLabel = "ASI: +2 INT";
       } else {
         const abCode = String(asiChoice || "asi_int_2").replace(/^asi_/, "").replace(/_2$/, "");
         asiSummaryLabel = `ASI: +2 ${abCode.toUpperCase()}`;
