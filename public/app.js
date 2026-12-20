@@ -1018,12 +1018,12 @@ function getApHookOptions(chosenAp) {
       {
         id: "college_intro",
         label: "College Orientation & Clubs",
-        text: `Arrival at Strixhaven's Biblioplex sparks a campus-wide rivalry between colleges while an extracurricular club uncovers a strange arcane leak.`
+        text: "Arrival at Strixhaven's Biblioplex sparks a campus-wide rivalry between colleges while an extracurricular club uncovers a strange arcane leak."
       },
       {
         id: "faculty_summons",
         label: "Faculty Detention / Mystery",
-        text: `A late-night study session in the study halls goes sideways, leaving the party with a dean's sealed dossier and an exam-week deadline.`
+        text: "A late-night study session in the study halls goes sideways, leaving the party with a dean's sealed dossier and an exam-week deadline."
       }
     );
   } else if (key.includes("witchlight") || key.includes("feywild") || key.includes("prismeer")) {
@@ -1031,12 +1031,129 @@ function getApHookOptions(chosenAp) {
       {
         id: "carnival_ticket",
         label: "Stolen Keepsake Bargain",
-        text: `A carnival barker trades a glowing ticket for an oath—pulling the party straight into Prismeer's shifting domains.`
+        text: "A carnival barker trades a glowing ticket for an oath—pulling the party straight into Prismeer's shifting domains."
       },
       {
         id: "domain_rift",
         label: "Twilight Mirror Crossing",
-        text: `A hall-of-mirrors shortcut across the Witchlight Carnival deposits the party between rival archfey courts with no clear exit.`
+        text: "A hall-of-mirrors shortcut across the Witchlight Carnival deposits the party between rival archfey courts with no clear exit."
+      }
+    );
+  } else if (key.includes("strahd") || key.includes("ravenloft") || key.includes("mistbound")) {
+    options.push(
+      {
+        id: "tarokka_reading",
+        label: "Madam Eva's Tarokka Reading",
+        text: "A lantern-lit reading binds the party's fates to three Barovian relics before the Mists close tighter around the valley."
+      },
+      {
+        id: "buried_letter",
+        label: "Buried Burgomaster's Plea",
+        text: "A blood-sealed letter pulled from a courier's satchel begs the party to escort a noble heir past the gates before nightfall."
+      }
+    );
+  } else if (key.includes("avernus") || key.includes("nine_hells") || key.includes("tiamat")) {
+    options.push(
+      {
+        id: "hellrider_convoy",
+        label: "Hellrider Convoy Ambush",
+        text: "Infernal war-machines hijack a refuge convoy, forcing the party to bargain with devils or salvage a soul-coin engine."
+      },
+      {
+        id: "council_conclave",
+        label: "High Council Accord",
+        text: "Rival factions summon the party to a tense war council where every alliance demands a draconic or infernal concession."
+      }
+    );
+  } else if (key.includes("dragon_heist") || key.includes("vault_of_dragons") || key.includes("golden_vault") || key.includes("heist")) {
+    options.push(
+      {
+        id: "syndicate_double_cross",
+        label: "Syndicate Double-Cross",
+        text: "Two rival crews hire the party for the same vault job—turning a tavern ledger into a high-wire urban standoff."
+      },
+      {
+        id: "gala_infiltration",
+        label: "Gala Ward Blackout",
+        text: "A masked benefactor schedules the heist during a brief arcane ward drop, leaving minutes to crack the inner lockbox."
+      }
+    );
+  } else if (key.includes("frostmaiden") || key.includes("icewind") || key.includes("dark_sun") || key.includes("athas") || key.includes("out_of_the_abyss") || key.includes("underdark")) {
+    options.push(
+      {
+        id: "ration_crisis",
+        label: "Supply & Ration Crisis",
+        text: "A blizzard, silt-storm, or cavern collapse severs trade routes—turning every torch, water skin, and safe camp into leverage."
+      },
+      {
+        id: "prison_break_pact",
+        label: "Desperate Pact Escape",
+        text: "Captors and rivals fracture in the dark, offering a risky shortcut out if the party accepts a lingering price."
+      }
+    );
+  } else if (key.includes("netherdeep") || key.includes("exandria") || key.includes("wildemount")) {
+    options.push(
+      {
+        id: "rival_party_draft",
+        label: "Rival Adventurer Draft",
+        text: "A charismatic rival crew claims the same relic contract in public—sparking a tournament-to-ruins rivalry across Exandria."
+      },
+      {
+        id: "ruidium_whisper",
+        label: "Ruidium Resonance Lead",
+        text: "A crimson shard hums in response to a party member's backstory, drawing Cobalt Soul and syndicate eyes at once."
+      }
+    );
+  } else if (key.includes("eberron") || key.includes("sharn") || key.includes("lightning_rail") || key.includes("artificers")) {
+    options.push(
+      {
+        id: "manifest_heist",
+        label: "Forged House Manifest",
+        text: "A courier drops a dragonmarked manifest linking a lightning-rail derailment to a rogue artificer enclave."
+      },
+      {
+        id: "sky_dock_sabotage",
+        label: "Sky-Dock Sabotage",
+        text: "Elemental conduits flare across the towers just as rival houses blame each other for an impending treaty breach."
+      }
+    );
+  } else if (key.includes("planescape") || key.includes("sigil") || key.includes("fortunes_wheel") || key.includes("infinite_staircase") || key.includes("vecna") || key.includes("radiant_citadel") || key.includes("spelljammer") || key.includes("astral")) {
+    options.push(
+      {
+        id: "portal_key_paradox",
+        label: "Unstable Portal Key",
+        text: "A stolen key opens onto a shifting threshold where faction brokers, dead-god echoes, and rival travelers collide."
+      },
+      {
+        id: "echo_convergence",
+        label: "Multiversal Echo Convergence",
+        text: "Fragments of prior timelines bleed into the opening scene, forcing the party to decide which version of events to trust."
+      }
+    );
+  } else if (key.includes("drakkenheim") || key.includes("grim_hollow") || key.includes("bleak_march")) {
+    options.push(
+      {
+        id: "quarantine_breach",
+        label: "Quarantine Breach & Clocks",
+        text: "A contaminated relic slips past the cordon while five factions race to claim the ruins before nightfall."
+      },
+      {
+        id: "oath_of_scars",
+        label: "Oath Under Scrutiny",
+        text: "An inquisitor or patron demands proof of loyalty in a haunted border town where every cure carries a cost."
+      }
+    );
+  } else if (key.includes("dragonlance") || key.includes("krynn") || key.includes("saltmarsh") || key.includes("tiamat")) {
+    options.push(
+      {
+        id: "warfront_dispatch",
+        label: "Warfront Dispatch",
+        text: "Border scouts bring word of an impending muster—giving the party a narrow window to fortify allies or strike first."
+      },
+      {
+        id: "charter_of_oaths",
+        label: "Charter of Rival Oaths",
+        text: "Competing orders offer conflicting mandates for the same crisis, testing honor against survival."
       }
     );
   } else {
