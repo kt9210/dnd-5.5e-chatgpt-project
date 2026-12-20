@@ -3563,8 +3563,7 @@ function renderDashboard() {
       const hasQuestClock = (q) =>
         q?.entry_type === "clock" ||
         Boolean(q?.has_clock) ||
-        Boolean(q?.clock_type || q?.clock_kind || q?.clock_style) ||
-        Number(q?.progress_max ?? 0) > 1;
+        Boolean(q?.clock_type || q?.clock_kind || q?.clock_style);
       const enrichedQuests = questListItems.map((q) => {
         const kind = questKindOf(q);
         const paletteKey = q.isFactionQuest ? "faction" : (kind || "other");
