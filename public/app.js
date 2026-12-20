@@ -2495,21 +2495,29 @@ function renderDashboard() {
         const catalogSpells = Array.isArray(state.presets?.preset_spells_and_gear)
           ? state.presets.preset_spells_and_gear.filter((p) => String(p?.entry_type || "").toLowerCase() === "spell")
           : [];
-        const allNames = Array.from(new Set([...cantrips, ...prepared, ...spellbook, ...knownSpells].map((s) => String(s || "").trim()).filter(Boolean)));
+        const alwaysPrepared = new Set(
+          [
+            ...(Array.isArray(res.always_prepared_spells) ? res.always_prepared_spells : []),
+            ...(Array.isArray(res.permanently_prepared_spells) ? res.permanently_prepared_spells : []),
+            ...(Array.isArray(res.innate_spells) ? res.innate_spells : [])
+          ].map((s) => String(s || "").trim().toLowerCase()).filter(Boolean)
+        );
+        const allNames = Array.from(new Set([...cantrips, ...prepared, ...spellbook, ...knownSpells, ...Array.from(alwaysPrepared)].map((s) => String(s || "").trim()).filter(Boolean)));
         const activeSpellFilter = state.spellFilterTab || "all";
         const getSpellRecord = (name) => {
           const key = name.toLowerCase();
           const meta = spellMeta[key];
           const presetHit = catalogSpells.find((p) => String(p?.display_name || "").toLowerCase().startsWith(key));
           const isCantrip = cantrips.some((c) => String(c).toLowerCase() === key) || (meta?.level === "Cantrip") || /cantrip/i.test(presetHit?.tag_label || "");
-          const isPrepared = prepared.some((p) => String(p).toLowerCase() === key);
+          const isAlwaysPrepared = alwaysPrepared.has(key);
+          const isPrepared = isAlwaysPrepared || prepared.some((p) => String(p).toLowerCase() === key);
           const inBook = spellbook.some((b) => String(b).toLowerCase() === key);
           const lvlMatch = (presetHit?.tag_label || "").match(/level\s*(\d+)/i);
           const levelLabel = meta?.level || (isCantrip ? "Cantrip" : (lvlMatch ? `Level ${lvlMatch[1]}` : "Spell"));
           const levelNum = isCantrip ? 0 : (levelLabel.match(/(\d+)/) ? Number(levelLabel.match(/(\d+)/)[1]) : 99);
           const schoolLabel = meta?.school || (presetHit?.tag_label ? String(presetHit.tag_label).split("·")[0].trim() : "Arcane");
           const summary = meta?.summary || presetHit?.summary || "Prepared or recorded arcane spell.";
-          return { name, isCantrip, isPrepared, inBook, levelLabel, levelNum, schoolLabel, summary };
+          return { name, isCantrip, isAlwaysPrepared, isPrepared, inBook, levelLabel, levelNum, schoolLabel, summary };
         };
         const spellRecords = allNames.map(getSpellRecord).sort((a, b) => a.levelNum - b.levelNum || a.name.localeCompare(b.name));
         const distinctLevels = Array.from(new Set(spellRecords.map((s) => s.levelNum))).sort((a, b) => a - b);
@@ -2609,6 +2617,7 @@ function renderDashboard() {
         }
         const renderSpellCheckbox = (sp) => {
           if (sp.isCantrip) return '<span class="badge">At-Will</span>';
+          if (sp.isAlwaysPrepared) return '<span class="badge info">Always Prepped</span>';
           const checked = sp.isPrepared;
           const disabled = !allowPrepSwaps && checked;
           const safeName = JSON.stringify(sp.name).replace(/"/g, "&quot;");
