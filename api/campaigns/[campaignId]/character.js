@@ -86,7 +86,8 @@ function compute55eSpellSlots(level, className) {
     if (lvl >= 20) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 3, level_6: 2, level_7: 2, level_8: 1, level_9: 1 };
     if (lvl >= 19) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 3, level_6: 2, level_7: 1, level_8: 1, level_9: 1 };
     if (lvl >= 18) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 3, level_6: 1, level_7: 1, level_8: 1, level_9: 1 };
-    if (lvl >= 17) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 2, level_6: 1, level_7: 1, level_8: 1, level_9: 1 };
+    if (lvl >= 17) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 3, level_6: 1, level_7: 1, level_8: 1, level_9: 1 };
+    if (lvl >= 16) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 2, level_6: 1, level_7: 1, level_8: 1 };
     if (lvl >= 15) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 2, level_6: 1, level_7: 1, level_8: 1 };
     if (lvl >= 13) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 2, level_6: 1, level_7: 1 };
     if (lvl >= 11) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 2, level_6: 1 };
