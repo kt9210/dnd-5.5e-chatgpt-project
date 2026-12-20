@@ -2381,8 +2381,8 @@ function renderDashboard() {
     ];
     const normalizeInvCat = (catRaw) => {
       const cat = String(catRaw || "adventuring gear").toLowerCase().trim();
-      if (cat === "arcane" || cat === "spell_focus" || cat === "arcane focus" || cat === "arcane_tome" || cat === "spellbook" || cat === "spell_component" || cat === "spell components" || cat === "component" || cat === "wand" || cat === "staff" || cat === "rod" || cat === "scroll") return "arcane";
-      if (cat === "gear" || cat === "adventuring gear" || cat === "adventuring_pack" || cat === "equipment pack") return "gear";
+      if (cat === "arcane" || cat === "spell_focus" || cat === "arcane focus" || cat === "spell_component" || cat === "spell components" || cat === "component" || cat === "wand" || cat === "staff" || cat === "rod" || cat === "scroll") return "arcane";
+      if (cat === "gear" || cat === "adventuring gear" || cat === "arcane_tome" || cat === "spellbook" || cat === "adventuring_pack" || cat === "equipment pack") return "gear";
       if (cat === "weapon" || cat === "weapons") return "weapon";
       if (cat === "armor") return "armor";
       if (cat === "consumable" || cat === "potion" || cat === "wondrous item") return "consumable";
