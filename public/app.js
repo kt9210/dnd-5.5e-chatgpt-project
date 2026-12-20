@@ -1125,34 +1125,26 @@ function renderTileGroup(title, list) {
     const classLabel = [sub, cls].filter(Boolean).join(" ");
     if (classLabel) pcParts.push(classLabel);
     const pcLine = pcParts.length ? pcParts.join(" · ") : "No PC yet";
-    const resFlag = Boolean(c.class_resources_json && typeof c.class_resources_json === "object" && c.class_resources_json.level_up_pending);
     const hasLevelUpBubble = Boolean(
       c.level_up_pending ||
       c.pending_level_up ||
-      c.level_up_available ||
-      resFlag ||
       (state.levelUpSimPreview && state.levelUpSimPreview.campaignId === c.campaign_id) ||
       (state.levelUpBannerVisible && state.campaignId === c.campaign_id)
     );
     const nextLvl = (Number(c.character_level) || 1) + 1;
-    const levelUpBubbleHtml = hasLevelUpBubble
-      ? `<span class="badge warn" style="border:1px solid rgba(245,158,11,0.65); background:rgba(245,158,11,0.18); color:#fcd34d;">Level Up → Lv.${nextLvl}</span>`
-      : "";
     return `
       <div class="tile status-${esc(status)}" onclick="loadCampaign('${esc(c.campaign_id)}', ${c.is_locked ? "'dashboard'" : "'setup'"})">
         ${(c.character_image_status === "attached" && c.character_image_url)
           ? renderArtThumb(c.character_image_url, label, "pc", "", c.character_image_key || "")
           : renderArtThumb("", c.setting_name || label, "world", "", "")}
         <div style="min-width:0; flex:1;">
-          <div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-            <div class="tile-title" style="margin:0;">${esc(c.campaign_name)}</div>
-            ${levelUpBubbleHtml}
-          </div>
+          <div class="tile-title">${esc(c.campaign_name)}</div>
           <div class="tile-sub">${esc(c.setting_name || "Unset World")}</div>
           <div class="tile-sub" style="margin-top:3px; color:var(--accent);">${esc(pcLine)}</div>
           <div class="choice-tags" style="margin-top:6px;">
             <span class="badge ${statusClass}">${esc(status)}</span>
             <span class="badge ${c.is_locked ? "info" : "warn"}">${c.is_locked ? "Scene 1 Locked" : "Draft"}</span>
+            ${hasLevelUpBubble ? `<span class="badge warn" style="border:1px solid rgba(245,158,11,0.65); background:rgba(245,158,11,0.18); color:#fcd34d;">Level Up → Lv.${nextLvl}</span>` : ""}
           </div>
         </div>
       </div>
@@ -2354,266 +2346,76 @@ function renderDashboard() {
       })
       .filter(Boolean);
     const activeSlotSummaryHtml = activeSlotEntries.length ? activeSlotEntries.join(" ") : slotSummaryHtml;
-    const resObj = (ch.class_resources_json && typeof ch.class_resources_json === "object") ? ch.class_resources_json : {};
-    const isLevelUpReady = Boolean(resObj.level_up_pending || state.levelUpBannerVisible);
-    const levelUpBannerHtml = isLevelUpReady
+    const levelUpBannerHtml = state.levelUpBannerVisible
       ? `<div class="card" style="border:1px solid rgba(245,158,11,0.6); background:rgba(245,158,11,0.12); margin-bottom:12px;">
           <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
             <div>
               <strong style="color:#fcd34d;">Level Up Available — Lv.${esc(ch.level || 3)} → Lv.${esc((ch.level || 3) + 1)}</strong>
-              <div class="tile-sub" style="margin-top:2px;">Milestone advancement ready for ${esc(ch.character_name || "your PC")}: +${avgHpGain} Max HP (d6+CON), 4/3 spell slots, +1 cantrip, +2 spellbook spells, 1 ASI/Feat.</div>
+              <div class="tile-sub" style="margin-top:2px;">Milestone advancement ready for ${esc(ch.character_name || "your PC")}: +6 Max HP (d6+CON), 4/3 spell slots, +1 cantrip, +2 spellbook spells, 1 ASI/Feat.</div>
             </div>
             <div class="row" style="gap:8px; flex-wrap:wrap;">
-              <button type="button" class="btn primary" style="cursor:pointer;" onclick="state.levelUpStep=1; state.levelUpModalOpen=true; render();">Level Up Now</button>
-              <button type="button" class="btn" style="cursor:pointer;" onclick="
-                (async () => {
-                  state.levelUpBannerVisible=false;
-                  state.levelUpModalOpen=false;
-                  await fetch('${API}/campaigns/' + encodeURIComponent('${esc(c.campaign_id)}') + '/character', {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      is_level_up: true,
-                      partial_update: true,
-                      class_resources_json: { ...(${JSON.stringify(existingRes)}), level_up_pending: false }
-                    })
-                  });
-                  await loadCampaign('${esc(c.campaign_id)}', 'dashboard');
-                })();
-              ">Dismiss</button>
+              <button type="button" class="btn primary" style="cursor:pointer;" onclick="state.levelUpModalOpen=true; render();">Review Level-Up</button>
+              <button type="button" class="btn" style="cursor:pointer;" onclick="state.levelUpBannerVisible=false; state.levelUpSimPreview=null; render();">Reset</button>
             </div>
           </div>
         </div>`
       : "";
-    const wizardCantripPool = [
-      "Acid Splash", "Blade Ward", "Chill Touch", "Dancing Lights", "Elementalism",
-      "Fire Bolt", "Friends", "Light", "Mage Hand", "Mending", "Message",
-      "Minor Illusion", "Poison Spray", "Prestidigitation", "Ray of Frost",
-      "Shocking Grasp", "Sorcerous Burst", "True Strike"
-    ];
-    const wizardSpellbookPool = {
-      level_1: [
-        "Absorb Elements", "Alarm", "Burning Hands", "Charm Person", "Chromatic Orb",
-        "Color Spray", "Comprehend Languages", "Detect Magic", "Disguise Self",
-        "Expeditious Retreat", "False Life", "Feather Fall", "Find Familiar",
-        "Floating Disk", "Fog Cloud", "Grease", "Ice Knife", "Identify",
-        "Illusory Script", "Jump", "Longstrider", "Mage Armor", "Magic Missile",
-        "Protection from Evil and Good", "Ray of Sickness", "Shield",
-        "Silent Image", "Sleep", "Tasha's Hideous Laughter", "Thunderwave",
-        "Unseen Servant", "Witch Bolt"
-      ],
-      level_2: [
-        "Acid Arrow", "Alter Self", "Arcane Lock", "Augury", "Blindness/Deafness",
-        "Blur", "Cloud of Daggers", "Crown of Madness", "Darkness", "Darkvision",
-        "Detect Thoughts", "Enlarge/Reduce", "Flaming Sphere", "Gentle Repose",
-        "Gust of Wind", "Hold Person", "Invisibility", "Knock", "Levitate",
-        "Locate Object", "Magic Mouth", "Mirror Image", "Misty Step", "Nystul's Magic Aura",
-        "Phantasmal Force", "Ray of Enfeeblement", "Rope Trick", "Scorching Ray",
-        "See Invisibility", "Shatter", "Spider Climb", "Suggestion", "Web"
-      ],
-      level_3: [
-        "Animate Dead", "Bestow Curse", "Blink", "Clairvoyance", "Counterspell",
-        "Dispel Magic", "Fear", "Feign Death", "Fireball", "Fly", "Gaseous Form",
-        "Glyph of Warding", "Haste", "Hypnotic Pattern", "Leomund's Tiny Hut",
-        "Lightning Bolt", "Magic Circle", "Major Image", "Nondetection",
-        "Phantom Steed", "Protection from Energy", "Remove Curse", "Sending",
-        "Sleet Storm", "Slow", "Stinking Cloud", "Tongues", "Vampiric Touch", "Water Breathing"
-      ],
-      level_4: [
-        "Arcane Eye", "Banishment", "Blight", "Charm Monster", "Confusion",
-        "Conjure Minor Elementals", "Dimension Door", "Divination", "Fabricate",
-        "Fire Shield", "Greater Invisibility", "Hallucinatory Terrain", "Ice Storm",
-        "Phantasmal Killer", "Polymorph", "Private Sanctum", "Resilient Sphere",
-        "Secret Chest", "Stone Shape", "Summon Construct", "Vitriolic Sphere", "Wall of Fire"
-      ]
-    };
-    const levelUpStep = Number(state.levelUpStep || 1);
-    const existingRes = (ch.class_resources_json && typeof ch.class_resources_json === "object") ? ch.class_resources_json : {};
-    const knownCantrips = new Set((existingRes.cantrips || []).map((s) => String(s).toLowerCase()));
-    const knownBook = new Set((existingRes.spellbook_spells || []).map((s) => String(s).toLowerCase()));
-    const nextLvlNum = Number(ch.level || 3) + 1;
-    const conModVal = Math.floor((Number(ch.con_score ?? 10) - 10) / 2);
-    const avgHpGain = Math.max(1, 4 + conModVal);
     const levelUpModalHtml = state.levelUpModalOpen
-      ? `<div style="position:fixed; inset:0; z-index:9999; background:rgba(2,6,23,0.82); display:flex; align-items:center; justify-content:center; padding:18px;" onclick="if(event.target===this){state.levelUpModalOpen=false; render();}">
-          <div class="card" style="width:min(740px, 100%); max-height:88vh; overflow-y:auto; border:1px solid rgba(245,158,11,0.75); background:rgba(15,23,42,0.98); margin:0; padding:18px;">
-            <div class="row" style="align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px;">
-              <h3 style="margin:0; color:#fcd34d;">Level-Up Advancement — ${esc(ch.character_name || "PC")} (Lv.${esc(ch.level || 3)} → Lv.${esc(nextLvlNum)})</h3>
-              <button type="button" class="btn" style="cursor:pointer;" onclick="state.levelUpModalOpen=false; render();">Close</button>
-            </div>
-            <div class="row" style="gap:6px; flex-wrap:wrap; margin-bottom:14px;">
-              ${[
-                [1, "1. HP & Hit Dice"],
-                [2, "2. ASI / Feat"],
-                [3, "3. Cantrips"],
-                [4, "4. Spellbook"],
-                [5, "5. Commit"]
-              ].map(([st, lbl]) => `<button type="button" class="subtab-btn ${levelUpStep === st ? "active" : ""}" style="cursor:pointer;" onclick="state.levelUpStep=${st}; render();">${lbl}</button>`).join("")}
-            </div>
-
-            ${levelUpStep === 1 ? `
-              <div style="font-weight:700; color:#e2e8f0; margin-bottom:6px;">Step 1 — Hit Points &amp; Hit Dice (d${esc(ch.class_name?.toLowerCase().includes("wizard") || ch.class_name?.toLowerCase().includes("sorcerer") ? 6 : 8)})</div>
-              <div class="tile-sub" style="margin-bottom:8px;">Choose how your Max HP increases and confirm your Hit Dice pool grows to ${nextLvlNum}.</div>
-              <div style="display:flex; flex-direction:column; gap:6px;">
-                ${[
-                  ["avg", `Fixed Average (+${avgHpGain} HP · 4 + CON ${conModVal >= 0 ? "+" + conModVal : conModVal})`],
-                  ["roll", `Roll Hit Die (d6 + CON · +${Math.max(1, 1 + conModVal)}–${Math.max(1, 6 + conModVal)} HP)`]
-                ].map(([val, lbl]) => {
-                  const checked = (state.levelUpHpMethod || "avg") === val;
-                  return `<label class="row" style="gap:8px; align-items:center; padding:7px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.22); cursor:pointer;">
-                    <input type="checkbox" ${checked ? "checked" : ""} onchange="state.levelUpHpMethod='${val}'; render();" />
-                    <span class="tile-sub" style="color:#e2e8f0;">${lbl}</span>
-                  </label>`;
-                }).join("")}
-              </div>
-            ` : ""}
-
-            ${levelUpStep === 2 ? `
-              <div style="font-weight:700; color:#e2e8f0; margin-bottom:6px;">Step 2 — Ability Score Improvement or General Feat (5.5e)</div>
-              <div class="tile-sub" style="margin-bottom:8px;">Current INT: ${esc(ch.int_score ?? 16)}. Select one option:</div>
-              <div style="display:flex; flex-direction:column; gap:6px;">
-                ${[
-                  ["int_plus_2", `+2 Intelligence (${Number(ch.int_score || 16)} → ${Number(ch.int_score || 16) + 2})`],
-                  ["war_caster", "Feat: War Caster (5.5e Concentration & Somatic)"],
-                  ["fey_touched", `Feat: Fey-Touched (+1 Intelligence → ${Number(ch.int_score || 16) + 1}, Misty Step + 1st-level spell)`],
-                  ["none", "Hold ASI / Feat for later"]
-                ].map(([val, lbl]) => {
-                  const checked = (state.levelUpAsiChoice || "int_plus_2") === val;
-                  return `<label class="row" style="gap:8px; align-items:center; padding:7px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.22); cursor:pointer;">
-                    <input type="checkbox" ${checked ? "checked" : ""} onchange="state.levelUpAsiChoice='${val}'; render();" />
-                    <span class="tile-sub" style="color:#e2e8f0;">${lbl}</span>
-                  </label>`;
-                }).join("")}
-              </div>
-            ` : ""}
-
-            ${levelUpStep === 3 ? `
-              <div style="font-weight:700; color:#e2e8f0; margin-bottom:6px;">Step 3 — All Wizard Cantrips (Pick 1 New Cantrip)</div>
-              <div class="tile-sub" style="margin-bottom:8px;">Already known cantrips are marked. Selected: <strong>${esc(state.levelUpCantrip || "Minor Illusion")}</strong></div>
-              <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(195px, 1fr)); gap:6px;">
-                ${wizardCantripPool.map((cant) => {
-                  const alreadyKnown = knownCantrips.has(cant.toLowerCase());
-                  const checked = (state.levelUpCantrip || "Minor Illusion") === cant;
-                  return `<label class="row" style="gap:8px; align-items:center; padding:6px 9px; border-radius:8px; border:1px solid rgba(148,163,184,0.22); opacity:${alreadyKnown ? "0.6" : "1"}; cursor:pointer;">
-                    <input type="checkbox" ${checked ? "checked" : ""} ${alreadyKnown ? "disabled" : ""} onchange="state.levelUpCantrip='${cant.replace(/'/g, "\\'")}'; render();" />
-                    <span class="tile-sub" style="color:#e2e8f0;">${esc(cant)}${alreadyKnown ? " (Known)" : ""}</span>
-                  </label>`;
-                }).join("")}
-              </div>
-            ` : ""}
-
-            ${levelUpStep === 4 ? (() => {
-              const picked = Array.isArray(state.levelUpSpellbookList) ? state.levelUpSpellbookList : ["Mirror Image", "Web"];
-              const renderSpellGroup = (title, list) => `
-                <div style="margin-bottom:10px;">
-                  <div style="font-weight:600; color:#93c5fd; margin-bottom:5px;">${title}</div>
-                  <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(205px, 1fr)); gap:5px;">
-                    ${list.map((sp) => {
-                      const alreadyKnown = knownBook.has(sp.toLowerCase());
-                      const checked = picked.includes(sp);
-                      return `<label class="row" style="gap:7px; align-items:center; padding:5px 8px; border-radius:7px; border:1px solid rgba(148,163,184,0.2); opacity:${alreadyKnown ? "0.6" : "1"}; cursor:pointer;">
-                        <input type="checkbox" ${checked ? "checked" : ""} ${alreadyKnown ? "disabled" : ""} onchange="
-                          const curList = Array.isArray(state.levelUpSpellbookList) ? [...state.levelUpSpellbookList] : ['Mirror Image', 'Web'];
-                          const name = '${sp.replace(/'/g, "\\'")}';
-                          if (this.checked) {
-                            if (!curList.includes(name) && curList.length < 2) curList.push(name);
-                          } else {
-                            const idx = curList.indexOf(name);
-                            if (idx >= 0) curList.splice(idx, 1);
-                          }
-                          state.levelUpSpellbookList = curList;
-                          render();
-                        " />
-                        <span class="tile-sub" style="color:#e2e8f0;">${esc(sp)}${alreadyKnown ? " (In Book)" : ""}</span>
-                      </label>`;
-                    }).join("")}
-                  </div>
-                </div>
-              `;
-              return `
-                <div style="font-weight:700; color:#e2e8f0; margin-bottom:6px;">Step 4 — Full Wizard Spellbook Catalog (Pick up to 2 New Spells)</div>
-                <div class="tile-sub" style="margin-bottom:8px;">Selected (${picked.length}/2): <strong>${esc(picked.join(", ") || "None")}</strong></div>
-                ${renderSpellGroup("1st-Level Spells", wizardSpellbookPool.level_1)}
-                ${renderSpellGroup("2nd-Level Spells", wizardSpellbookPool.level_2)}
-                ${renderSpellGroup("3rd-Level Spells", wizardSpellbookPool.level_3)}
-                ${renderSpellGroup("4th-Level Spells", wizardSpellbookPool.level_4)}
-              `;
-            })() : ""}
-
-            ${levelUpStep === 5 ? (() => {
-              const bookList = Array.isArray(state.levelUpSpellbookList) ? state.levelUpSpellbookList : ["Mirror Image", "Web"];
-              const cantPick = state.levelUpCantrip || "Minor Illusion";
-              const asiPick = state.levelUpAsiChoice || "int_plus_2";
-              const hpPick = state.levelUpHpMethod || "avg";
-              const hpGain = hpPick === "roll" ? (Math.floor(Math.random() * 3) + 6) : avgHpGain;
-              const nextInt = asiPick === "int_plus_2" ? Number(ch.int_score || 16) + 2 : (asiPick === "fey_touched" ? Number(ch.int_score || 16) + 1 : Number(ch.int_score || 16));
-              return `
-                <div style="font-weight:700; color:#e2e8f0; margin-bottom:8px;">Step 5 — Review &amp; Commit Level ${nextLvlNum} to Database</div>
-                <ul class="tile-sub" style="margin:0 0 12px 18px; line-height:1.6; color:#e2e8f0;">
-                  <li><strong>Level:</strong> ${esc(ch.level || 3)} → ${nextLvlNum}</li>
-                  <li><strong>Max HP:</strong> ${esc(ch.max_hp || 20)} → ${Number(ch.max_hp || 20) + hpGain} (+${hpGain} HP, Hit Dice d6 ${nextLvlNum}/${nextLvlNum})</li>
-                  <li><strong>Spell Slots:</strong> 4/3 (L1: 4, L2: 3)</li>
-                  <li><strong>Intelligence:</strong> ${esc(ch.int_score || 16)} → ${nextInt} (${esc(asiPick)})</li>
-                  <li><strong>New Cantrip:</strong> ${esc(cantPick)}</li>
-                  <li><strong>New Spellbook Spells:</strong> ${esc(bookList.join(", ") || "None")}</li>
-                </ul>
-                <button type="button" class="btn primary" style="cursor:pointer;" onclick="
-                  (async () => {
-                    const baseMaxHp = Number(${Number(ch.max_hp || 20)});
-                    const baseCurHp = Number(${Number(ch.current_hp || 18)});
-                    const newMaxHp = baseMaxHp + ${hpGain};
-                    const newCurHp = Math.min(newMaxHp, baseCurHp + ${hpGain});
-                    const mergedCantrips = Array.from(new Set([...(${JSON.stringify(existingRes.cantrips || [])}), '${cantPick.replace(/'/g, "\\'")}']));
-                    const mergedBook = Array.from(new Set([...(${JSON.stringify(existingRes.spellbook_spells || [])}), ...(${JSON.stringify(bookList)})]));
-                    const nextRes = {
-                      ...(${JSON.stringify(existingRes)}),
-                      cantrips: mergedCantrips,
-                      spellbook_spells: mergedBook,
-                      level_up_pending: false,
-                      last_level_up_feat: '${asiPick}'
-                    };
-                    const resp = await fetch('${API}/campaigns/' + encodeURIComponent('${esc(c.campaign_id)}') + '/character', {
-                      method: 'PUT',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        is_level_up: true,
-                        partial_update: true,
-                        level: ${nextLvlNum},
-                        int_score: ${nextInt},
-                        max_hp: newMaxHp,
-                        current_hp: newCurHp,
-                        hit_dice_json: { d6_max: ${nextLvlNum}, d6_remaining: ${nextLvlNum} },
-                        spell_slots_json: { level_1: 4, level_2: 3 },
-                        class_resources_json: nextRes
-                      })
-                    });
-                    if (resp.ok) {
-                      await fetch('${API}/campaigns/' + encodeURIComponent('${esc(c.campaign_id)}') + '/logs', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                          event_type: 'level_up',
-                          summary: 'Advanced to Level ${nextLvlNum} (+${hpGain} HP, +${cantPick}, +${bookList.join(', ') || 'no book spells'})'
-                        })
-                      });
-                      state.levelUpModalOpen = false;
-                      state.levelUpBannerVisible = false;
-                      state.levelUpSimPreview = null;
-                      state.levelUpStep = 1;
-                      await loadCampaign('${esc(c.campaign_id)}', 'dashboard');
-                    }
-                  })();
-                ">Commit Level ${nextLvlNum} Now</button>
-              `;
-            })() : ""}
-
-            <div class="row" style="gap:8px; justify-content:space-between; margin-top:16px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.2);">
-              <button type="button" class="btn" style="cursor:pointer;" ${levelUpStep <= 1 ? "disabled" : ""} onclick="state.levelUpStep=${Math.max(1, levelUpStep - 1)}; render();">← Previous Step</button>
-              <div class="row" style="gap:8px;">
-                <button type="button" class="btn" style="cursor:pointer;" onclick="state.levelUpModalOpen=false; render();">Cancel</button>
-                ${levelUpStep < 5 ? `<button type="button" class="btn primary" style="cursor:pointer;" onclick="state.levelUpStep=${Math.min(5, levelUpStep + 1)}; render();">Next Step →</button>` : ""}
-              </div>
-            </div>
+      ? `<div class="card" style="border:1px solid rgba(245,158,11,0.75); background:rgba(15,23,42,0.96); margin-bottom:12px;">
+          <div class="row" style="align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px;">
+            <h3 style="margin:0; color:#fcd34d;">Level-Up Simulation — ${esc(ch.character_name || "PC")} (Lv.${esc(ch.level || 3)} → Lv.${esc((ch.level || 3) + 1)})</h3>
+            <button type="button" class="btn" style="cursor:pointer;" onclick="state.levelUpModalOpen=false; render();">Close</button>
+          </div>
+          <div class="tile-sub" style="margin-bottom:10px;">Preview-only walkthrough (does not write to PostgreSQL). Complete each step below to preview your sheet:</div>
+          <ol class="tile-sub" style="margin:0 0 12px 18px; padding:0; line-height:1.55;">
+            <li><strong>HP &amp; Hit Dice:</strong> Choose Fixed Average (+6 HP) or Roll d6 + CON, and bump Hit Dice pool (d6 max +1).</li>
+            <li><strong>ASI / Feat:</strong> Pick your 5.5e ability score increase or feat below.</li>
+            <li><strong>Cantrips &amp; Spellbook:</strong> Add 1 cantrip, ink 2 spellbook spells, and expand prepared capacity (+1).</li>
+            <li><strong>Spell Slots &amp; Log:</strong> Updates slots to 4/3 and records a <em>level_up</em> milestone in Session Logs on real commit.</li>
+          </ol>
+          <div class="row" style="gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+            <label class="tile-sub">HP Method:
+              <select id="simHpMethod" onchange="state.levelUpHpMethod=this.value;" style="margin-left:4px;">
+                <option value="avg" ${(state.levelUpHpMethod || "avg") === "avg" ? "selected" : ""}>Fixed Average (+6 HP)</option>
+                <option value="roll" ${state.levelUpHpMethod === "roll" ? "selected" : ""}>Roll d6 + CON (+5–8 HP)</option>
+              </select>
+            </label>
+            <label class="tile-sub">ASI / Feat:
+              <select id="simAsiChoice" onchange="state.levelUpAsiChoice=this.value;" style="margin-left:4px;">
+                <option value="int_plus_2" ${(state.levelUpAsiChoice || "int_plus_2") === "int_plus_2" ? "selected" : ""}>+2 Intelligence (16 → 18)</option>
+                <option value="war_caster" ${state.levelUpAsiChoice === "war_caster" ? "selected" : ""}>Feat: War Caster (5.5e)</option>
+                <option value="fey_touched" ${state.levelUpAsiChoice === "fey_touched" ? "selected" : ""}>Feat: Fey-Touched (+1 INT)</option>
+              </select>
+            </label>
+            <label class="tile-sub">New Cantrip:
+              <input type="text" value="${esc(state.levelUpCantrip || "Minor Illusion")}" onchange="state.levelUpCantrip=this.value;" style="margin-left:4px; width:145px;" />
+            </label>
+            <label class="tile-sub">Spellbook Additions:
+              <input type="text" value="${esc(state.levelUpSpellbook || "Mirror Image, Web")}" onchange="state.levelUpSpellbook=this.value;" style="margin-left:4px; width:180px;" />
+            </label>
+          </div>
+          <div class="row" style="gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn primary" style="cursor:pointer;" onclick="
+              const baseLvl = Number(${Number(ch.level || 3)});
+              const baseMaxHp = Number(${Number(ch.max_hp || 20)});
+              const baseCurHp = Number(${Number(ch.current_hp || 18)});
+              const method = state.levelUpHpMethod || 'avg';
+              const hpGain = method === 'roll' ? (Math.floor(Math.random() * 3) + 6) : 6;
+              state.levelUpSimPreview = {
+                campaignId: '${esc(c.campaign_id)}',
+                newLevel: baseLvl + 1,
+                newMaxHp: baseMaxHp + hpGain,
+                newCurrentHp: Math.min(baseMaxHp + hpGain, baseCurHp + hpGain),
+                newSpellSlots: { level_1: 4, level_2: 3 },
+                asi: state.levelUpAsiChoice || 'int_plus_2',
+                cantrip: state.levelUpCantrip || 'Minor Illusion',
+                spellbook: state.levelUpSpellbook || 'Mirror Image, Web',
+                hpGain
+              };
+              state.levelUpModalOpen=false;
+              render();
+            ">Apply Preview in UI</button>
+            <button type="button" class="btn" style="cursor:pointer;" onclick="state.levelUpSimPreview=null; state.levelUpBannerVisible=false; state.levelUpModalOpen=false; render();">Clear Simulation</button>
           </div>
         </div>`
       : "";
@@ -2628,22 +2430,7 @@ function renderDashboard() {
                 : `<button type="button" class="link-btn" onclick="state.activeTab='locations'; render();">${esc(ws.current_location_name || "Unknown")}</button>`
             } - ${esc(ws.weather || "Clear")}
           </div>
-          <button type="button" class="btn" style="cursor:pointer;" onclick="
-            (async () => {
-              const nextPending = !${isLevelUpReady};
-              state.levelUpBannerVisible = nextPending;
-              await fetch('${API}/campaigns/' + encodeURIComponent('${esc(c.campaign_id)}') + '/character', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  is_level_up: true,
-                  partial_update: true,
-                  class_resources_json: { ...(${JSON.stringify(existingRes)}), level_up_pending: nextPending }
-                })
-              });
-              await loadCampaign('${esc(c.campaign_id)}', 'dashboard');
-            })();
-          ">${isLevelUpReady ? "Hide Level Up" : "Level Up"}</button>
+          <button type="button" class="btn" style="cursor:pointer;" onclick="state.levelUpBannerVisible=!state.levelUpBannerVisible; render();">${state.levelUpBannerVisible ? "Hide Level-Up Sim" : "Simulate Level-Up"}</button>
         </div>
       </div>
       ${levelUpBannerHtml}
@@ -2663,39 +2450,13 @@ function renderDashboard() {
         </div>
       </button>
       <div class="card">
-        <h3>Current Quests</h3>
-        ${(() => {
-          const visibleQuests = quests.filter((q) => {
-            if (!q?.isFactionQuest) return true;
-            return Boolean(q?.quest_id || q?.linked_quest_id || q?.parent_quest_id);
-          });
-          if (!visibleQuests.length) return '<div class="empty">No active quest yet</div>';
-          const classifyMainSide = (q) => {
-            const explicit = String(q.quest_type || q.kind || q.category || q.tier || "").toLowerCase();
-            if (explicit.includes("main") || explicit.includes("primary") || explicit.includes("story")) return "main";
-            if (explicit.includes("side") || explicit.includes("secondary") || explicit.includes("optional")) return "side";
-            const hay = `${q.title || ""} ${q.notes || ""}`.toLowerCase();
-            if (/\b(main quest|primary|charter|manifest|truce|lockdown|drift)\b/.test(hay)) return "main";
-            if (/\b(side quest|errand|favor|beacon|relight|delivery|smuggl)\b/.test(hay)) return "side";
-            return "";
-          };
-          const mainQuests = visibleQuests.filter((q) => classifyMainSide(q) === "main");
-          const sideQuests = visibleQuests.filter((q) => classifyMainSide(q) === "side");
-          const otherQuests = visibleQuests.filter((q) => !classifyMainSide(q));
-          const mainList = mainQuests.length ? mainQuests : otherQuests.slice(0, 1);
-          const sideList = sideQuests.length ? sideQuests : otherQuests.slice(mainQuests.length ? 0 : 1);
-          const renderBand = (bandTitle, accentHex, bgTint, items) => `
-            <div style="width:100%; padding:10px 12px; border-radius:10px; border:1px solid rgba(148,163,184,0.2); border-left:3px solid ${accentHex}; background:${bgTint}; margin-bottom:10px;">
-              <div style="font-weight:700; color:${accentHex}; margin-bottom:6px;">${esc(bandTitle)} (${items.length})</div>
-              ${items.length ? items.slice(0, 3).map((q) => {
-                const titleHtml = `<button type="button" class="link-btn" style="color:#e2e8f0;" onclick="state.questReturnTab='main'; state.focusQuestId='${esc(q.id)}'; state.activeTab='quests'; render();"><strong>${esc(q.title)}</strong></button>`;
-                const hasClock = q.entry_type === "clock" || Boolean(q.has_clock) || Number(q.progress_max ?? 0) > 1;
-                return `<div style="margin-bottom:6px;">${titleHtml} ${hasClock ? `<span class="badge">(${esc(q.progress_current)}/${esc(q.progress_max)})</span>` : `<span class="badge">${esc(q.status)}</span>`}${q.notes ? `<div class="tile-sub" style="margin-top:2px;">${esc(q.notes)}</div>` : ""}</div>`;
-              }).join("") : '<div class="empty">None active</div>'}
-            </div>
-          `;
-          return `${renderBand("Main Quests", "#f59e0b", "rgba(245,158,11,0.08)", mainList)}${renderBand("Side Quests", "#14b8a6", "rgba(20,184,166,0.08)", sideList)}`;
-        })()}
+        <h3>Current Quest</h3>
+        ${quests.length
+          ? quests.slice(0, 2).map((q) => {
+              const titleHtml = `<button type="button" class="link-btn" onclick="state.questReturnTab='main'; state.focusQuestId='${esc(q.id)}'; state.activeTab='quests'; render();"><strong>${esc(q.title)}</strong></button>`;
+              return `<div style="margin-bottom:4px;">${titleHtml} (${esc(q.progress_current)}/${esc(q.progress_max)}) — <span class="badge">${esc(q.status)}</span>${q.notes ? `<div class="tile-sub">${esc(q.notes)}</div>` : ""}</div>`;
+            }).join("")
+          : '<div class="empty">No active quest yet</div>'}
       </div>
       <button type="button" class="card" style="display:block; width:100%; text-align:left; cursor:pointer; border-left:4px solid ${unresolvedSaves.length ? "var(--warn, #d97706)" : "var(--ok, #16a34a)"};" onclick="state.activeTab='logs'; render();">
         <div class="row" style="align-items:center; justify-content:space-between; gap:12px;">
