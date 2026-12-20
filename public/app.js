@@ -2835,8 +2835,9 @@ function renderDashboard() {
           const knownLevelNum = spellLevelsByName[key];
           const inferredLevelNum = (() => {
             if (isCantrip) return 0;
-            const m = levelLabel.match(/(\d+)/);
-            if (m) return Number(m[1]);
+            const metaMatch = String(meta?.level || "").match(/(\d+)/);
+            if (metaMatch) return Number(metaMatch[1]);
+            if (lvlMatch) return Number(lvlMatch[1]);
             if (knownLevelNum) return knownLevelNum;
             if (/\b(prestidigitation|mage hand|minor illusion|fire bolt|ray of frost|chill touch|sacred flame|thaumaturgy|druidcraft|guidance|resistance|mending|message|shocking grasp|booming blade|green-flame blade)\b/.test(key)) return 0;
             if (/\b(shield|absorb elements|magic missile|find familiar|detect magic|identify|feather fall|expeditious retreat|silvery barbs|bless|cure wounds|healing word)\b/.test(key)) return 1;
