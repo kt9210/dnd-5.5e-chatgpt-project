@@ -3093,11 +3093,25 @@ function renderDashboard() {
       }
       return { pos: 50, color: "#eab308", bg: "rgba(234,179,8,0.16)", border: "rgba(234,179,8,0.45)", text: "#fde047" };
     };
+    const trustTickLabels = {
+      [-5]: "Nemesis",
+      [-4]: "Hostile",
+      [-3]: "Antagonistic",
+      [-2]: "Suspicious",
+      [-1]: "Wary",
+      0: "Neutral",
+      1: "Cordial",
+      2: "Friendly",
+      3: "Supportive",
+      4: "Trusted",
+      5: "Devoted"
+    };
     const renderTrustBar = (scoreRaw, statusRaw) => {
       const score = Number(scoreRaw ?? 0);
       const { pos, color } = getTrustColor(score, statusRaw);
       const clampedScore = Math.max(-5, Math.min(5, Math.round(score)));
       const ticks = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5];
+      const activeLabel = trustTickLabels[clampedScore] || "Neutral";
       return `
         <div style="display:flex; flex-direction:column; gap:4px; width:260px; flex-shrink:0;">
           <div style="position:relative; height:9px; border-radius:999px; background:rgba(148,163,184,0.22); overflow:hidden;">
@@ -3108,13 +3122,14 @@ function renderDashboard() {
               const active = t === clampedScore;
               const passed = t !== 0 && ((clampedScore > 0 && t > 0 && t <= clampedScore) || (clampedScore < 0 && t < 0 && t >= clampedScore));
               const tickColor = t === 0 ? "rgba(253,224,71,0.65)" : (active ? color : (passed ? `${color}99` : "rgba(148,163,184,0.28)"));
-              return `<span title="Trust ${t >= 0 ? `+${t}` : t}" style="height:${active || t === 0 ? "6px" : "4px"}; border-radius:999px; background:${tickColor}; display:block;"></span>`;
+              const tLabel = trustTickLabels[t] || "Neutral";
+              return `<span title="${tLabel} (${t >= 0 ? `+${t}` : t})" style="height:${active || t === 0 ? "6px" : "4px"}; border-radius:999px; background:${tickColor}; display:block;"></span>`;
             }).join("")}
           </div>
           <div style="display:flex; justify-content:space-between; font-size:10px; line-height:1.1; color:var(--muted);">
-            <span style="${pos <= 20 ? "color:#fca5a5; font-weight:700;" : ""}">Wary</span>
-            <span style="${pos > 20 && pos < 70 ? "color:#fde047; font-weight:700;" : ""}">Neutral</span>
-            <span style="${pos >= 70 ? "color:#86efac; font-weight:700;" : ""}">Trusted (${esc(score >= 0 ? `+${score}` : score)})</span>
+            <span style="${clampedScore <= -3 ? "color:#fca5a5; font-weight:700;" : ""}">Nemesis</span>
+            <span style="${clampedScore >= -2 && clampedScore <= 2 ? "color:#fde047; font-weight:700;" : ""}">${esc(activeLabel)} (${esc(score >= 0 ? `+${score}` : score)})</span>
+            <span style="${clampedScore >= 3 ? "color:#86efac; font-weight:700;" : ""}">Devoted</span>
           </div>
         </div>
       `;
