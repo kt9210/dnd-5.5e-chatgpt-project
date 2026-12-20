@@ -3387,7 +3387,7 @@ function renderDashboard() {
                 const clockBubble = hasClock
                   ? `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid ${pal.border}; background:${pal.bg}; color:${pal.text}; font-size:0.74rem; vertical-align:middle;" title="${clockLabel} · ${cur} / ${max} ticks"><strong>${cur}/${max}</strong></span>`
                   : "";
-                const clockKindBadge = hasClock
+                const clockKindBadge = hasClock && clockKind !== "countdown"
                   ? `<span class="badge" style="border:1px solid ${pal.border}; background:${pal.bg}; color:${pal.text};">${esc(clockLabel)}</span>`
                   : "";
                 const questKindBadge = q.questKind === "main"
