@@ -3423,14 +3423,51 @@ function renderDashboard() {
     const logs = d.session_logs || [];
     const saves = d.save_logs || [];
     const unresolvedSaves = saves.filter((s) => s.resolved === false);
+    const activeLogFilter = state.logFilterTab || "all";
+    const logTypeMeta = (rawType) => {
+      const t = String(rawType || "event").toLowerCase();
+      if (t.includes("combat") || t.includes("battle") || t.includes("fight")) {
+        return { key: "combat", label: "Combat", border: "rgba(239,68,68,0.55)", bg: "rgba(239,68,68,0.14)", text: "#fca5a5", dot: "#ef4444" };
+      }
+      if (t.includes("level") || t.includes("milestone") || t.includes("advanc")) {
+        return { key: "progression", label: rawType || "Milestone", border: "rgba(245,158,11,0.55)", bg: "rgba(245,158,11,0.14)", text: "#fcd34d", dot: "#f59e0b" };
+      }
+      if (t.includes("rest") || t.includes("camp") || t.includes("heal")) {
+        return { key: "rest", label: "Rest", border: "rgba(34,197,94,0.55)", bg: "rgba(34,197,94,0.14)", text: "#86efac", dot: "#22c55e" };
+      }
+      if (t.includes("scene") || t.includes("story") || t.includes("travel") || t.includes("explore")) {
+        return { key: "scene", label: "Scene", border: "rgba(56,189,248,0.55)", bg: "rgba(56,189,248,0.14)", text: "#7dd3fc", dot: "#38bdf8" };
+      }
+      return { key: "other", label: rawType || "Event", border: "rgba(148,163,184,0.42)", bg: "rgba(148,163,184,0.12)", text: "#cbd5e1", dot: "#94a3b8" };
+    };
+    const enrichedLogs = logs.map((l) => ({ ...l, meta: logTypeMeta(l.event_type) }));
+    const filteredLogs = enrichedLogs.filter((l) => activeLogFilter === "all" || l.meta.key === activeLogFilter);
+    const logTabs = [
+      ["all", "All", enrichedLogs.length],
+      ["scene", "Scenes", enrichedLogs.filter((l) => l.meta.key === "scene").length],
+      ["combat", "Combat", enrichedLogs.filter((l) => l.meta.key === "combat").length],
+      ["progression", "Milestones", enrichedLogs.filter((l) => l.meta.key === "progression").length],
+      ["rest", "Rests", enrichedLogs.filter((l) => l.meta.key === "rest").length]
+    ];
     bodyHtml = `
       <div class="card">
         <h3>Save Continuity Log (${saves.length}) <span class="badge ${unresolvedSaves.length ? "warn" : "ok"}">${unresolvedSaves.length ? `${unresolvedSaves.length} Unresolved` : "Healthy"}</span></h3>
-        ${saves.map((s) => `<div style="margin-bottom:8px;"><strong>Save ${esc(s.save_id)}</strong> — <span class="badge ${s.save_status === "failed" && !s.resolved ? "warn" : "ok"}">${esc(s.save_status)}</span>${s.resolved === false ? ' <span class="badge warn">unresolved</span>' : ""}${s.resolved_by_save_id ? ` <span class="tile-sub">(resolved by ${esc(s.resolved_by_save_id)})</span>` : ""}${s.error_summary ? `<div class="tile-sub">Error: ${esc(s.error_summary)}</div>` : ""}<div class="tile-sub">${esc(s.created_at || "")}</div></div>`).join("") || '<div class="empty">No save logs recorded yet</div>'}
+        ${saves.map((s) => `<div style="margin-bottom:8px; padding-left:10px; border-left:3px solid ${s.save_status === "failed" && !s.resolved ? "#ef4444" : "#22c55e"};"><strong>Save ${esc(s.save_id)}</strong> — <span class="badge ${s.save_status === "failed" && !s.resolved ? "warn" : "ok"}">${esc(s.save_status)}</span>${s.resolved === false ? ' <span class="badge warn">unresolved</span>' : ""}${s.resolved_by_save_id ? ` <span class="tile-sub">(resolved by ${esc(s.resolved_by_save_id)})</span>` : ""}${s.error_summary ? `<div class="tile-sub">Error: ${esc(s.error_summary)}</div>` : ""}<div class="tile-sub">${esc(s.created_at || "")}</div></div>`).join("") || '<div class="empty">No save logs recorded yet</div>'}
       </div>
       <div class="card">
-        <h3>Session Logs (${logs.length})</h3>
-        ${logs.map((l) => `<div style="margin-bottom:8px;"><strong>[${esc(l.event_type)}]</strong> ${esc(l.summary)}<div class="tile-sub">${esc(l.created_at || "")}</div></div>`).join("") || '<div class="empty">No session logs recorded yet</div>'}
+        <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+          <h3 style="margin:0;">Session Logs (${filteredLogs.length})</h3>
+          <div class="row" style="gap:6px; flex-wrap:wrap;">
+            ${logTabs.map(([k, lbl, cnt]) => {
+              const active = activeLogFilter === k;
+              return `<button type="button" class="subtab-btn ${active ? "active" : ""}" style="cursor:pointer;" onclick="state.logFilterTab='${k}'; render();">${esc(lbl)} <span class="badge" style="margin-left:4px;">${cnt}</span></button>`;
+            }).join("")}
+          </div>
+        </div>
+        ${filteredLogs.map((l) => {
+          const m = l.meta;
+          return `<div style="margin-bottom:8px; padding:8px 10px; border-bottom:1px solid rgba(148,163,184,0.16); border-left:3px solid ${m.dot};"><div class="row" style="align-items:center; gap:8px; flex-wrap:wrap;"><span class="badge" style="border:1px solid ${m.border}; background:${m.bg}; color:${m.text};">${esc(l.event_type || m.label)}</span><span style="color:${m.text}; font-weight:500;">${esc(l.summary)}</span></div><div class="tile-sub" style="margin-top:3px;">${esc(l.created_at || "")}</div></div>`;
+        }).join("") || '<div class="empty">No session logs in this filter yet</div>'}
       </div>
     `;
   } else if (state.activeTab === "rules") {
