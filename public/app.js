@@ -1000,6 +1000,62 @@ function setNewDiceMode(mode) {
   render();
 }
 
+function getApHookOptions(chosenAp) {
+  if (!chosenAp) return [];
+  const title = String(chosenAp.ap_title || "Adventure Path").trim();
+  const baseHook = String(chosenAp.default_hook || `${title} opening hook.`).trim();
+  const key = `${chosenAp.ap_key || ""} ${title}`.toLowerCase();
+  const options = [
+    {
+      id: "default",
+      label: "Primary Opening Hook",
+      text: baseHook
+    }
+  ];
+
+  if (key.includes("strixhaven")) {
+    options.push(
+      {
+        id: "college_intro",
+        label: "College Orientation & Clubs",
+        text: `Arrival at Strixhaven's Biblioplex sparks a campus-wide rivalry between colleges while an extracurricular club uncovers a strange arcane leak.`
+      },
+      {
+        id: "faculty_summons",
+        label: "Faculty Detention / Mystery",
+        text: `A late-night study session in the study halls goes sideways, leaving the party with a dean's sealed dossier and an exam-week deadline.`
+      }
+    );
+  } else if (key.includes("witchlight") || key.includes("feywild") || key.includes("prismeer")) {
+    options.push(
+      {
+        id: "carnival_ticket",
+        label: "Stolen Keepsake Bargain",
+        text: `A carnival barker trades a glowing ticket for an oath—pulling the party straight into Prismeer's shifting domains.`
+      },
+      {
+        id: "domain_rift",
+        label: "Twilight Mirror Crossing",
+        text: `A hall-of-mirrors shortcut across the Witchlight Carnival deposits the party between rival archfey courts with no clear exit.`
+      }
+    );
+  } else {
+    options.push(
+      {
+        id: "faction_insider",
+        label: "Faction Broker Angle",
+        text: `Before ${title} formally begins, a local patron slips the party an encrypted charter pointing to the real power behind the opening threat.`
+      },
+      {
+        id: "cold_open",
+        label: "In Media Res Escalation",
+        text: `Skip the tavern preamble—the opening crisis of ${title} is already unfolding in the streets and demands immediate 5.5e action.`
+      }
+    );
+  }
+  return options;
+}
+
 function buildAutoCampaignTitle(d, chosenAp, chosenSetting) {
   if (chosenAp && chosenAp.ap_title) {
     return String(chosenAp.ap_title).trim();
@@ -1034,10 +1090,12 @@ async function submitNewCampaign() {
 
   const aps = state.presets.preset_adventure_paths || [];
   const chosenAp = aps.find((a) => a.ap_key === d.adventurePathKey) || null;
+  const apHookOpts = getApHookOptions(chosenAp);
+  const selectedApHook = apHookOpts[Number(d.apHookOptionIndex) || 0] || apHookOpts[0] || null;
   const autoCampaignTitle = buildAutoCampaignTitle(d, chosenAp, chosenSetting);
 
   const computedHook = (d.hookMode === "ap_hook" && chosenAp)
-    ? (chosenAp.default_hook || `${chosenAp.ap_title} opening hook.`)
+    ? (selectedApHook?.text || chosenAp.default_hook || `${chosenAp.ap_title} opening hook.`)
     : `Random 5.5e hook in ${chosenSetting}${d.hookFlavors.length ? ` with ${d.hookFlavors.join(" + ")} themes` : " with varied 5.5e themes"}.`;
 
   const rawHbImg = String(d.homebrewImageUrl || "").trim();
@@ -1420,15 +1478,37 @@ function renderNewCampaignPanel() {
           <div class="visual-card-sub">Generate a dynamic opening hook blended with your selected flavors.</div>
         </button>
       </div>
-      ${showHookFlavors ? `
-        <label>Random Hook Flavor Options (Check one or more)</label>
-        <div class="checkbox-grid">
-          ${FLAVOR_OPTIONS.map((flavor) => {
-            const checked = d.hookFlavors.includes(flavor);
-            return `<label class="check-chip"><input type="checkbox" ${checked ? "checked" : ""} onchange="toggleArrayItem(state.draftNew.hookFlavors, '${esc(flavor)}')" /> ${esc(flavor)}</label>`;
-          }).join("")}
-        </div>
-      ` : `<div class="tile-sub">Using the selected Adventure Path hook. Switch to Random Hook above to pick flavor checkboxes.</div>`}
+      ${(() => {
+        const chosenAp = (state.presets.preset_adventure_paths || []).find((a) => a.ap_key === d.adventurePathKey) || null;
+        const apHookOpts = getApHookOptions(chosenAp);
+        const activeHookIdx = Number(d.apHookOptionIndex) || 0;
+        if (hasAp && d.hookMode === "ap_hook" && apHookOpts.length > 1) {
+          return `
+            <div style="margin-top:10px;">
+              <label>AP Hook Options (Pick an opening angle)</label>
+              <div class="visual-card-grid">
+                ${apHookOpts.map((opt, idx) => `
+                  <button type="button" class="visual-card ${idx === activeHookIdx ? "selected" : ""}" onclick="state.draftNew.apHookOptionIndex=${idx}; render();">
+                    <div class="visual-card-title">${esc(opt.label)}</div>
+                    <div class="visual-card-sub">${esc(opt.text)}</div>
+                  </button>
+                `).join("")}
+              </div>
+            </div>
+          `;
+        }
+        return showHookFlavors
+          ? `
+            <label>Random Hook Flavor Options (Check one or more)</label>
+            <div class="checkbox-grid">
+              ${FLAVOR_OPTIONS.map((flavor) => {
+                const checked = d.hookFlavors.includes(flavor);
+                return `<label class="check-chip"><input type="checkbox" ${checked ? "checked" : ""} onchange="toggleArrayItem(state.draftNew.hookFlavors, '${esc(flavor)}')" /> ${esc(flavor)}</label>`;
+              }).join("")}
+            </div>
+          `
+          : `<div class="tile-sub">Using the selected Adventure Path hook. Switch to Random Hook above to pick flavor checkboxes.</div>`;
+      })()}
     </div>
 
     <div class="field">
