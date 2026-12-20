@@ -2356,7 +2356,7 @@ function renderDashboard() {
             <div style="font-weight:700; color:#fcd34d;">Level Up Available — Lv.${esc(ch.level || 1)} → Lv.${esc(nextLvlNum)}</div>
             <div class="tile-sub" style="margin-top:2px;">Milestone advancement is ready for ${esc(ch.character_name || "your PC")}. Open Character to review and apply it.</div>
           </div>
-          <button type="button" class="btn primary" style="cursor:pointer;" onclick="state.activeTab='character'; render();">Open Character →</button>
+          <button type="button" class="btn primary" style="cursor:pointer;" onclick="state.levelUpModalOpen=true; state.levelUpStep=1; render();">Level Up → Lv.${esc(nextLvlNum)}</button>
         </div>
       </div>`
       : "";
@@ -4492,6 +4492,255 @@ function renderEntityPopup() {
   return "";
 }
 
+async function commitLevelUpWizard(campaignId) {
+  const d = state.detail || {};
+  const ch = d.character || {};
+  const res = (ch.class_resources_json && typeof ch.class_resources_json === "object")
+    ? { ...ch.class_resources_json }
+    : {};
+  const curLevel = Math.max(1, Number(ch.level) || 1);
+  const nextLevel = curLevel + 1;
+  const clsLower = String(ch.class_name || "").toLowerCase();
+  const hitDie = clsLower.includes("barbarian") ? 12
+    : (clsLower.includes("fighter") || clsLower.includes("paladin") || clsLower.includes("ranger")) ? 10
+    : (clsLower.includes("sorcerer") || clsLower.includes("wizard")) ? 6
+    : 8;
+  const conMod = Math.floor((Number(ch.con_score ?? 10) - 10) / 2);
+  const avgGain = Math.max(1, Math.floor(hitDie / 2) + 1 + conMod);
+  const hpMethod = state.levelUpHpMethod || "avg";
+  const rolledGain = Number.isFinite(Number(state.levelUpRolledHpGain))
+    ? Math.max(1, Number(state.levelUpRolledHpGain))
+    : Math.max(1, (Math.floor(Math.random() * hitDie) + 1) + conMod);
+  const hpGain = hpMethod === "roll" ? rolledGain : avgGain;
+
+  const baseMaxHp = Math.max(1, Number(ch.max_hp) || 1);
+  const baseCurHp = Math.max(0, Number(ch.current_hp ?? baseMaxHp));
+  const nextMaxHp = baseMaxHp + hpGain;
+  const nextCurHp = Math.min(nextMaxHp, baseCurHp + hpGain);
+
+  const asiChoice = state.levelUpAsiChoice || "int_plus_2";
+  const abilities = {
+    str_score: Number(ch.str_score ?? ch.base_str ?? 10),
+    dex_score: Number(ch.dex_score ?? ch.base_dex ?? 10),
+    con_score: Number(ch.con_score ?? ch.base_con ?? 10),
+    int_score: Number(ch.int_score ?? ch.base_int ?? 10),
+    wis_score: Number(ch.wis_score ?? ch.base_wis ?? 10),
+    cha_score: Number(ch.cha_score ?? ch.base_cha ?? 10)
+  };
+  const feats = Array.isArray(res.feats) ? [...res.feats] : [];
+  if (asiChoice === "int_plus_2") abilities.int_score += 2;
+  else if (asiChoice === "fey_touched") {
+    abilities.int_score += 1;
+    if (!feats.includes("Fey-Touched (5.5e)")) feats.push("Fey-Touched (5.5e)");
+  } else if (asiChoice === "war_caster") {
+    if (!feats.includes("War Caster (5.5e)")) feats.push("War Caster (5.5e)");
+  }
+
+  const spellbook = Array.isArray(res.spellbook) ? [...res.spellbook] : [];
+  const extraSpells = String(state.levelUpSpellbook || "Mirror Image, Web")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (const sp of extraSpells) {
+    if (!spellbook.some((existing) => String(existing).toLowerCase() === sp.toLowerCase())) {
+      spellbook.push(sp);
+    }
+  }
+
+  const cantrips = Array.isArray(res.cantrips) ? [...res.cantrips] : [];
+  const newCantrip = String(state.levelUpCantrip || "").trim();
+  if (newCantrip && !cantrips.some((c) => String(c).toLowerCase() === newCantrip.toLowerCase())) {
+    cantrips.push(newCantrip);
+  }
+
+  const nextResources = {
+    ...res,
+    level_up_pending: false,
+    feats,
+    spellbook,
+    cantrips,
+    hit_dice_max: nextLevel,
+    hit_dice_remaining: nextLevel,
+    last_level_up: {
+      from: curLevel,
+      to: nextLevel,
+      hp_method: hpMethod,
+      hp_gain: hpGain,
+      asi_choice: asiChoice,
+      cantrip: newCantrip || null,
+      spellbook_added: extraSpells,
+      applied_at: new Date().toISOString()
+    }
+  };
+
+  state.levelUpSaving = true;
+  state.levelUpError = "";
+  render();
+
+  try {
+    const resp = await fetch(`${API}/campaigns/${encodeURIComponent(campaignId)}/character`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        level: nextLevel,
+        max_hp: nextMaxHp,
+        current_hp: nextCurHp,
+        ...abilities,
+        class_resources_json: nextResources
+      })
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(data.error || `Failed to save level-up (${resp.status})`);
+    }
+
+    await fetch(`${API}/campaigns/${encodeURIComponent(campaignId)}/logs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        entry_type: "level_up",
+        title: `Leveled up to Level ${nextLevel}`,
+        summary: `${ch.character_name || "PC"} advanced from Lv.${curLevel} to Lv.${nextLevel} (+${hpGain} HP via ${hpMethod === "roll" ? "roll" : "average"}, ${asiChoice.replace(/_/g, " ")}${newCantrip ? `, +cantrip ${newCantrip}` : ""}${extraSpells.length ? `, +spells: ${extraSpells.join(", ")}` : ""}).`
+      })
+    }).catch(() => {});
+
+    state.levelUpModalOpen = false;
+    state.levelUpStep = 1;
+    state.levelUpRolledHpGain = null;
+    state.notice = `Level up complete! ${ch.character_name || "PC"} is now Level ${nextLevel}.`;
+    await loadCampaign(campaignId, "dashboard");
+  } catch (err) {
+    state.levelUpError = err?.message || String(err);
+  } finally {
+    state.levelUpSaving = false;
+    render();
+  }
+}
+
+function renderLevelUpPopup() {
+  if (!state.levelUpModalOpen || state.view !== "dashboard") return "";
+  const d = state.detail || {};
+  const c = d.campaign || {};
+  const ch = d.character || {};
+  if (!c.campaign_id || !ch.character_name) return "";
+
+  const step = Math.max(1, Math.min(5, Number(state.levelUpStep) || 1));
+  const curLevel = Math.max(1, Number(ch.level) || 1);
+  const nextLevel = curLevel + 1;
+  const clsLower = String(ch.class_name || "").toLowerCase();
+  const isWizard = clsLower.includes("wizard");
+  const hitDie = clsLower.includes("barbarian") ? 12
+    : (clsLower.includes("fighter") || clsLower.includes("paladin") || clsLower.includes("ranger")) ? 10
+    : (clsLower.includes("sorcerer") || isWizard) ? 6
+    : 8;
+  const conMod = Math.floor((Number(ch.con_score ?? 10) - 10) / 2);
+  const avgGain = Math.max(1, Math.floor(hitDie / 2) + 1 + conMod);
+  const hpMethod = state.levelUpHpMethod || "avg";
+  const rolledGain = Number.isFinite(Number(state.levelUpRolledHpGain))
+    ? Math.max(1, Number(state.levelUpRolledHpGain))
+    : Math.max(1, Math.floor(hitDie / 2) + 1 + conMod);
+  const hpGain = hpMethod === "roll" ? rolledGain : avgGain;
+  const asiChoice = state.levelUpAsiChoice || "int_plus_2";
+  const cantripVal = state.levelUpCantrip ?? (isWizard ? "Minor Illusion" : "");
+  const spellbookVal = state.levelUpSpellbook ?? (isWizard ? "Mirror Image, Web" : "");
+
+  const stepTitles = [
+    "1. HP & Hit Dice",
+    "2. ASI / Feat",
+    "3. Cantrips & Spells",
+    "4. Slots & Features",
+    "5. Review & Commit"
+  ];
+
+  let stepBody = "";
+  if (step === 1) {
+    stepBody = `
+      <div style="font-weight:700; margin-bottom:6px;">Hit Die (d${hitDie}) &amp; Max HP Increase</div>
+      <div class="tile-sub" style="margin-bottom:10px;">Current HP: <strong>${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)}</strong> · CON mod: <strong>${conMod >= 0 ? `+${conMod}` : conMod}</strong> · Hit Dice pool increases to <strong>d${hitDie} (${nextLevel}/${nextLevel})</strong>.</div>
+      <div class="row" style="gap:10px; flex-wrap:wrap;">
+        <button type="button" class="btn ${hpMethod === "avg" ? "primary" : ""}" style="cursor:pointer;" onclick="state.levelUpHpMethod='avg'; render();">Fixed Average (+${avgGain} HP)</button>
+        <button type="button" class="btn ${hpMethod === "roll" ? "primary" : ""}" style="cursor:pointer;" onclick="state.levelUpHpMethod='roll'; state.levelUpRolledHpGain=Math.max(1, (Math.floor(Math.random()*${hitDie})+1)+${conMod}); render();">Roll d${hitDie} + CON (${hpMethod === "roll" ? `+${hpGain} HP` : "Roll"})</button>
+      </div>
+    `;
+  } else if (step === 2) {
+    const curInt = Number(ch.int_score ?? ch.base_int ?? 10);
+    stepBody = `
+      <div style="font-weight:700; margin-bottom:6px;">Ability Score Improvement or 5.5e Feat</div>
+      <div class="tile-sub" style="margin-bottom:10px;">Current INT: <strong>${curInt}</strong>. Choose how to spend your advancement boon:</div>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <label class="row" style="gap:8px; align-items:center; cursor:pointer;"><input type="radio" name="luAsi" ${asiChoice === "int_plus_2" ? "checked" : ""} onchange="state.levelUpAsiChoice='int_plus_2'; render();" /> <span><strong>+2 Intelligence</strong> (${curInt} → ${curInt + 2})</span></label>
+        <label class="row" style="gap:8px; align-items:center; cursor:pointer;"><input type="radio" name="luAsi" ${asiChoice === "fey_touched" ? "checked" : ""} onchange="state.levelUpAsiChoice='fey_touched'; render();" /> <span><strong>Feat: Fey-Touched (5.5e)</strong> (+1 INT → ${curInt + 1}, Misty Step + 1st-level spell)</span></label>
+        <label class="row" style="gap:8px; align-items:center; cursor:pointer;"><input type="radio" name="luAsi" ${asiChoice === "war_caster" ? "checked" : ""} onchange="state.levelUpAsiChoice='war_caster'; render();" /> <span><strong>Feat: War Caster (5.5e)</strong> (Advantage on concentration &amp; somatic casting)</span></label>
+      </div>
+    `;
+  } else if (step === 3) {
+    stepBody = `
+      <div style="font-weight:700; margin-bottom:6px;">Cantrip &amp; Spellbook Additions</div>
+      <div class="tile-sub" style="margin-bottom:10px;">Record any new cantrip or spells added to your grimoire/list for Lv.${nextLevel}.</div>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <label class="tile-sub">New Cantrip
+          <input type="text" value="${esc(cantripVal)}" placeholder="e.g., Minor Illusion" oninput="state.levelUpCantrip=this.value;" style="display:block; width:100%; margin-top:4px; padding:8px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.3); background:rgba(15,23,42,0.8); color:#e2e8f0;" />
+        </label>
+        <label class="tile-sub">Spellbook / Learned Spells (comma-separated)
+          <input type="text" value="${esc(spellbookVal)}" placeholder="e.g., Mirror Image, Web" oninput="state.levelUpSpellbook=this.value;" style="display:block; width:100%; margin-top:4px; padding:8px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.3); background:rgba(15,23,42,0.8); color:#e2e8f0;" />
+        </label>
+      </div>
+    `;
+  } else if (step === 4) {
+    const slotsObj = (ch.spell_slots_json && typeof ch.spell_slots_json === "object") ? ch.spell_slots_json : {};
+    const slotPreview = Object.keys(slotsObj).length
+      ? Object.entries(slotsObj).map(([k, v]) => `${k.replace(/_/g, " ")}: ${typeof v === "object" ? (v.max ?? v.total ?? "?") : v}`).join(" · ")
+      : "Updated automatically on save for your class progression";
+    stepBody = `
+      <div style="font-weight:700; margin-bottom:6px;">Spell Slots &amp; Class Readiness</div>
+      <div class="tile-sub" style="margin-bottom:8px;">Slots baseline: <strong>${esc(slotPreview)}</strong></div>
+      <div class="tile-sub">Committing will clear <code>level_up_pending</code> in PostgreSQL, update your character sheet to <strong>Level ${nextLevel}</strong>, and append a <code>level_up</code> entry to <strong>Session Logs</strong>.</div>
+    `;
+  } else {
+    const nextMaxHp = (Number(ch.max_hp) || 1) + hpGain;
+    stepBody = `
+      <div style="font-weight:700; margin-bottom:8px;">Confirm Level ${curLevel} → Level ${nextLevel}</div>
+      <ul class="tile-sub" style="margin:0; padding-left:18px; line-height:1.65;">
+        <li><strong>Character:</strong> ${esc(ch.character_name)} (${esc(ch.class_name || "Adventurer")})</li>
+        <li><strong>Max HP:</strong> ${esc(ch.max_hp ?? 0)} → <strong>${nextMaxHp}</strong> (+${hpGain} HP, ${hpMethod === "roll" ? "rolled" : "average"})</li>
+        <li><strong>ASI / Feat:</strong> ${esc(asiChoice.replace(/_/g, " "))}</li>
+        <li><strong>Cantrip:</strong> ${esc(cantripVal || "None")}</li>
+        <li><strong>Spells Added:</strong> ${esc(spellbookVal || "None")}</li>
+      </ul>
+    `;
+  }
+
+  return `
+    <div style="position:fixed; inset:0; z-index:9999; background:rgba(2,6,23,0.78); display:flex; align-items:center; justify-content:center; padding:16px;" onclick="if(event.target===this){state.levelUpModalOpen=false; render();}">
+      <div class="card" style="width:min(580px, 100%); max-height:90vh; overflow:auto; border:1px solid rgba(245,158,11,0.65); background:#0f172a; box-shadow:0 24px 60px rgba(0,0,0,0.65);">
+        <div class="row" style="align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0; color:#fcd34d;">Level Up — ${esc(ch.character_name)} (Lv.${curLevel} → Lv.${nextLevel})</h3>
+            <div class="tile-sub">Step ${step} of 5 · ${esc(stepTitles[step - 1])}</div>
+          </div>
+          <button type="button" class="btn" style="cursor:pointer;" onclick="state.levelUpModalOpen=false; render();">✕</button>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:4px; margin-bottom:14px;">
+          ${stepTitles.map((t, i) => `<div style="height:5px; border-radius:999px; background:${i + 1 <= step ? "#f59e0b" : "rgba(148,163,184,0.25)"};" title="${esc(t)}"></div>`).join("")}
+        </div>
+        <div style="padding:12px 14px; border-radius:10px; border:1px solid rgba(148,163,184,0.2); background:rgba(2,6,23,0.45); margin-bottom:14px;">
+          ${stepBody}
+        </div>
+        ${state.levelUpError ? `<div class="tile-sub" style="color:#fca5a5; margin-bottom:10px;">${esc(state.levelUpError)}</div>` : ""}
+        <div class="row" style="align-items:center; justify-content:space-between; gap:10px;">
+          <button type="button" class="btn" style="cursor:pointer;" ${step <= 1 || state.levelUpSaving ? "disabled" : ""} onclick="state.levelUpStep=${step - 1}; render();">← Back</button>
+          <div class="row" style="gap:8px;">
+            ${step < 5
+              ? `<button type="button" class="btn primary" style="cursor:pointer;" ${state.levelUpSaving ? "disabled" : ""} onclick="state.levelUpStep=${step + 1}; render();">Next Step →</button>`
+              : `<button type="button" class="btn primary" style="cursor:pointer;" ${state.levelUpSaving ? "disabled" : ""} onclick="commitLevelUpWizard('${esc(c.campaign_id)}');">${state.levelUpSaving ? "Saving…" : `Commit Level ${nextLevel}`}</button>`
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function render() {
   if (!state.apDetailKey && typeof window !== "undefined" && window.location.hash.startsWith("#ap=")) {
     const hashKey = decodeURIComponent(window.location.hash.slice(4)).trim();
@@ -4516,6 +4765,8 @@ function render() {
     if (apOverlay) host.insertAdjacentHTML("beforeend", apOverlay);
     const entityPopup = renderEntityPopup();
     if (entityPopup) host.insertAdjacentHTML("beforeend", entityPopup);
+    const levelUpPopup = renderLevelUpPopup();
+    if (levelUpPopup) host.insertAdjacentHTML("beforeend", levelUpPopup);
   }
 }
 
