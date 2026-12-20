@@ -3588,10 +3588,85 @@ function renderDashboard() {
         ["faction", "Faction", enrichedQuests.filter((q) => q.isFactionQuest).length],
         ["clocks", "Clocks", enrichedQuests.filter((q) => q.hasClock).length]
       ];
+      const renderQuestRow = (q, isCompletedSection = false) => {
+        const cur = Number(q.progress_current ?? 0);
+        const max = Math.max(1, Number(q.progress_max ?? 1));
+        const isFactionQuest = Boolean(q.isFactionQuest);
+        const statusLower = String(q.status || "").toLowerCase();
+        const isCompleted = isCompletedSection || statusLower === "completed" || statusLower === "done" || statusLower === "resolved";
+        const completedPalette = {
+          border: "rgba(52,211,153,0.45)",
+          bg: "rgba(16,185,129,0.12)",
+          text: "#6ee7b7",
+          dot: "#10b981"
+        };
+        const pal = isCompleted ? completedPalette : q.palette;
+        const dialColor = isCompleted ? completedPalette.dot : (isFactionQuest ? "#7dd3fc" : pal.dot);
+        const hasClock = q.hasClock;
+        const clockKind = (() => {
+          if (!hasClock) return "";
+          const explicit = String(q.clock_type || q.clock_kind || q.clock_style || "").toLowerCase();
+          if (explicit.includes("danger") || explicit.includes("threat") || explicit.includes("doom")) return "danger";
+          if (explicit.includes("count") || explicit.includes("deadline") || explicit.includes("timer")) return "countdown";
+          if (explicit.includes("faction") || isFactionQuest) return "faction";
+          const hay = `${q.title || ""} ${q.notes || ""}`.toLowerCase();
+          if (/\b(lockdown|fracture|war|hostil|escalation|danger|threat|drift)\b/.test(hay)) return "danger";
+          if (/\b(countdown|before dawn|before dusk|storm-window|deadline|expires)\b/.test(hay)) return "countdown";
+          return "progress";
+        })();
+        const clockLabel = {
+          danger: "Danger Clock",
+          countdown: "Countdown Clock",
+          faction: "Faction Clock",
+          progress: "Progress Clock"
+        }[clockKind] || "Clock";
+        const clockBubble = hasClock
+          ? `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid ${pal.border}; background:${pal.bg}; color:${pal.text}; font-size:0.74rem; vertical-align:middle;" title="${clockLabel} · ${cur} / ${max} ticks"><strong>${cur}/${max}</strong></span>`
+          : "";
+        const clockKindBadge = hasClock && clockKind !== "countdown"
+          ? `<span class="badge" style="border:1px solid ${pal.border}; background:${pal.bg}; color:${pal.text};">${esc(clockLabel)}</span>`
+          : "";
+        const questKindBadge = q.questKind === "main"
+          ? `<span class="badge" style="border:1px solid ${questKindColors.main.border}; background:${questKindColors.main.bg}; color:${questKindColors.main.text};">Main Quest</span>`
+          : (q.questKind === "side"
+            ? `<span class="badge" style="border:1px solid ${questKindColors.side.border}; background:${questKindColors.side.bg}; color:${questKindColors.side.text};">Side Quest</span>`
+            : "");
+        const statusBadge = isCompleted
+          ? `<span class="badge" style="border:1px solid ${completedPalette.border}; background:${completedPalette.bg}; color:${completedPalette.text};">Completed</span>`
+          : (clockBubble ? "" : `<span class="badge">${esc(q.status || "active")}</span>`);
+        const consequenceText = q.consequence || q.outcome || q.aftermath || q.consequences || "";
+        const notesText = q.notes ? esc(q.notes) : "";
+        return `
+          <div class="row" style="align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18); border-left:3px solid ${pal.dot}; padding-left:10px; ${isCompleted ? "background:rgba(16,185,129,0.04);" : ""}">
+            ${hasClock ? `<div class="row" style="align-items:center; gap:6px; flex-shrink:0;">${renderClockDialSvg(cur, max, dialColor)}${clockBubble}</div>` : ""}
+            <div style="min-width:0; flex:1;">
+              <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                <div class="row" style="align-items:center; gap:8px; flex-wrap:wrap;">
+                  ${isFactionQuest
+                    ? `<button type="button" class="link-btn" style="color:${pal.text}; font-weight:600;" onclick="state.activeTab='factions'; state.focusQuestId=''; state.questReturnTab='quests'; render();">${esc(q.title)}</button>`
+                    : `<button type="button" class="link-btn" style="color:${pal.text}; font-weight:600;" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`}
+                  ${questKindBadge}
+                  ${clockKindBadge}
+                  ${statusBadge}
+                  ${isFactionQuest ? `<span class="badge" style="border:1px solid ${questKindColors.faction.border}; background:${questKindColors.faction.bg}; color:${questKindColors.faction.text};">Faction Quest · ${esc(resolveFactionTag(q, factions))}</span>` : ""}
+                </div>
+              </div>
+              ${notesText ? `<div class="tile-sub" style="margin-top:3px;">${notesText}</div>` : ""}
+              ${isCompleted ? `<div style="margin-top:6px; padding:6px 10px; border-left:2px solid ${completedPalette.dot}; background:rgba(16,185,129,0.08); border-radius:4px; font-size:0.84rem; color:#a7f3d0;"><strong>Consequence:</strong> ${esc(consequenceText || q.notes || "Resolved and archived in the campaign ledger.")}</div>` : ""}
+            </div>
+          </div>
+        `;
+      };
+      const isCompletedQuest = (q) => {
+        const st = String(q.status || "").toLowerCase();
+        return st === "completed" || st === "done" || st === "resolved";
+      };
+      const activeOrOtherQuests = filteredQuests.filter((q) => !isCompletedQuest(q));
+      const completedQuests = filteredQuests.filter(isCompletedQuest);
       bodyHtml = `
         <div class="card">
           <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
-            <h3 style="margin:0;">Quests (${filteredQuests.length})</h3>
+            <h3 style="margin:0;">Quests (${activeOrOtherQuests.length})</h3>
             <div class="row" style="gap:6px; flex-wrap:wrap;">
               ${questTabs.map(([k, lbl, cnt]) => {
                 const active = activeQuestFilter === k;
@@ -3599,63 +3674,18 @@ function renderDashboard() {
               }).join("")}
             </div>
           </div>
-          ${filteredQuests.length
-            ? filteredQuests.map((q) => {
-                const cur = Number(q.progress_current ?? 0);
-                const max = Math.max(1, Number(q.progress_max ?? 1));
-                const isFactionQuest = Boolean(q.isFactionQuest);
-                const pal = q.palette;
-                const dialColor = isFactionQuest ? "#7dd3fc" : pal.dot;
-                const hasClock = q.hasClock;
-                const clockKind = (() => {
-                  if (!hasClock) return "";
-                  const explicit = String(q.clock_type || q.clock_kind || q.clock_style || "").toLowerCase();
-                  if (explicit.includes("danger") || explicit.includes("threat") || explicit.includes("doom")) return "danger";
-                  if (explicit.includes("count") || explicit.includes("deadline") || explicit.includes("timer")) return "countdown";
-                  if (explicit.includes("faction") || isFactionQuest) return "faction";
-                  const hay = `${q.title || ""} ${q.notes || ""}`.toLowerCase();
-                  if (/\b(lockdown|fracture|war|hostil|escalation|danger|threat|drift)\b/.test(hay)) return "danger";
-                  if (/\b(countdown|before dawn|before dusk|storm-window|deadline|expires)\b/.test(hay)) return "countdown";
-                  return "progress";
-                })();
-                const clockLabel = {
-                  danger: "Danger Clock",
-                  countdown: "Countdown Clock",
-                  faction: "Faction Clock",
-                  progress: "Progress Clock"
-                }[clockKind] || "Clock";
-                const clockBubble = hasClock
-                  ? `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid ${pal.border}; background:${pal.bg}; color:${pal.text}; font-size:0.74rem; vertical-align:middle;" title="${clockLabel} · ${cur} / ${max} ticks"><strong>${cur}/${max}</strong></span>`
-                  : "";
-                const clockKindBadge = hasClock && clockKind !== "countdown"
-                  ? `<span class="badge" style="border:1px solid ${pal.border}; background:${pal.bg}; color:${pal.text};">${esc(clockLabel)}</span>`
-                  : "";
-                const questKindBadge = q.questKind === "main"
-                  ? `<span class="badge" style="border:1px solid ${questKindColors.main.border}; background:${questKindColors.main.bg}; color:${questKindColors.main.text};">Main Quest</span>`
-                  : (q.questKind === "side"
-                    ? `<span class="badge" style="border:1px solid ${questKindColors.side.border}; background:${questKindColors.side.bg}; color:${questKindColors.side.text};">Side Quest</span>`
-                    : "");
-                return `
-                  <div class="row" style="align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18); border-left:3px solid ${pal.dot}; padding-left:10px;">
-                    ${hasClock ? `<div class="row" style="align-items:center; gap:6px; flex-shrink:0;">${renderClockDialSvg(cur, max, dialColor)}${clockBubble}</div>` : ""}
-                    <div style="min-width:0; flex:1;">
-                      <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-                        <div class="row" style="align-items:center; gap:8px; flex-wrap:wrap;">
-                          ${isFactionQuest
-                            ? `<button type="button" class="link-btn" style="color:${pal.text}; font-weight:600;" onclick="state.activeTab='factions'; state.focusQuestId=''; state.questReturnTab='quests'; render();">${esc(q.title)}</button>`
-                            : `<button type="button" class="link-btn" style="color:${pal.text}; font-weight:600;" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`}
-                          ${questKindBadge}
-                          ${clockKindBadge}
-                          ${clockBubble ? "" : `<span class="badge">${esc(q.status || "active")}</span>`}
-                          ${isFactionQuest ? `<span class="badge" style="border:1px solid ${questKindColors.faction.border}; background:${questKindColors.faction.bg}; color:${questKindColors.faction.text};">Faction Quest · ${esc(resolveFactionTag(q, factions))}</span>` : ""}
-                        </div>
-                      </div>
-                      <div class="tile-sub" style="margin-top:3px;">${q.notes ? esc(q.notes) : ""}</div>
-                    </div>
-                  </div>
-                `;
-              }).join("")
-            : '<div class="empty">No quests in this filter yet</div>'}
+          ${activeOrOtherQuests.length
+            ? activeOrOtherQuests.map((q) => renderQuestRow(q, false)).join("")
+            : '<div class="empty">No active quests in this filter yet</div>'}
+        </div>
+        <div class="card" style="margin-top:14px; border-top:3px solid #10b981;">
+          <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+            <h3 style="margin:0; color:#6ee7b7;">Completed Quests (${completedQuests.length})</h3>
+            <span class="badge" style="border:1px solid rgba(52,211,153,0.45); background:rgba(16,185,129,0.12); color:#6ee7b7;">Archive Ledger</span>
+          </div>
+          ${completedQuests.length
+            ? completedQuests.map((q) => renderQuestRow(q, true)).join("")
+            : '<div class="empty">No completed quests in this filter yet</div>'}
         </div>
       `;
     }
