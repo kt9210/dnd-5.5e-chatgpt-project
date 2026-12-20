@@ -1029,6 +1029,16 @@ function getApHookOptions(chosenAp) {
   } else if (key.includes("witchlight") || key.includes("feywild") || key.includes("prismeer")) {
     options.push(
       {
+        id: "lost_things",
+        label: "Lost Things (Classic Hook)",
+        text: "Years ago as children, the party visited the Witchlight Carnival and lost something precious—now it has returned to reclaim what was taken."
+      },
+      {
+        id: "warlocks_quest",
+        label: "Warlock's Quest (Classic Hook)",
+        text: "A mysterious patron dispatches the party into the Witchlight Carnival to recover a missing archfey heirloom before rival brokers intervene."
+      },
+      {
         id: "carnival_ticket",
         label: "Stolen Keepsake Bargain",
         text: "A carnival barker trades a glowing ticket for an oath—pulling the party straight into Prismeer's shifting domains."
