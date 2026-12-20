@@ -947,12 +947,32 @@ function renderNewCampaignPanel() {
     `;
   }
 
+  const worldCatTab = state.worldCategoryTab || "all";
+  const worldCategories = [
+    ["all", "All", worlds.length],
+    ["established_5e", "Established", worlds.filter((w) => !w.is_custom_homebrew && w.world_category === "established_5e").length],
+    ["expanded_5e", "Expanded", worlds.filter((w) => !w.is_custom_homebrew && w.world_category === "expanded_5e").length],
+    ["third_party_5e", "Third-Party", worlds.filter((w) => !w.is_custom_homebrew && w.world_category === "third_party_5e").length],
+    ["homebrew", "Homebrew", worlds.filter((w) => Boolean(w.is_custom_homebrew) || w.world_category === "custom_homebrew").length + 1]
+  ];
+  const filteredWorlds = worlds.filter((w) => {
+    const isHb = Boolean(w.is_custom_homebrew) || w.world_category === "custom_homebrew";
+    if (worldCatTab === "homebrew") return isHb;
+    if (worldCatTab === "all") return true;
+    return !isHb && w.world_category === worldCatTab;
+  });
   const worldTabHtml = `
+    <div class="row" style="gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+      ${worldCategories.map(([k, lbl, cnt]) => {
+        const active = worldCatTab === k;
+        return `<button type="button" class="subtab-btn ${active ? "active" : ""}" style="cursor:pointer;" onclick="state.worldCategoryTab='${k}'; render();">${esc(lbl)} <span class="badge" style="margin-left:4px;">${cnt}</span></button>`;
+      }).join("")}
+    </div>
     <div class="world-card-grid">
-      ${worlds.map((w, idx) => {
+      ${filteredWorlds.map((w) => {
+        const idx = worlds.indexOf(w);
         const picked = !d.isHomebrew && d.worldSelection === w.world_name;
         const tags = Array.isArray(w.tone_tags_json) ? w.tone_tags_json : [];
-        const showDrawer = picked && state.worldBannerExpanded;
         const primaryTheme = tags[0] || "5.5e";
         const extraTagBadges = tags.slice(1, 3).map((tg) => `<span class="badge">${esc(tg)}</span>`).join(" ");
         return `
@@ -970,6 +990,7 @@ function renderNewCampaignPanel() {
           </button>
         `;
       }).join("")}
+      ${(worldCatTab === "all" || worldCatTab === "homebrew") ? `
       <button type="button" class="world-card-h ${d.isHomebrew ? "selected" : ""}" onclick="state.draftNew.worldSelection='__homebrew__'; state.draftNew.isHomebrew=true; state.draftNew.adventurePathKey=''; state.draftNew.hookMode='random_hook'; openWorldReader('homebrew', d.homebrewName || 'Homebrew World');">
         ${renderArtThumb("", "Homebrew", "homebrew", "sm")}
         <div class="world-card-h-body">
@@ -981,7 +1002,7 @@ function renderNewCampaignPanel() {
           <span class="badge warn">Homebrew</span>
           <span class="badge">Lore ↗</span>
         </div>
-      </button>
+      </button>` : ""}
     </div>
 
     ${d.isHomebrew ? `
