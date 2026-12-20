@@ -1125,10 +1125,12 @@ function renderTileGroup(title, list) {
     const classLabel = [sub, cls].filter(Boolean).join(" ");
     if (classLabel) pcParts.push(classLabel);
     const pcLine = pcParts.length ? pcParts.join(" · ") : "No PC yet";
+    const resFlag = Boolean(c.class_resources_json && typeof c.class_resources_json === "object" && c.class_resources_json.level_up_pending);
     const hasLevelUpBubble = Boolean(
       c.level_up_pending ||
       c.pending_level_up ||
       c.level_up_available ||
+      resFlag ||
       (state.levelUpSimPreview && state.levelUpSimPreview.campaignId === c.campaign_id) ||
       (state.levelUpBannerVisible && state.campaignId === c.campaign_id)
     );
@@ -2352,16 +2354,33 @@ function renderDashboard() {
       })
       .filter(Boolean);
     const activeSlotSummaryHtml = activeSlotEntries.length ? activeSlotEntries.join(" ") : slotSummaryHtml;
-    const levelUpBannerHtml = state.levelUpBannerVisible
+    const resObj = (ch.class_resources_json && typeof ch.class_resources_json === "object") ? ch.class_resources_json : {};
+    const isLevelUpReady = Boolean(state.levelUpBannerVisible || resObj.level_up_pending);
+    const levelUpBannerHtml = isLevelUpReady
       ? `<div class="card" style="border:1px solid rgba(245,158,11,0.6); background:rgba(245,158,11,0.12); margin-bottom:12px;">
           <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
             <div>
               <strong style="color:#fcd34d;">Level Up Available — Lv.${esc(ch.level || 3)} → Lv.${esc((ch.level || 3) + 1)}</strong>
-              <div class="tile-sub" style="margin-top:2px;">Milestone advancement ready for ${esc(ch.character_name || "your PC")}: +6 Max HP (d6+CON), 4/3 spell slots, +1 cantrip, +2 spellbook spells, 1 ASI/Feat.</div>
+              <div class="tile-sub" style="margin-top:2px;">Milestone advancement ready for ${esc(ch.character_name || "your PC")}: +${avgHpGain} Max HP (d6+CON), 4/3 spell slots, +1 cantrip, +2 spellbook spells, 1 ASI/Feat.</div>
             </div>
             <div class="row" style="gap:8px; flex-wrap:wrap;">
-              <button type="button" class="btn primary" style="cursor:pointer;" onclick="state.levelUpModalOpen=true; render();">Review Level-Up</button>
-              <button type="button" class="btn" style="cursor:pointer;" onclick="state.levelUpBannerVisible=false; state.levelUpSimPreview=null; render();">Reset</button>
+              <button type="button" class="btn primary" style="cursor:pointer;" onclick="state.levelUpStep=1; state.levelUpModalOpen=true; render();">Level Up Now</button>
+              <button type="button" class="btn" style="cursor:pointer;" onclick="
+                (async () => {
+                  state.levelUpBannerVisible=false;
+                  state.levelUpModalOpen=false;
+                  await fetch('${API}/campaigns/' + encodeURIComponent('${esc(c.campaign_id)}') + '/character', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      is_level_up: true,
+                      partial_update: true,
+                      class_resources_json: { ...(${JSON.stringify(existingRes)}), level_up_pending: false }
+                    })
+                  });
+                  await loadCampaign('${esc(c.campaign_id)}', 'dashboard');
+                })();
+              ">Dismiss</button>
             </div>
           </div>
         </div>`
@@ -2609,7 +2628,22 @@ function renderDashboard() {
                 : `<button type="button" class="link-btn" onclick="state.activeTab='locations'; render();">${esc(ws.current_location_name || "Unknown")}</button>`
             } - ${esc(ws.weather || "Clear")}
           </div>
-          <button type="button" class="btn" style="cursor:pointer;" onclick="state.levelUpBannerVisible=!state.levelUpBannerVisible; render();">${state.levelUpBannerVisible ? "Hide Level-Up Sim" : "Simulate Level-Up"}</button>
+          <button type="button" class="btn" style="cursor:pointer;" onclick="
+            (async () => {
+              const nextPending = !${isLevelUpReady};
+              state.levelUpBannerVisible = nextPending;
+              await fetch('${API}/campaigns/' + encodeURIComponent('${esc(c.campaign_id)}') + '/character', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  is_level_up: true,
+                  partial_update: true,
+                  class_resources_json: { ...(${JSON.stringify(existingRes)}), level_up_pending: nextPending }
+                })
+              });
+              await loadCampaign('${esc(c.campaign_id)}', 'dashboard');
+            })();
+          ">${isLevelUpReady ? "Hide Level Up" : "Level Up"}</button>
         </div>
       </div>
       ${levelUpBannerHtml}
