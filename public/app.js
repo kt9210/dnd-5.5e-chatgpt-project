@@ -545,20 +545,27 @@ async function loadInitial() {
 async function loadCampaign(campaignId, targetView = "dashboard") {
   state.campaignId = campaignId;
   state.view = targetView;
+  state.activeTab = "main";
   state.validationError = "";
   state.notice = "";
   state.newCampaignOpen = false;
-  const res = await fetch(`${API}/campaigns/${encodeURIComponent(campaignId)}`);
-  if (!res.ok) {
-    state.detail = null;
+  try {
+    const res = await fetch(`${API}/campaigns/${encodeURIComponent(campaignId)}`);
+    if (!res.ok) {
+      state.detail = null;
+      showOverview();
+      return;
+    }
+    state.detail = await res.json();
+    initSetupFormFromDetail();
+    const btnSetup = document.getElementById("btn-setup");
+    const btnDash = document.getElementById("btn-dash");
+    if (btnSetup) btnSetup.style.display = "inline-block";
+    if (btnDash) btnDash.style.display = "inline-block";
+    render();
+  } catch (_err) {
     showOverview();
-    return;
   }
-  state.detail = await res.json();
-  initSetupFormFromDetail();
-  document.getElementById("btn-setup").style.display = "inline-block";
-  document.getElementById("btn-dash").style.display = "inline-block";
-  render();
 }
 
 function showOverview() {
@@ -2618,7 +2625,26 @@ function renderDashboard() {
         </div>`
       : "";
 
+    const charLevelUpPending = Boolean(res.level_up_pending || state.levelUpBannerVisible);
+    const charNextLvl = Number(ch.level || 3) + 1;
+    const charConMod = Math.floor((Number(ch.con_score ?? 10) - 10) / 2);
+    const charAvgHpGain = Math.max(1, 4 + charConMod);
+    const charLevelUpBannerHtml = charLevelUpPending
+      ? `<div class="card" style="border:1px solid rgba(245,158,11,0.65); background:rgba(245,158,11,0.14); margin-bottom:12px;">
+          <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+            <div>
+              <strong style="color:#fcd34d;">Level Up Available — Lv.${esc(ch.level || 3)} → Lv.${esc(charNextLvl)}</strong>
+              <div class="tile-sub" style="margin-top:2px;">Milestone advancement ready for ${esc(ch.character_name || "your PC")}: +${charAvgHpGain} Max HP (d6+CON), 4/3 spell slots, +1 cantrip, +2 spellbook spells, 1 ASI/Feat.</div>
+            </div>
+            <div class="row" style="gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn primary" style="cursor:pointer;" onclick="state.activeTab='main'; state.levelUpStep=1; state.levelUpModalOpen=true; render();">Level Up Now</button>
+            </div>
+          </div>
+        </div>`
+      : "";
+
     bodyHtml = `
+      ${charLevelUpBannerHtml}
       <div class="card">
         <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
           <div style="font-weight:700;">
