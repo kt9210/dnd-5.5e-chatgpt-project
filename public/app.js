@@ -2376,16 +2376,18 @@ function renderDashboard() {
       ["armor", "Armor"],
       ["consumable", "Consumables"],
       ["spell_component", "Spell Components"],
-      ["quest_item", "Quest Items"]
+      ["quest_item", "Quest Items"],
+      ["special", "Special"]
     ];
     const normalizeInvCat = (catRaw) => {
       const cat = String(catRaw || "adventuring gear").toLowerCase().trim();
-      if (cat === "gear" || cat === "adventuring gear" || cat === "spell_focus" || cat === "arcane focus" || cat === "arcane_tome" || cat === "adventuring_pack" || cat === "equipment pack" || cat === "other gear") return "gear";
+      if (cat === "gear" || cat === "adventuring gear" || cat === "spell_focus" || cat === "arcane focus" || cat === "arcane_tome" || cat === "adventuring_pack" || cat === "equipment pack") return "gear";
       if (cat === "weapon" || cat === "weapons") return "weapon";
       if (cat === "armor") return "armor";
       if (cat === "consumable" || cat === "potion" || cat === "scroll" || cat === "wondrous item") return "consumable";
       if (cat === "spell_component" || cat === "spell components" || cat === "component") return "spell_component";
-      if (cat === "quest_item" || cat === "quest items" || cat === "document") return "quest_item";
+      if (cat === "quest_item" || cat === "quest items") return "quest_item";
+      if (cat === "special" || cat === "other gear" || cat === "document" || cat === "charter" || cat === "contract" || cat === "permit" || cat === "key_item") return "special";
       if (cat === "currency") return "currency";
       return cat;
     };
@@ -2483,6 +2485,7 @@ function renderDashboard() {
               consumable: "border-color:rgba(34,197,94,0.55); color:#86efac; background:rgba(34,197,94,0.12);",
               spell_component: "border-color:rgba(168,85,247,0.55); color:#d8b4fe; background:rgba(168,85,247,0.12);",
               quest_item: "border-color:rgba(245,158,11,0.6); color:#fcd34d; background:rgba(245,158,11,0.14);",
+              special: "border-color:rgba(20,184,166,0.6); color:#5eead4; background:rgba(20,184,166,0.14);",
               currency: "border-color:rgba(234,179,8,0.6); color:#fde047; background:rgba(234,179,8,0.14);",
               gear: "border-color:rgba(148,163,184,0.45); color:#cbd5e1; background:rgba(148,163,184,0.1);"
             };
@@ -2525,6 +2528,7 @@ function renderDashboard() {
                 if (cat === "consumable") return "background:rgba(34,197,94,0.16); color:#86efac; border:1px solid rgba(34,197,94,0.4);";
                 if (cat === "spell_component") return "background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);";
                 if (cat === "quest_item") return "background:rgba(245,158,11,0.18); color:#fcd34d; border:1px solid rgba(245,158,11,0.45);";
+                if (cat === "special") return "background:rgba(20,184,166,0.18); color:#5eead4; border:1px solid rgba(20,184,166,0.45);";
                 if (cat === "currency") return "background:rgba(234,179,8,0.18); color:#fde047; border:1px solid rgba(234,179,8,0.45);";
                 return "background:rgba(148,163,184,0.16); color:#cbd5e1; border:1px solid rgba(148,163,184,0.35);";
               };
