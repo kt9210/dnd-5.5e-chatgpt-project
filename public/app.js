@@ -2402,7 +2402,18 @@ function renderDashboard() {
             if (st === "failed" || st === "abandoned") return "failed";
             return "active";
           };
-          const consequenceOf = (q) => q.consequence || q.outcome || q.aftermath || q.consequences || q.notes || "";
+          const sessionTagOf = (q) => {
+            const direct = q.session_completed ?? q.completed_session ?? q.session_failed ?? q.failed_session ?? q.session;
+            if (direct !== undefined && direct !== null && String(direct).trim() !== "") {
+              return `Session ${String(direct).replace(/^session\s*/i, "").trim()}`;
+            }
+            const m = String(q.notes || "").match(/\bSession\s+(\d+)\b/i);
+            return m ? `Session ${m[1]}` : "";
+          };
+          const consequenceOf = (q) => {
+            const raw = q.consequence || q.outcome || q.aftermath || q.consequences || q.notes || "";
+            return String(raw).replace(/^Session\s+\d+\s*[—-]\s*/i, "").trim();
+          };
           const activeQuests = visibleQuests.filter((q) => statusOf(q) === "active");
           const failedQuests = visibleQuests.filter((q) => statusOf(q) === "failed");
           const completedQuests = visibleQuests.filter((q) => statusOf(q) === "completed");
@@ -2415,7 +2426,8 @@ function renderDashboard() {
             const isFailed = bucket === "failed";
             const accent = isFailed ? "#f87171" : "#6ee7b7";
             const cons = consequenceOf(q);
-            return `<div style="margin-bottom:5px; padding:4px 8px; border-radius:6px; background:${isFailed ? "rgba(239,68,68,0.08)" : "rgba(16,185,129,0.08)"}; font-size:0.82rem;">${titleHtml} <span class="badge" style="color:${accent}; border-color:${isFailed ? "rgba(248,113,113,0.45)" : "rgba(52,211,153,0.45)"};">${isFailed ? "Failed" : "Completed"}</span>${cons ? `<div style="color:${accent}; font-size:0.76rem; margin-top:2px;">Consequence: ${esc(cons)}</div>` : ""}</div>`;
+            const sess = sessionTagOf(q);
+            return `<div style="margin-bottom:5px; padding:4px 8px; border-radius:6px; background:${isFailed ? "rgba(239,68,68,0.08)" : "rgba(16,185,129,0.08)"}; font-size:0.82rem;">${titleHtml}${sess ? ` <span class="badge" style="color:${accent}; border-color:${isFailed ? "rgba(248,113,113,0.45)" : "rgba(52,211,153,0.45)"};">${esc(sess)}</span>` : ""}${cons ? `<div style="color:${accent}; font-size:0.76rem; margin-top:2px;">Consequence: ${esc(cons)}</div>` : ""}</div>`;
           };
           const activeCard = `
             <div style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.18); border-left:3px solid #38bdf8; background:rgba(56,189,248,0.07); margin-bottom:8px;">
@@ -3642,24 +3654,28 @@ function renderDashboard() {
           : (q.questKind === "side"
             ? `<span class="badge" style="border:1px solid ${questKindColors.side.border}; background:${questKindColors.side.bg}; color:${questKindColors.side.text};">Side Quest</span>`
             : "");
-        const statusBadge = isCompleted
-          ? `<span class="badge" style="border:1px solid ${completedPalette.border}; background:${completedPalette.bg}; color:${completedPalette.text};">Completed</span>`
-          : (isFailed
-            ? `<span class="badge" style="border:1px solid ${failedPalette.border}; background:${failedPalette.bg}; color:${failedPalette.text};">Failed</span>`
-            : (clockBubble ? "" : `<span class="badge">${esc(q.status || "active")}</span>`));
-        const consequenceText = q.consequence || q.outcome || q.aftermath || q.consequences || "";
+        const sessionTag = (() => {
+          const direct = q.session_completed ?? q.completed_session ?? q.session_failed ?? q.failed_session ?? q.session;
+          if (direct !== undefined && direct !== null && String(direct).trim() !== "") {
+            return `Session ${String(direct).replace(/^session\s*/i, "").trim()}`;
+          }
+          const m = String(q.notes || "").match(/\bSession\s+(\d+)\b/i);
+          return m ? `Session ${m[1]}` : "";
+        })();
+        const rawConsequence = q.consequence || q.outcome || q.aftermath || q.consequences || "";
         const notesText = q.notes ? esc(q.notes) : "";
         if (isTerminal) {
           const consLabel = isFailed ? "Failure Consequence" : "Completion Consequence";
+          const cleanedNotes = String(q.notes || "").replace(/^Session\s+\d+\s*[—-]\s*/i, "").trim();
           const fallbackCons = isFailed ? "Failed and recorded in the archive ledger." : "Resolved and archived in the campaign ledger.";
           return `
             <div style="padding:7px 10px; margin-bottom:6px; border-radius:6px; border:1px solid ${pal.border}; border-left:3px solid ${pal.dot}; background:${isFailed ? "rgba(239,68,68,0.05)" : "rgba(16,185,129,0.05)"};">
               <div class="row" style="align-items:center; gap:8px; flex-wrap:wrap;">
                 <button type="button" class="link-btn" style="color:${pal.text}; font-weight:600; font-size:0.9rem;" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>
+                ${sessionTag ? `<span class="badge" style="border:1px solid ${pal.border}; background:${pal.bg}; color:${pal.text};">${esc(sessionTag)}</span>` : ""}
                 ${questKindBadge}
-                ${statusBadge}
               </div>
-              <div style="margin-top:4px; font-size:0.82rem; color:${pal.text};"><strong>${consLabel}:</strong> ${esc(consequenceText || notesText || fallbackCons)}</div>
+              <div style="margin-top:4px; font-size:0.82rem; color:${pal.text};"><strong>${consLabel}:</strong> ${esc(rawConsequence || cleanedNotes || fallbackCons)}</div>
             </div>
           `;
         }
