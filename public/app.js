@@ -567,6 +567,7 @@ async function loadCampaign(campaignId, targetView = "dashboard") {
     showOverview();
   }
 }
+window.loadCampaign = loadCampaign;
 
 function showOverview() {
   state.view = "overview";
