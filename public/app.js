@@ -2488,7 +2488,15 @@ function renderDashboard() {
     `;
   } else if (state.activeTab === "character") {
     const res = (ch.class_resources_json && typeof ch.class_resources_json === "object") ? ch.class_resources_json : {};
-    const invItems = d.inventory_items || [];
+    const rawInvItems = d.inventory_items || [];
+    const isInInventory = (it) => {
+      const qty = Number(it?.quantity ?? 1);
+      if (!Number.isFinite(qty) || qty <= 0) return false;
+      const status = String(it?.status || it?.item_status || "").toLowerCase().trim();
+      if (["sold", "consumed", "spent", "depleted", "removed", "deleted", "archived"].includes(status)) return false;
+      return true;
+    };
+    const invItems = rawInvItems.filter(isInInventory);
     const conditions = Array.isArray(ch.conditions_json) ? ch.conditions_json : [];
     const abilities = [
       ["STR", ch.str_score ?? ch.base_str ?? 10],
