@@ -3006,10 +3006,12 @@ function renderDashboard() {
       } else if (s.includes("cautio") || s.includes("wary") || s.includes("unfriendly")) {
         pos = 32;
       }
+      const barGradient = "linear-gradient(90deg, #dc2626 0%, #f97316 25%, #eab308 50%, #4ade80 78%, #059669 100%)";
+      const clampedPos = Math.max(6, pos);
       return `
-        <div style="display:flex; flex-direction:column; gap:3px; width:210px; flex-shrink:0;">
+        <div style="display:flex; flex-direction:column; gap:3px; width:240px; flex-shrink:0;">
           <div style="position:relative; height:9px; border-radius:999px; background:rgba(148,163,184,0.22); overflow:hidden;">
-            <div style="position:absolute; left:0; top:0; bottom:0; width:${pos}%; background:${stColor.bar}; border-radius:999px;"></div>
+            <div style="position:absolute; left:0; top:0; bottom:0; width:${clampedPos}%; background:${barGradient}; background-size:${10000 / clampedPos}% 100%; border-radius:999px; box-shadow:0 0 8px ${stColor.bar}44;"></div>
           </div>
           <div style="display:flex; justify-content:space-between; font-size:10px; line-height:1.1; color:var(--muted);">
             <span style="${pos <= 20 ? "color:#fca5a5; font-weight:700;" : ""}">Hostile</span>
@@ -3112,7 +3114,7 @@ function renderDashboard() {
       const ticks = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5];
       const barGradient = "linear-gradient(90deg, #dc2626 0%, #f97316 25%, #eab308 50%, #4ade80 78%, #059669 100%)";
       return `
-        <div style="display:flex; flex-direction:column; gap:4px; width:260px; flex-shrink:0;">
+        <div style="display:flex; flex-direction:column; gap:4px; width:min(460px, 100%); flex:1 1 320px;">
           <div style="position:relative; height:9px; border-radius:999px; background:rgba(148,163,184,0.22); overflow:hidden;">
             <div style="position:absolute; left:0; top:0; bottom:0; width:${Math.max(6, pos)}%; background:${barGradient}; background-size:${pos > 0 ? (10000 / Math.max(6, pos)) : 100}% 100%; border-radius:999px; box-shadow:0 0 8px ${color}44;"></div>
           </div>
