@@ -484,9 +484,13 @@ export default async function (req, res) {
         .map((row) => [row.item_name, row])
     );
 
-    const desiredSet = new Set(selectedPresets);
+    const existingByName = new Map(
+      currentInv.map((row) => [String(row.item_name || "").trim().toLowerCase(), row])
+    );
+
+    const desiredSet = new Set(selectedPresets.map((n) => n.toLowerCase()));
     for (const [existingName, existingRow] of starterByName.entries()) {
-      if (!desiredSet.has(existingName)) {
+      if (!desiredSet.has(String(existingName || "").trim().toLowerCase())) {
         await db.query(
           "DELETE FROM inventory_items WHERE id = $1 AND campaign_id = $2",
           [existingRow.id, campaignId]
@@ -495,7 +499,8 @@ export default async function (req, res) {
     }
 
     for (const itemName of selectedPresets) {
-      if (starterByName.has(itemName)) continue;
+      const lowerName = itemName.toLowerCase();
+      if (starterByName.has(itemName) || existingByName.has(lowerName)) continue;
       const preset = starterPresetMap.get(itemName);
       const itemCategory = inferItemCategory(itemName, preset);
       const costGp = inferItemCostGp(itemName, preset);
