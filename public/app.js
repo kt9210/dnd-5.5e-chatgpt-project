@@ -3013,7 +3013,15 @@ function renderDashboard() {
                 if (Number(it.value_cp) > 0) parts.push(`${esc(it.value_cp)} cp`);
                 const desc = resolveItemDescription(it);
                 const cat = String(it.item_category || "gear").toLowerCase();
-                return `<div style="margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid rgba(148,163,184,0.12);"><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity || 1)} <span class="badge" style="${categoryBadgeStyle(cat)}">${esc(formatCategoryLabel(cat))}</span>${parts.length ? ` · ${parts.join(", ")}` : ""}<div class="tile-sub" style="margin-top:2px;">${esc(desc)}</div></div>`;
+                const isEquipped = Boolean(it.is_equipped);
+                const isAttuned = Boolean(it.is_attuned);
+                const statusBadge = isEquipped
+                  ? `<span class="badge" style="background:rgba(52,211,153,0.16); color:#6ee7b7; border:1px solid rgba(52,211,153,0.45);">Equipped</span>`
+                  : `<span class="badge" style="background:rgba(148,163,184,0.12); color:#94a3b8; border:1px solid rgba(148,163,184,0.3);">Carried</span>`;
+                const attuneBadge = isAttuned
+                  ? `<span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.45);">Attuned</span>`
+                  : "";
+                return `<div style="margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid rgba(148,163,184,0.12);"><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity || 1)} <span class="badge" style="${categoryBadgeStyle(cat)}">${esc(formatCategoryLabel(cat))}</span> ${statusBadge}${attuneBadge ? ` ${attuneBadge}` : ""}${parts.length ? ` · ${parts.join(", ")}` : ""}<div class="tile-sub" style="margin-top:2px;">${esc(desc)}</div></div>`;
               }).join("");
             })()
           : `<div class="empty">${activeInvTab === "all" ? "No inventory items recorded yet" : "No items in this category"}</div>`}
