@@ -2870,41 +2870,49 @@ function renderDashboard() {
       }
       return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true" style="flex-shrink:0; display:inline-block;">${segments.join("")}</svg>`;
     };
-    const factionPalette = [
-      { border: "rgba(56,189,248,0.55)", bg: "rgba(56,189,248,0.14)", text: "#7dd3fc", dial: "#38bdf8", dot: "#38bdf8" },
-      { border: "rgba(59,130,246,0.55)", bg: "rgba(59,130,246,0.14)", text: "#93c5fd", dial: "#3b82f6", dot: "#3b82f6" },
-      { border: "rgba(6,182,212,0.55)", bg: "rgba(6,182,212,0.14)", text: "#67e8f9", dial: "#06b6d4", dot: "#06b6d4" },
-      { border: "rgba(99,102,241,0.55)", bg: "rgba(99,102,241,0.14)", text: "#a5b4fc", dial: "#6366f1", dot: "#6366f1" },
-      { border: "rgba(14,165,233,0.55)", bg: "rgba(14,165,233,0.14)", text: "#38bdf8", dial: "#0ea5e9", dot: "#0ea5e9" },
-      { border: "rgba(45,212,191,0.55)", bg: "rgba(45,212,191,0.14)", text: "#5eead4", dial: "#14b8a6", dot: "#14b8a6" }
+    const factionClockColor = {
+      border: "rgba(56,189,248,0.55)",
+      bg: "rgba(56,189,248,0.14)",
+      text: "#7dd3fc",
+      dial: "#38bdf8",
+      dot: "#38bdf8"
+    };
+    const factionDistinctPalette = [
+      { border: "rgba(56,189,248,0.55)", bg: "rgba(56,189,248,0.14)", text: "#7dd3fc", dot: "#38bdf8" },
+      { border: "rgba(245,158,11,0.55)", bg: "rgba(245,158,11,0.14)", text: "#fcd34d", dot: "#f59e0b" },
+      { border: "rgba(34,197,94,0.55)", bg: "rgba(34,197,94,0.14)", text: "#86efac", dot: "#22c55e" },
+      { border: "rgba(168,85,247,0.55)", bg: "rgba(168,85,247,0.14)", text: "#d8b4fe", dot: "#a855f7" },
+      { border: "rgba(239,68,68,0.55)", bg: "rgba(239,68,68,0.14)", text: "#fca5a5", dot: "#ef4444" },
+      { border: "rgba(20,184,166,0.55)", bg: "rgba(20,184,166,0.14)", text: "#5eead4", dot: "#14b8a6" },
+      { border: "rgba(236,72,153,0.55)", bg: "rgba(236,72,153,0.14)", text: "#f9a8d4", dot: "#ec4899" }
     ];
     const getFactionColor = (name) => {
       const key = String(name || "").trim().toLowerCase();
-      if (!key || key === "world / multi-faction" || key === "faction") return factionPalette[0];
+      if (!key || key === "world / multi-faction" || key === "faction") return factionDistinctPalette[0];
       let hash = 0;
       for (let i = 0; i < key.length; i += 1) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
-      return factionPalette[hash % factionPalette.length];
+      return factionDistinctPalette[hash % factionDistinctPalette.length];
     };
     const renderFactionClockRows = (items, emptyText) => items.length
       ? items.map((q) => {
           const factionTag = resolveFactionTag(q, factions);
           const safeFactionTag = esc(factionTag).replace(/'/g, "\\'");
-          const fColor = getFactionColor(factionTag);
+          const fBadgeColor = getFactionColor(factionTag);
           const cur = Number(q.progress_current ?? 0);
           const max = Math.max(1, Number(q.progress_max ?? 1));
           const remaining = Math.max(0, max - cur);
-          const clockChip = `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid ${fColor.border}; background:${fColor.bg}; color:${fColor.text}; font-size:0.74rem; vertical-align:middle;" title="${cur} / ${max} ticks">${renderClockDialSvg(cur, max, fColor.dial)} <strong>${cur}/${max}</strong></span>`;
+          const clockChip = `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid ${factionClockColor.border}; background:${factionClockColor.bg}; color:${factionClockColor.text}; font-size:0.74rem; vertical-align:middle;" title="${cur} / ${max} ticks">${renderClockDialSvg(cur, max, factionClockColor.dial)} <strong>${cur}/${max}</strong></span>`;
           return `
-          <div class="row" style="align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18); border-left:3px solid ${fColor.dot}; padding-left:10px;">
-            ${renderClockDialSvg(cur, max, fColor.dial)}
+          <div class="row" style="align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18); border-left:3px solid ${factionClockColor.dot}; padding-left:10px;">
+            ${renderClockDialSvg(cur, max, factionClockColor.dial)}
             <div style="min-width:0; flex:1;">
               <div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
                 <div class="row" style="align-items:center; gap:6px; flex-wrap:wrap;">
-                  <button type="button" class="link-btn" style="color:${fColor.text}; font-weight:600;" onclick="state.popupEntity={type:'faction',name:'${safeFactionTag}',returnTo:null,returnTab:'factions'}; render();">${esc(q.title)}</button>
+                  <button type="button" class="link-btn" style="color:${factionClockColor.text}; font-weight:600;" onclick="state.popupEntity={type:'faction',name:'${safeFactionTag}',returnTo:null,returnTab:'factions'}; render();">${esc(q.title)}</button>
                   ${clockChip}
                   <span class="badge">${esc(q.status || "active")}</span>
                 </div>
-                <span class="badge" style="border:1px solid ${fColor.border}; background:${fColor.bg}; color:${fColor.text};">${esc(factionTag)}</span>
+                <span class="badge" style="border:1px solid ${fBadgeColor.border}; background:${fBadgeColor.bg}; color:${fBadgeColor.text};">${esc(factionTag)}</span>
               </div>
               <div class="tile-sub" style="margin-top:3px;"><strong>${cur} / ${max} ticks</strong> (${remaining} left)${q.notes ? ` · ${esc(q.notes)}` : ""}</div>
             </div>
