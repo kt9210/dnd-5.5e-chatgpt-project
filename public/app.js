@@ -3035,16 +3035,25 @@ function renderDashboard() {
               const resolveItemDescription = (it) => {
                 const rawNotes = String(it?.notes || "").trim();
                 const isSourceNote = /^(?:from|source|looted from|bought at|purchased at|acquired from|found at|received from|starter build selection)\b/i.test(rawNotes) || /\bduring session\b/i.test(rawNotes);
-                if (rawNotes && !isSourceNote) return rawNotes;
+                const isPlaceholder = /^(?:no description recorded in catalog yet\.?|placeholder|tbd|n\/a|none)$/i.test(rawNotes);
+                if (rawNotes && !isSourceNote && !isPlaceholder) return rawNotes;
                 const direct = String(it?.description || it?.summary || "").trim();
-                if (direct) return direct;
+                if (direct && !/^(?:no description recorded in catalog yet\.?|placeholder|tbd|n\/a|none)$/i.test(direct)) return direct;
                 const nameKey = String(it?.item_name || "").trim().toLowerCase();
                 const presetHit = presetCatalog.find((p) => {
                   const pName = String(p?.display_name || "").trim().toLowerCase();
                   return pName === nameKey || (nameKey.length >= 5 && (pName.includes(nameKey) || nameKey.includes(pName)));
                 });
                 if (presetHit?.summary) return String(presetHit.summary).trim();
-                return "No description recorded in catalog yet.";
+                const cat = normalizeInvCat(it?.item_category);
+                const label = String(it?.item_name || "Relic").trim();
+                if (cat === "weapon") return `${label} carries the faint oil-scent of old campfires and a balanced edge etched for decisive strikes.`;
+                if (cat === "armor") return `${label} bears hammered ward-lines and scuffed plates that turn aside blades while holding a steady guard.`;
+                if (cat === "consumable") return `${label} sloshes inside sealed glass with a warm, luminous draught brewed to pull adventurers back from the brink.`;
+                if (cat === "arcane") return `${label} hums softly when near ley-lines, its runes catching stray starlight like water in a dark basin.`;
+                if (cat === "quest_item") return `${label} holds the weight of a resolved oath, its surface marked by the exact tide and seal that claimed it.`;
+                if (cat === "currency") return `${label} gleams with stamped mint-marks from distant charters, ready to settle debts across any port.`;
+                return `${label} sits battle-tested in the pack, its straps worn smooth from long marches between lanterns and ruins.`;
               };
               const formatCategoryLabel = (catRaw) => {
                 const raw = String(catRaw || "Adventuring Gear").trim();
