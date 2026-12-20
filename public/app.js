@@ -589,6 +589,87 @@ function getSettingCustomRules(worldName, apKey = "") {
       ]
     };
   }
+  if (s.includes("dark_sun") || s.includes("athas") || s.includes("tyr")) {
+    return {
+      label: "Dark Sun / Athas Survival Rules",
+      bullets: [
+        "Water, steel, and metal scarcity shape every expedition across the Silt Sea and Tyr.",
+        "Defiler vs. preserver spell strain, psionics, and gladiator standing carry real stakes."
+      ]
+    };
+  }
+  if (s.includes("exandria") || s.includes("tal_dorei") || s.includes("wildemount") || s.includes("netherdeep")) {
+    return {
+      label: "Exandria Faction & Relic Rules",
+      bullets: [
+        "Faction clocks, rival parties, and border treaties drive alliances across Tal'Dorei and Wildemount.",
+        "Ruidium corruption, dunamis anomalies, and Vestige leads evolve over time."
+      ]
+    };
+  }
+  if (s.includes("radiant_citadel")) {
+    return {
+      label: "Radiant Citadel Concord Rules",
+      bullets: [
+        "Concord Jewel portals link the Citadel to distinct civilizations and anthology arcs.",
+        "Civilization standing and festival diplomacy unlock safe harbors and leads."
+      ]
+    };
+  }
+  if (s.includes("dragonlance") || s.includes("krynn")) {
+    return {
+      label: "Dragonlance War & Order Rules",
+      bullets: [
+        "Knightly orders (Squire/Knight/Rose) and Towers of High Sorcery standing shape allies.",
+        "Dragon Army warfronts and lunar phases influence operations across Ansalon."
+      ]
+    };
+  }
+  if (s.includes("planescape") || s.includes("sigil") || s.includes("fortunes_wheel")) {
+    return {
+      label: "Planescape & Sigil Rules",
+      bullets: [
+        "Faction philosophy, portal keys, and Outlands alignment shifts govern travel.",
+        "Incarnation echoes and multiversal bargains carry persistent consequences."
+      ]
+    };
+  }
+  if (s.includes("spelljammer") || s.includes("wildspace") || s.includes("astral")) {
+    return {
+      label: "Wildspace & Spelljamming Rules",
+      bullets: [
+        "Spelljamming helms, crew roles, air envelopes, and gravity planes drive ship-to-ship play.",
+        "Astral color pools and dead-god sanctums reward chart navigation and salvage."
+      ]
+    };
+  }
+  if (s.includes("humblewood")) {
+    return {
+      label: "Humblewood Canopy & Ember Rules",
+      bullets: [
+        "Birdfolk and humblefolk clan standing shapes barter, shelter, and council votes.",
+        "Ember wildfire clocks and forest-spirit bargains pressure frontier routes."
+      ]
+    };
+  }
+  if (s.includes("aetheris")) {
+    return {
+      label: "Aetheris Spires Conduit & Charter Rules",
+      bullets: [
+        "Patent-house ledgers, ward audits, and sky-rail timetables govern heists and extraction.",
+        "Resonant conduits and counter-ward tricks create high-altitude risk/reward."
+      ]
+    };
+  }
+  if (s.includes("forgotten_realms") || s.includes("faerun") || s.includes("deadfall") || s.includes("waterdeep") || s.includes("baldurs_gate")) {
+    return {
+      label: "Forgotten Realms Faction & Arcana Rules",
+      bullets: [
+        "Harpers, Lords' Alliance, Zhentarim, and Thayan/regional factions track reputation.",
+        "High-arcana vaults, relic wards, and frontier charters anchor multi-tier hooks."
+      ]
+    };
+  }
   return null;
 }
 
@@ -5490,6 +5571,23 @@ function renderWorldReaderOverlay() {
         ["Ruined Capital &amp; Crater", "Westemär's former jewel—clocktowers, cathedral districts, and the delerium-scarred crater at its heart."],
         ["Five-Faction Standoff", "The Hooded Lanterns, Silver Order, Followers of the Falling Fire, Academy, and royal claimants vie for control."],
         ["Haze &amp; Fallout", "Contamination, mutation, and urban scavenging reward caution and sharp faction leverage."]
+      ]);
+    } else if (keyLower.includes("dark_sun") || keyLower.includes("athas") || keyLower.includes("tyr")) {
+      addBlock([
+        ["Silt Sea &amp; City-States", "Tyr, Urik, Nibenay, and sun-scorched wastes where water and steel are rarer than blood."],
+        ["Defiling &amp; Psionics", "Defiler magic drains life from the land while preservers and psionicists operate under scrutiny."],
+        ["Arena &amp; Survival", "Rationing, heat strain, and gladiator standing shape every expedition."]
+      ]);
+    } else if (keyLower.includes("exandria") || keyLower.includes("tal_dorei") || keyLower.includes("wildemount")) {
+      addBlock([
+        ["Continents &amp; Borders", "Emon, Whitestone, Rexxentrum, Rosohna, and the Menagerie Coast under cold-war tension."],
+        ["Factions &amp; Rivals", "Cobalt Soul, Cerberus Assembly, Kryn Dynasty, and competing adventuring parties."],
+        ["Relics &amp; Anomalies", "Vestiges of Divergence, Luxon beacons, and ruidium threats anchor long arcs."]
+      ]);
+    } else if (keyLower.includes("radiant_citadel")) {
+      addBlock([
+        ["Concord Jewels", "Sanctuary spires and portal jewels linking the Citadel to diverse civilizations."],
+        ["Civilization Standing", "Diplomatic trust, festival patronage, and anthology hooks drive safe passage."]
       ]);
     } else if (keyLower.includes("eberron")) {
       addBlock([
