@@ -2804,6 +2804,7 @@ function renderDashboard() {
         `;
       })()}
 
+      ${charSubTab !== "gear" ? "" : `
       <div class="card">
         <h3>Gear</h3>
         <div class="tile-sub" style="margin-bottom:10px;">
@@ -2880,6 +2881,7 @@ function renderDashboard() {
             })()
           : `<div class="empty">${activeInvTab === "all" ? "No inventory items recorded yet" : "No items in this category"}</div>`}
       </div>
+      `}
     `;
   } else if (state.activeTab === "world") {
     const worldClocks = (d.quests_or_clocks || []).filter((q) => q.scope === "world");
