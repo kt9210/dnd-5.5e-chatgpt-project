@@ -1874,7 +1874,7 @@ function renderSetup() {
       <h3>Step 3 — Species / Lineage *</h3>
       <div class="visual-card-grid">
         ${speciesList.map((sp) => {
-          const matchedSub = findSpeciesSubspeciesMatch(sp.species_key, f.speciesName);
+          const matchedSub = findSpeciesSubspeciesMatch(sp.species_key, f.speciesName, f.speciesSubspeciesKey);
           const selected = f.speciesName === sp.display_name || Boolean(matchedSub);
           const cardTitle = matchedSub ? matchedSub.label : sp.display_name;
           const cardArtUrl = matchedSub ? matchedSub.art : "";
@@ -4801,24 +4801,33 @@ function closeSpeciesReader() {
   render();
 }
 
-function findSpeciesSubspeciesMatch(speciesKey, selectedLabel) {
-  const target = String(selectedLabel || "").trim().toLowerCase();
-  if (!target) return null;
-  const groups = speciesKey && SPECIES_SUBSPECIES_CATALOG[speciesKey]
-    ? [SPECIES_SUBSPECIES_CATALOG[speciesKey]]
-    : Object.values(SPECIES_SUBSPECIES_CATALOG);
-  for (const list of groups) {
-    for (const sub of list) {
-      if (
-        String(sub.label || "").toLowerCase() === target
-        || String(sub.name || "").toLowerCase() === target
-        || String(sub.key || "").toLowerCase() === target
-      ) {
-        return sub;
+function findSpeciesSubspeciesKeyForSelection(selectedLabel, explicitKey = "") {
+  const key = String(explicitKey || "").trim().toLowerCase();
+  if (key) {
+    for (const [parentKey, list] of Object.entries(SPECIES_SUBSPECIES_CATALOG)) {
+      if (list.some((sub) => String(sub.key || "").toLowerCase() === key)) {
+        return { parentKey, sub: list.find((sub) => String(sub.key || "").toLowerCase() === key) };
       }
     }
   }
+  const target = String(selectedLabel || "").trim().toLowerCase();
+  if (!target) return null;
+  for (const [parentKey, list] of Object.entries(SPECIES_SUBSPECIES_CATALOG)) {
+    const match = list.find(
+      (sub) => String(sub.label || "").toLowerCase() === target
+        || String(sub.name || "").toLowerCase() === target
+    );
+    if (match) return { parentKey, sub: match };
+  }
   return null;
+}
+
+function findSpeciesSubspeciesMatch(speciesKey, selectedLabel, explicitKey = "") {
+  const normParent = String(speciesKey || "").trim().toLowerCase();
+  if (!normParent || !SPECIES_SUBSPECIES_CATALOG[normParent]) return null;
+  const resolved = findSpeciesSubspeciesKeyForSelection(selectedLabel, explicitKey);
+  if (!resolved || resolved.parentKey !== normParent) return null;
+  return resolved.sub;
 }
 
 function selectSpeciesFromReader(speciesLabel, subspeciesKey = "") {
