@@ -3324,16 +3324,17 @@ function renderDashboard() {
         faction: { border: "rgba(56,189,248,0.55)", bg: "rgba(56,189,248,0.14)", text: "#7dd3fc", dot: "#38bdf8" },
         other: { border: "rgba(148,163,184,0.38)", bg: "rgba(148,163,184,0.12)", text: "#cbd5e1", dot: "#94a3b8" }
       };
+      const hasQuestClock = (q) => q?.entry_type === "clock" || Boolean(q?.has_clock);
       const enrichedQuests = questListItems.map((q) => {
         const kind = questKindOf(q);
         const paletteKey = q.isFactionQuest ? "faction" : (kind || "other");
-        return { ...q, questKind: kind, palette: questKindColors[paletteKey] };
+        return { ...q, questKind: kind, palette: questKindColors[paletteKey], hasClock: hasQuestClock(q) };
       });
       const filteredQuests = enrichedQuests.filter((q) => {
         if (activeQuestFilter === "main") return q.questKind === "main";
         if (activeQuestFilter === "side") return q.questKind === "side";
         if (activeQuestFilter === "faction") return Boolean(q.isFactionQuest);
-        if (activeQuestFilter === "clocks") return q.entry_type === "clock" || Boolean(q.has_clock) || Number(q.progress_max ?? 0) > 1;
+        if (activeQuestFilter === "clocks") return q.hasClock;
         return true;
       });
       const questTabs = [
@@ -3341,7 +3342,7 @@ function renderDashboard() {
         ["main", "Main", enrichedQuests.filter((q) => q.questKind === "main").length],
         ["side", "Side", enrichedQuests.filter((q) => q.questKind === "side").length],
         ["faction", "Faction", enrichedQuests.filter((q) => q.isFactionQuest).length],
-        ["clocks", "Clocks", enrichedQuests.filter((q) => q.entry_type === "clock" || Boolean(q.has_clock) || Number(q.progress_max ?? 0) > 1).length]
+        ["clocks", "Clocks", enrichedQuests.filter((q) => q.hasClock).length]
       ];
       bodyHtml = `
         <div class="card">
@@ -3361,7 +3362,7 @@ function renderDashboard() {
                 const isFactionQuest = Boolean(q.isFactionQuest);
                 const pal = q.palette;
                 const dialColor = isFactionQuest ? "#7dd3fc" : pal.dot;
-                const hasClock = q.entry_type === "clock" || Boolean(q.has_clock) || Number(q.progress_max ?? 0) > 1 || /clock|countdown|tick/i.test(`${q.title || ""} ${q.notes || ""}`);
+                const hasClock = q.hasClock;
                 const clockBubble = hasClock
                   ? `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid ${pal.border}; background:${pal.bg}; color:${pal.text}; font-size:0.74rem; vertical-align:middle;" title="${cur} / ${max} ticks"><strong>${cur}/${max}</strong></span>`
                   : "";
