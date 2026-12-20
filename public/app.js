@@ -2575,6 +2575,41 @@ function renderDashboard() {
         </div>
       </div>
 
+      ${(() => {
+        const equippedItems = invItems.filter((it) => Boolean(it.is_equipped));
+        const attunedCount = equippedItems.filter((it) => Boolean(it.is_attuned)).length;
+        return `
+          <div class="card" style="padding:12px 14px;">
+            <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+              <div class="row" style="align-items:center; gap:8px; flex-wrap:wrap;">
+                <h3 style="margin:0; font-size:0.95rem;">Equipped Gear <span class="badge" style="background:rgba(52,211,153,0.16); color:#6ee7b7; border:1px solid rgba(52,211,153,0.45);">${equippedItems.length}</span></h3>
+                ${attunedCount ? `<span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.45);">${attunedCount} Attuned</span>` : ""}
+              </div>
+              <button type="button" class="link-btn" style="font-size:0.8rem; padding:0;" onclick="state.charSubTab='gear'; render();">Open Inventory →</button>
+            </div>
+            ${equippedItems.length
+              ? `<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:8px;">
+                  ${equippedItems.map((it) => {
+                    const catLabel = String(it.item_category || "gear").replace(/_/g, " ");
+                    return `
+                      <div style="padding:8px 10px; border-radius:8px; border:1px solid rgba(52,211,153,0.28); border-left:3px solid #10b981; background:rgba(15,23,42,0.5);">
+                        <div class="row" style="align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                          <strong style="font-size:0.88rem; color:#e2e8f0;">${esc(it.item_name)}</strong>
+                          <span class="tile-sub" style="font-size:0.75rem;">×${esc(it.quantity || 1)}</span>
+                        </div>
+                        <div class="row" style="gap:5px; flex-wrap:wrap; margin-top:5px;">
+                          <span class="badge" style="font-size:0.7rem;">${esc(catLabel)}</span>
+                          ${it.is_attuned ? `<span class="badge" style="font-size:0.7rem; background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.45);">Attuned</span>` : ""}
+                        </div>
+                      </div>
+                    `;
+                  }).join("")}
+                </div>`
+              : `<div class="empty">No items currently marked equipped</div>`}
+          </div>
+        `;
+      })()}
+
       ${slotRows.length ? `
         <div class="card" style="padding:12px 14px;">
           <div class="row" style="align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
