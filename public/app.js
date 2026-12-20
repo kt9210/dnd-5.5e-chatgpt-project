@@ -2847,13 +2847,14 @@ function renderDashboard() {
                 <div style="margin-bottom:10px;">
                   <div class="tile-sub" style="font-weight:700; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.07em; color:#c4b5fd; margin-bottom:5px; padding-bottom:3px; border-bottom:1px solid rgba(168,85,247,0.28);">${esc(grp.label)} <span class="badge" style="margin-left:4px;">${grp.items.length}</span></div>
                   ${grp.items.map((sp) => `
-                    <div style="margin-bottom:7px; padding-bottom:7px; border-bottom:1px solid rgba(148,163,184,0.12);">
+                    <div style="margin-bottom:7px; padding-bottom:7px; border-bottom:1px solid rgba(148,163,184,0.12); ${sp.isOutOfSlots ? "opacity:0.48; filter:grayscale(0.65);" : ""}">
                       <div class="row" style="align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
                         <div class="row" style="align-items:center; gap:6px; flex-wrap:wrap;">
                           <strong>${esc(sp.name)}</strong>
                           <span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);">${esc(sp.levelLabel)}</span>
                           <span class="badge">${esc(sp.schoolLabel)}</span>
                           ${sp.inBook ? '<span class="badge info">Spellbook</span>' : ""}
+                          ${sp.isOutOfSlots ? '<span class="badge warn">No Slots Left</span>' : ""}
                         </div>
                         ${renderSpellCheckbox(sp)}
                       </div>

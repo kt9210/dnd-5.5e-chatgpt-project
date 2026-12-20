@@ -78,8 +78,8 @@ function compute55eSpellSlots(level, className) {
   const isFullCaster = ["bard", "cleric", "druid", "sorcerer", "wizard"].some((k) => cls.includes(k));
   const isHalfCaster = ["paladin", "ranger", "artificer"].some((k) => cls.includes(k));
   if (cls.includes("warlock")) {
-    const slots = lvl >= 2 ? 2 : 1;
-    const slotLevel = lvl >= 5 ? 3 : (lvl >= 3 ? 2 : 1);
+    const slots = lvl >= 17 ? 4 : (lvl >= 11 ? 3 : (lvl >= 2 ? 2 : 1));
+    const slotLevel = lvl >= 9 ? 5 : (lvl >= 7 ? 4 : (lvl >= 5 ? 3 : (lvl >= 3 ? 2 : 1)));
     return { pact_slots: slots, pact_slot_level: slotLevel };
   }
   if (isFullCaster) {
@@ -100,6 +100,10 @@ function compute55eSpellSlots(level, className) {
     return { level_1: 2 };
   }
   if (isHalfCaster && lvl >= 2) {
+    if (lvl >= 17) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: lvl >= 19 ? 2 : 1 };
+    if (lvl >= 13) return { level_1: 4, level_2: 3, level_3: 3, level_4: lvl >= 15 ? 2 : 1 };
+    if (lvl >= 9) return { level_1: 4, level_2: 3, level_3: lvl >= 11 ? 3 : 2 };
+    if (lvl >= 5) return { level_1: 4, level_2: lvl >= 7 ? 3 : 2 };
     return { level_1: lvl >= 3 ? 3 : 2 };
   }
   return {};
