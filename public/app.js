@@ -1815,7 +1815,7 @@ function renderSetup() {
                 ${renderArtThumb("", sp.display_name, "species", "sm")}
                 <div class="visual-card-title">${esc(sp.display_name)}</div>
               </div>
-              <div class="visual-card-sub">${esc(sp.summary || "")}</div>
+              <div class="visual-card-sub">${esc(sp.blurb || sp.summary || "")}</div>
               <div class="visual-card-meta">
                 <span class="badge">${esc(sp.size_category || "Medium")}</span>
                 <span class="badge">${esc(sp.speed_ft || 30)} ft</span>
