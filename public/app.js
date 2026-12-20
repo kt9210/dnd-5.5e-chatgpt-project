@@ -4492,6 +4492,28 @@ function renderEntityPopup() {
   return "";
 }
 
+function toggleLevelUpCantrip(name) {
+  const target = String(name || "").trim();
+  if (!target) return;
+  const cur = Array.isArray(state.levelUpSelectedCantrips) ? [...state.levelUpSelectedCantrips] : [];
+  const idx = cur.findIndex((x) => String(x).toLowerCase() === target.toLowerCase());
+  if (idx >= 0) cur.splice(idx, 1);
+  else cur.push(target);
+  state.levelUpSelectedCantrips = cur;
+  render();
+}
+
+function toggleLevelUpSpell(name) {
+  const target = String(name || "").trim();
+  if (!target) return;
+  const cur = Array.isArray(state.levelUpSelectedSpells) ? [...state.levelUpSelectedSpells] : [];
+  const idx = cur.findIndex((x) => String(x).toLowerCase() === target.toLowerCase());
+  if (idx >= 0) cur.splice(idx, 1);
+  else cur.push(target);
+  state.levelUpSelectedSpells = cur;
+  render();
+}
+
 async function commitLevelUpWizard(campaignId) {
   const d = state.detail || {};
   const ch = d.character || {};
@@ -4817,6 +4839,7 @@ function renderLevelUpPopup() {
       `}
     `;
   } else if (step === 3) {
+    const spellTab = state.levelUpSpellTab || "cantrips";
     const knownCantrips = new Set((Array.isArray(res.cantrips) ? res.cantrips : []).map((s) => String(s || "").toLowerCase()));
     const knownSpells = new Set((Array.isArray(res.spellbook) ? res.spellbook : []).map((s) => String(s || "").toLowerCase()));
     const selectedCantrips = Array.isArray(state.levelUpSelectedCantrips)
@@ -4826,46 +4849,130 @@ function renderLevelUpPopup() {
       ? state.levelUpSelectedSpells
       : (String(state.levelUpSpellbook || "").split(",").map((s) => s.trim()).filter(Boolean));
     const cantripCatalog = [
-      "Minor Illusion", "Prestidigitation", "Mage Hand", "Fire Bolt", "Ray of Frost",
-      "Shocking Grasp", "Light", "Message", "Mending", "Chill Touch", "Acid Splash", "Blade Ward"
+      { name: "Minor Illusion", desc: "Sound or image sensory trick." },
+      { name: "Prestidigitation", desc: "Minor utility & sensory effects." },
+      { name: "Mage Hand", desc: "Spectral hand up to 30 ft." },
+      { name: "Fire Bolt", desc: "1d10 fire ranged spell attack." },
+      { name: "Ray of Frost", desc: "1d8 cold beam + 10 ft slow." },
+      { name: "Shocking Grasp", desc: "1d8 lightning + no reactions." },
+      { name: "Light", desc: "Bright light on an object." },
+      { name: "Message", desc: "Whispered reply at range." },
+      { name: "Mending", desc: "Repair a break or tear." },
+      { name: "Chill Touch", desc: "Necrotic touch + block healing." },
+      { name: "Acid Splash", desc: "Save-based acid burst." },
+      { name: "Blade Ward", desc: "Defensive ward cantrip." }
     ];
     const spellCatalogByLevel = [
-      { level: "Level 1 Spells", spells: ["Shield", "Magic Missile", "Detect Magic", "Mage Armor", "Find Familiar", "Absorb Elements", "Silvery Barbs", "Thunderwave"] },
-      { level: "Level 2 Spells", spells: ["Misty Step", "Mirror Image", "Web", "Scorching Ray", "Hold Person", "Invisibility", "Shatter", "Suggestion"] },
-      { level: "Level 3 Spells", spells: ["Fireball", "Counterspell", "Dispel Magic", "Hypnotic Pattern", "Fly", "Lightning Bolt", "Leomund's Tiny Hut", "Slow"] },
-      { level: "Level 4 Spells", spells: ["Dimension Door", "Polymorph", "Banishment", "Greater Invisibility", "Wall of Fire", "Arcane Eye", "Vitriolic Sphere", "Summon Construct"] }
+      {
+        level: "Level 1 Spells",
+        spells: [
+          { name: "Shield", desc: "+5 AC reaction until next turn." },
+          { name: "Magic Missile", desc: "Auto-hit force darts." },
+          { name: "Detect Magic", desc: "Sense active auras." },
+          { name: "Mage Armor", desc: "13 + DEX unarmored AC." },
+          { name: "Find Familiar", desc: "Summon a utility familiar." },
+          { name: "Absorb Elements", desc: "Resistance + bonus damage." },
+          { name: "Silvery Barbs", desc: "Reaction reroll & advantage." },
+          { name: "Thunderwave", desc: "15 ft thunder blast & push." }
+        ]
+      },
+      {
+        level: "Level 2 Spells",
+        spells: [
+          { name: "Misty Step", desc: "30 ft bonus-action teleport." },
+          { name: "Mirror Image", desc: "Decoy duplicates for AC." },
+          { name: "Web", desc: "Restraining arcane webbing." },
+          { name: "Scorching Ray", desc: "Three fire attack rays." },
+          { name: "Hold Person", desc: "Paralyze a humanoid." },
+          { name: "Invisibility", desc: "Target turns invisible." },
+          { name: "Shatter", desc: "Thunder burst in 10 ft radius." },
+          { name: "Suggestion", desc: "Compelling course of action." }
+        ]
+      },
+      {
+        level: "Level 3 Spells",
+        spells: [
+          { name: "Fireball", desc: "20 ft fire burst." },
+          { name: "Counterspell", desc: "Interrupt enemy casting." },
+          { name: "Dispel Magic", desc: "End active spell effects." },
+          { name: "Hypnotic Pattern", desc: "Charm & incapacitate group." },
+          { name: "Fly", desc: "60 ft flight speed." },
+          { name: "Lightning Bolt", desc: "100 ft lightning line." },
+          { name: "Leomund's Tiny Hut", desc: "Sheltered dome sanctuary." },
+          { name: "Slow", desc: "Throttle up to six foes." }
+        ]
+      },
+      {
+        level: "Level 4 Spells",
+        spells: [
+          { name: "Dimension Door", desc: "500 ft teleport with ally." },
+          { name: "Polymorph", desc: "Transform into a beast." },
+          { name: "Banishment", desc: "Dismiss target extraplanar." },
+          { name: "Greater Invisibility", desc: "Stay invisible while acting." },
+          { name: "Wall of Fire", desc: "Damage barrier wall." },
+          { name: "Arcane Eye", desc: "Invisible scouting sensor." },
+          { name: "Vitriolic Sphere", desc: "Acid blast + follow-up." },
+          { name: "Summon Construct", desc: "Conjure a construct ally." }
+        ]
+      }
     ];
     const selCantripSet = new Set(selectedCantrips.map((s) => String(s).toLowerCase()));
     const selSpellSet = new Set(selectedSpells.map((s) => String(s).toLowerCase()));
     stepBody = `
-      <div style="font-weight:700; margin-bottom:6px;">Cantrip &amp; Spellbook Additions</div>
-      <div class="tile-sub" style="margin-bottom:10px;">Tap bubbles to toggle checkmarks for Lv.${nextLevel}. Selected: <strong>${selectedCantrips.length}</strong> cantrip(s) · <strong>${selectedSpells.length}</strong> spell(s).</div>
-      <div style="margin-bottom:12px;">
-        <div class="tile-sub" style="font-weight:700; color:#fcd34d; margin-bottom:6px;">Cantrips (All Available)</div>
-        <div class="row" style="gap:6px; flex-wrap:wrap;">
-          ${cantripCatalog.map((name) => {
-            const key = name.toLowerCase();
+      <div style="font-weight:700; margin-bottom:6px;">Cantrips &amp; Spellbook Additions</div>
+      <div class="row" style="gap:8px; margin-bottom:10px; flex-wrap:wrap; align-items:center;">
+        <button type="button" class="btn ${spellTab === "cantrips" ? "primary" : ""}" style="cursor:pointer;" onclick="state.levelUpSpellTab='cantrips'; render();">Cantrips (${selectedCantrips.length})</button>
+        <button type="button" class="btn ${spellTab === "spellbook" ? "primary" : ""}" style="cursor:pointer;" onclick="state.levelUpSpellTab='spellbook'; render();">Spellbook by Level (${selectedSpells.length})</button>
+      </div>
+      ${spellTab === "cantrips" ? `
+        <div class="tile-sub" style="margin-bottom:8px;">All available cantrips—check any to add for Lv.${nextLevel}:</div>
+        <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; max-height:250px; overflow:auto; padding-right:2px;">
+          ${cantripCatalog.map((entry) => {
+            const key = entry.name.toLowerCase();
             const isKnown = knownCantrips.has(key);
             const isChecked = selCantripSet.has(key);
-            return `<button type="button" data-spell="${esc(name)}" class="btn ${isChecked ? "primary" : ""}" style="cursor:pointer; padding:5px 10px; border-radius:999px; font-size:0.8rem; ${isKnown ? "opacity:0.65;" : ""}" onclick="const target = this.dataset.spell; const cur = Array.isArray(state.levelUpSelectedCantrips) ? [...state.levelUpSelectedCantrips] : []; const idx = cur.findIndex((x) => String(x).toLowerCase() === target.toLowerCase()); if (idx >= 0) cur.splice(idx, 1); else cur.push(target); state.levelUpSelectedCantrips = cur; render();">${isChecked ? "✓ " : ""}${esc(name)}${isKnown ? " (Known)" : ""}</button>`;
+            return `
+              <label data-spell="${esc(entry.name)}" style="display:block; cursor:pointer; padding:7px 9px; border-radius:8px; border:1px solid ${isChecked ? "rgba(245,158,11,0.75)" : "rgba(148,163,184,0.2)"}; background:${isChecked ? "rgba(245,158,11,0.12)" : "rgba(15,23,42,0.55)"}; ${isKnown ? "opacity:0.72;" : ""}" onclick="event.preventDefault(); toggleLevelUpCantrip(this.dataset.spell);">
+                <div class="row" style="justify-content:space-between; align-items:center; gap:6px;">
+                  <span class="row" style="gap:6px; align-items:center;">
+                    <input type="checkbox" ${isChecked ? "checked" : ""} tabindex="-1" style="pointer-events:none;" />
+                    <strong style="font-size:0.85rem;">${esc(entry.name)}</strong>
+                  </span>
+                  ${isKnown ? `<span class="badge" style="font-size:0.66rem;">Known</span>` : ""}
+                </div>
+                <div class="tile-sub" style="font-size:0.73rem; margin-top:3px; line-height:1.3;">${esc(entry.desc)}</div>
+              </label>
+            `;
           }).join("")}
         </div>
-      </div>
-      <div style="display:flex; flex-direction:column; gap:10px; max-height:240px; overflow:auto; padding-right:4px;">
-        ${spellCatalogByLevel.map((group) => `
-          <div style="padding:8px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.2); background:rgba(15,23,42,0.5);">
-            <div class="tile-sub" style="font-weight:700; color:#7dd3fc; margin-bottom:6px;">${esc(group.level)}</div>
-            <div class="row" style="gap:6px; flex-wrap:wrap;">
-              ${group.spells.map((name) => {
-                const key = name.toLowerCase();
-                const isKnown = knownSpells.has(key);
-                const isChecked = selSpellSet.has(key);
-                return `<button type="button" data-spell="${esc(name)}" class="btn ${isChecked ? "primary" : ""}" style="cursor:pointer; padding:4px 9px; border-radius:999px; font-size:0.78rem; ${isKnown ? "opacity:0.65;" : ""}" onclick="const target = this.dataset.spell; const cur = Array.isArray(state.levelUpSelectedSpells) ? [...state.levelUpSelectedSpells] : []; const idx = cur.findIndex((x) => String(x).toLowerCase() === target.toLowerCase()); if (idx >= 0) cur.splice(idx, 1); else cur.push(target); state.levelUpSelectedSpells = cur; render();">${isChecked ? "✓ " : ""}${esc(name)}${isKnown ? " (Known)" : ""}</button>`;
-              }).join("")}
+      ` : `
+        <div style="display:flex; flex-direction:column; gap:10px; max-height:260px; overflow:auto; padding-right:4px;">
+          ${spellCatalogByLevel.map((group) => `
+            <div style="padding:8px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.2); background:rgba(15,23,42,0.5);">
+              <div class="tile-sub" style="font-weight:700; color:#7dd3fc; margin-bottom:6px;">${esc(group.level)}</div>
+              <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px;">
+                ${group.spells.map((entry) => {
+                  const key = entry.name.toLowerCase();
+                  const isKnown = knownSpells.has(key);
+                  const isChecked = selSpellSet.has(key);
+                  return `
+                    <label data-spell="${esc(entry.name)}" style="display:block; cursor:pointer; padding:6px 8px; border-radius:8px; border:1px solid ${isChecked ? "rgba(245,158,11,0.75)" : "rgba(148,163,184,0.2)"}; background:${isChecked ? "rgba(245,158,11,0.12)" : "rgba(15,23,42,0.65)"}; ${isKnown ? "opacity:0.72;" : ""}" onclick="event.preventDefault(); toggleLevelUpSpell(this.dataset.spell);">
+                      <div class="row" style="justify-content:space-between; align-items:center; gap:6px;">
+                        <span class="row" style="gap:6px; align-items:center;">
+                          <input type="checkbox" ${isChecked ? "checked" : ""} tabindex="-1" style="pointer-events:none;" />
+                          <strong style="font-size:0.82rem;">${esc(entry.name)}</strong>
+                        </span>
+                        ${isKnown ? `<span class="badge" style="font-size:0.64rem;">Known</span>` : ""}
+                      </div>
+                      <div class="tile-sub" style="font-size:0.72rem; margin-top:2px; line-height:1.25;">${esc(entry.desc)}</div>
+                    </label>
+                  `;
+                }).join("")}
+              </div>
             </div>
-          </div>
-        `).join("")}
-      </div>
+          `).join("")}
+        </div>
+      `}
     `;
   } else if (step === 4) {
     const slotsObj = (ch.spell_slots_json && typeof ch.spell_slots_json === "object") ? ch.spell_slots_json : {};
