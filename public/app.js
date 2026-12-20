@@ -2920,25 +2920,34 @@ function renderDashboard() {
         `;
         }).join("")
       : `<div class="empty">${emptyText}</div>`;
+    const getStandingColor = (standingRaw) => {
+      const s = String(standingRaw || "neutral").toLowerCase();
+      if (s.includes("hostil") || s.includes("enemy") || s.includes("war")) {
+        return { border: "rgba(239,68,68,0.55)", bg: "rgba(239,68,68,0.16)", text: "#fca5a5", bar: "#ef4444" };
+      }
+      if (s.includes("friend") || s.includes("allied") || s.includes("honored")) {
+        return { border: "rgba(34,197,94,0.55)", bg: "rgba(34,197,94,0.16)", text: "#86efac", bar: "#22c55e" };
+      }
+      if (s.includes("cautio") || s.includes("wary") || s.includes("unfriendly")) {
+        return { border: "rgba(249,115,22,0.55)", bg: "rgba(249,115,22,0.16)", text: "#fdba74", bar: "#f97316" };
+      }
+      return { border: "rgba(234,179,8,0.55)", bg: "rgba(234,179,8,0.16)", text: "#fde047", bar: "#eab308" };
+    };
     const renderStandingBar = (standingRaw) => {
       const s = String(standingRaw || "neutral").toLowerCase();
       let pos = 50;
-      let color = "#eab308";
-      let label = standingRaw || "Neutral";
+      const stColor = getStandingColor(standingRaw);
       if (s.includes("hostil") || s.includes("enemy") || s.includes("war")) {
         pos = 14;
-        color = "#ef4444";
       } else if (s.includes("friend") || s.includes("allied") || s.includes("honored")) {
         pos = 86;
-        color = "#22c55e";
       } else if (s.includes("cautio") || s.includes("wary") || s.includes("unfriendly")) {
         pos = 32;
-        color = "#f97316";
       }
       return `
         <div style="display:flex; flex-direction:column; gap:3px; width:210px; flex-shrink:0;">
           <div style="position:relative; height:9px; border-radius:999px; background:rgba(148,163,184,0.22); overflow:hidden;">
-            <div style="position:absolute; left:0; top:0; bottom:0; width:${pos}%; background:${color}; border-radius:999px;"></div>
+            <div style="position:absolute; left:0; top:0; bottom:0; width:${pos}%; background:${stColor.bar}; border-radius:999px;"></div>
           </div>
           <div style="display:flex; justify-content:space-between; font-size:10px; line-height:1.1; color:var(--muted);">
             <span style="${pos <= 20 ? "color:#fca5a5; font-weight:700;" : ""}">Hostile</span>
@@ -2962,12 +2971,13 @@ function renderDashboard() {
               const fNotes = typeof f === "string" ? "" : (f.notes || "");
               const safeName = esc(fName).replace(/'/g, "\\'");
               const fColor = getFactionColor(fName);
+              const sColor = getStandingColor(fStanding);
               return `<div class="card" style="cursor:pointer; margin-bottom:10px; padding:10px 12px; border-left:4px solid ${fColor.dot};" onclick="state.popupEntity={type:'faction',name:'${safeName}',returnTo:null}; render();">
                 <div class="row" style="align-items:center; justify-content:space-between; gap:12px;">
                   <div class="row" style="align-items:center; gap:8px; min-width:0; flex:1; flex-wrap:wrap;">
                     <span style="width:9px; height:9px; border-radius:999px; background:${fColor.dot}; display:inline-block; flex-shrink:0;"></span>
                     <strong style="color:${fColor.text};">${esc(fName)}</strong>
-                    ${fStanding ? `<span class="badge" style="border:1px solid ${fColor.border}; background:${fColor.bg}; color:${fColor.text};">${esc(fStanding)}</span>` : ""}
+                    ${fStanding ? `<span class="badge" style="border:1px solid ${sColor.border}; background:${sColor.bg}; color:${sColor.text};">${esc(fStanding)}</span>` : ""}
                   </div>
                   ${renderStandingBar(fStanding)}
                 </div>
