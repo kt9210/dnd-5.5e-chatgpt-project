@@ -5062,13 +5062,81 @@ function renderLevelUpPopup() {
     `;
   } else if (step === 4) {
     const slotsObj = (ch.spell_slots_json && typeof ch.spell_slots_json === "object") ? ch.spell_slots_json : {};
-    const slotPreview = Object.keys(slotsObj).length
-      ? Object.entries(slotsObj).map(([k, v]) => `${k.replace(/_/g, " ")}: ${typeof v === "object" ? (v.max ?? v.total ?? "?") : v}`).join(" · ")
-      : "Updated automatically on save for your class progression";
+    const clsLower = String(ch.class_name || "").toLowerCase();
+    const isFullCaster = ["bard", "cleric", "druid", "sorcerer", "wizard"].some((k) => clsLower.includes(k));
+    const isHalfCaster = ["paladin", "ranger", "artificer"].some((k) => clsLower.includes(k));
+    const isWarlock = clsLower.includes("warlock");
+
+    const computeNextSlots = (lvl) => {
+      if (isWarlock) {
+        return { pact_slots: lvl >= 2 ? 2 : 1, pact_slot_level: lvl >= 5 ? 3 : (lvl >= 3 ? 2 : 1) };
+      }
+      if (isFullCaster) {
+        if (lvl >= 7) return { level_1: 4, level_2: 3, level_3: 3, level_4: 1 };
+        if (lvl >= 5) return { level_1: 4, level_2: 3, level_3: 2 };
+        if (lvl >= 4) return { level_1: 4, level_2: 3 };
+        if (lvl >= 3) return { level_1: 4, level_2: 2 };
+        if (lvl === 2) return { level_1: 3 };
+        return { level_1: 2 };
+      }
+      if (isHalfCaster && lvl >= 2) {
+        return { level_1: lvl >= 3 ? 3 : 2 };
+      }
+      return {};
+    };
+
+    const nextSlotsObj = computeNextSlots(nextLevel);
+    const slotLevels = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    const slotCards = slotLevels
+      .map((n) => {
+        const key = `level_${n}`;
+        const curRaw = slotsObj[key];
+        const curVal = typeof curRaw === "object" && curRaw !== null ? Number(curRaw.max ?? curRaw.total ?? 0) : Number(curRaw ?? 0);
+        const nextVal = Number(nextSlotsObj[key] ?? 0);
+        if (!curVal && !nextVal) return "";
+        const changed = nextVal > curVal;
+        return `
+          <div style="padding:8px 10px; border-radius:8px; border:1px solid ${changed ? "rgba(56,189,248,0.55)" : "rgba(148,163,184,0.22)"}; background:${changed ? "rgba(14,165,233,0.12)" : "rgba(15,23,42,0.65)"}; min-width:118px; flex:1 1 118px;">
+            <div class="tile-sub" style="font-size:0.72rem; text-transform:uppercase; letter-spacing:0.05em;">Level ${n}</div>
+            <div style="font-weight:700; margin-top:2px; color:${changed ? "#7dd3fc" : "#e2e8f0"};">${curVal} → ${nextVal}${changed ? ` <span class="badge info" style="font-size:0.64rem; margin-left:4px;">+${nextVal - curVal}</span>` : ""}</div>
+          </div>
+        `;
+      })
+      .filter(Boolean);
+
+    const pactHtml = isWarlock
+      ? `<div style="padding:8px 10px; border-radius:8px; border:1px solid rgba(168,85,247,0.45); background:rgba(168,85,247,0.12); margin-bottom:10px; font-size:0.84rem;">Pact Magic: <strong>${esc(nextSlotsObj.pact_slots || 1)}</strong> slots at <strong>Level ${esc(nextSlotsObj.pact_slot_level || 1)}</strong> (short rest)</div>`
+      : "";
+
+    const subclassFeatureNote = nextLevel === 3
+      ? "Subclass unlocked at Lv.3."
+      : nextLevel === 6
+        ? `Subclass feature upgrade (${esc(ch.subclass_name || "Subclass")}).`
+        : nextLevel === 5
+          ? "Proficiency Bonus increases to +3; 3rd-level spells unlock for full casters."
+          : `No new subclass feature at Lv.${nextLevel}; core class progression & hit dice pool update on commit.`;
+
+    const existingFeats = Array.isArray(res.feats) ? res.feats : [];
+    const existingSpells = Array.isArray(res.spellbook) ? res.spellbook : [];
+
     stepBody = `
-      <div style="font-weight:700; margin-bottom:6px;">Spell Slots &amp; Class Readiness</div>
-      <div class="tile-sub" style="margin-bottom:8px;">Slots baseline: <strong>${esc(slotPreview)}</strong></div>
-      <div class="tile-sub">Committing will clear <code>level_up_pending</code> in PostgreSQL, update your character sheet to <strong>Level ${nextLevel}</strong>, and append a <code>level_up</code> entry to <strong>Session Logs</strong>.</div>
+      <div style="font-weight:700; margin-bottom:8px;">Spell Slots &amp; Class Readiness</div>
+      ${pactHtml}
+      ${slotCards.length ? `
+        <div class="row" style="gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+          ${slotCards.join("")}
+        </div>
+      ` : `<div class="tile-sub" style="margin-bottom:12px;">Martial progression — no spell slots at Lv.${nextLevel}.</div>`}
+      <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px;">
+        <div style="padding:10px 12px; border-radius:8px; border:1px solid rgba(148,163,184,0.2); background:rgba(15,23,42,0.55);">
+          <div class="tile-sub" style="font-size:0.72rem; text-transform:uppercase; color:#fcd34d; font-weight:700;">Class Feature Note</div>
+          <div class="tile-sub" style="margin-top:4px; line-height:1.45;">${subclassFeatureNote}</div>
+        </div>
+        <div style="padding:10px 12px; border-radius:8px; border:1px solid rgba(148,163,184,0.2); background:rgba(15,23,42,0.55);">
+          <div class="tile-sub" style="font-size:0.72rem; text-transform:uppercase; color:#7dd3fc; font-weight:700;">Saved Sheet Readiness</div>
+          <div class="tile-sub" style="margin-top:4px; line-height:1.45;">Hit Dice: <strong>d${hitDie} (${nextLevel}/${nextLevel})</strong> · Spellbook: <strong>${existingSpells.length}</strong> · Feats: <strong>${existingFeats.length}</strong></div>
+        </div>
+      </div>
     `;
   } else {
     const nextMaxHp = (Number(ch.max_hp) || 1) + hpGain;
