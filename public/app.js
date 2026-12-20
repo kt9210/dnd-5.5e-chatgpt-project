@@ -1125,6 +1125,13 @@ function renderTileGroup(title, list) {
     const classLabel = [sub, cls].filter(Boolean).join(" ");
     if (classLabel) pcParts.push(classLabel);
     const pcLine = pcParts.length ? pcParts.join(" · ") : "No PC yet";
+    const resFlag = Boolean(
+      c.class_resources_json &&
+      typeof c.class_resources_json === "object" &&
+      c.class_resources_json.level_up_pending
+    );
+    const hasLevelUpBubble = Boolean(c.level_up_pending || c.pending_level_up || resFlag);
+    const nextLvl = (Number(c.character_level) || 1) + 1;
     return `
       <div class="tile status-${esc(status)}" onclick="loadCampaign('${esc(c.campaign_id)}', ${c.is_locked ? "'dashboard'" : "'setup'"})">
         ${(c.character_image_status === "attached" && c.character_image_url)
@@ -1137,6 +1144,7 @@ function renderTileGroup(title, list) {
           <div class="choice-tags" style="margin-top:6px;">
             <span class="badge ${statusClass}">${esc(status)}</span>
             <span class="badge ${c.is_locked ? "info" : "warn"}">${c.is_locked ? "Scene 1 Locked" : "Draft"}</span>
+            ${hasLevelUpBubble ? `<span class="badge warn" style="border:1px solid rgba(245,158,11,0.65); background:rgba(245,158,11,0.18); color:#fcd34d;">Level Up → Lv.${nextLvl}</span>` : ""}
           </div>
         </div>
       </div>
@@ -2334,6 +2342,25 @@ function renderDashboard() {
       .filter(Boolean);
     const activeSlotSummaryHtml = activeSlotEntries.length ? activeSlotEntries.join(" ") : slotSummaryHtml;
 
+    const isLevelUpPending = Boolean(
+      ch.class_resources_json &&
+      typeof ch.class_resources_json === "object" &&
+      ch.class_resources_json.level_up_pending
+    );
+    const nextLvlNum = (Number(ch.level) || 1) + 1;
+    const levelUpBannerHtml = isLevelUpPending
+      ? `
+      <div class="card" style="border:1px solid rgba(245,158,11,0.65); background:rgba(245,158,11,0.12);">
+        <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+          <div>
+            <div style="font-weight:700; color:#fcd34d;">Level Up Available — Lv.${esc(ch.level || 1)} → Lv.${esc(nextLvlNum)}</div>
+            <div class="tile-sub" style="margin-top:2px;">Milestone advancement is ready for ${esc(ch.character_name || "your PC")}. Open Character to review and apply it.</div>
+          </div>
+          <button type="button" class="btn primary" style="cursor:pointer;" onclick="state.activeTab='character'; render();">Open Character →</button>
+        </div>
+      </div>`
+      : "";
+
     bodyHtml = `
       <div class="card">
         <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
@@ -2346,6 +2373,7 @@ function renderDashboard() {
           </div>
         </div>
       </div>
+      ${levelUpBannerHtml}
       <button type="button" class="card" style="display:block; width:100%; text-align:left; cursor:pointer;" onclick="state.activeTab='character'; render();">
         <div class="row" style="align-items:flex-start; gap:14px;">
           ${renderArtThumb(ch.character_image_url, ch.character_name || "PC", "pc", "lg", ch.character_image_key || "")}

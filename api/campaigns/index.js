@@ -75,6 +75,8 @@ export default async function (req, res) {
          ch.class_name,
          ch.subclass_name,
          ch.level AS character_level,
+         ch.class_resources_json,
+         COALESCE((ch.class_resources_json->>'level_up_pending')::boolean, false) AS level_up_pending,
          ch.character_image_url,
          ch.character_image_key,
          ch.image_status AS character_image_status,
