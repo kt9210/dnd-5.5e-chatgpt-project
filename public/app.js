@@ -2271,6 +2271,7 @@ function renderDashboard() {
     ["shops", "Shops"],
     ["quests", "Quests"],
     ["logs", "Session Logs"],
+    ["highlights", "Story Highlights"],
     ["rules", "Rules"]
   ];
 
@@ -3539,18 +3540,19 @@ function renderDashboard() {
         </div>
       `;
     }
-  } else if (state.activeTab === "logs") {
+  } else if (state.activeTab === "logs" || state.activeTab === "highlights") {
     const logs = d.session_logs || [];
     const saves = d.save_logs || [];
     const unresolvedSaves = saves.filter((s) => s.resolved === false);
-    const activeLogFilter = state.logFilterTab || "all";
+    const isHighlightsTab = state.activeTab === "highlights";
+    const activeLogFilter = isHighlightsTab ? "highlights" : (state.logFilterTab || "all");
     const logTypeMeta = (rawType) => {
       const t = String(rawType || "event").toLowerCase();
       if (t.includes("combat") || t.includes("battle") || t.includes("fight")) {
         return { key: "combat", label: "Combat", border: "rgba(239,68,68,0.55)", bg: "rgba(239,68,68,0.14)", text: "#fca5a5", dot: "#ef4444" };
       }
       if (t.includes("level") || t.includes("milestone") || t.includes("advanc")) {
-        return { key: "progression", label: rawType || "Milestone", border: "rgba(245,158,11,0.55)", bg: "rgba(245,158,11,0.14)", text: "#fcd34d", dot: "#f59e0b" };
+        return { key: "progression", label: "Milestone", border: "rgba(245,158,11,0.55)", bg: "rgba(245,158,11,0.14)", text: "#fcd34d", dot: "#f59e0b" };
       }
       if (t.includes("rest") || t.includes("camp") || t.includes("heal")) {
         return { key: "rest", label: "Rest", border: "rgba(34,197,94,0.55)", bg: "rgba(34,197,94,0.14)", text: "#86efac", dot: "#22c55e" };
@@ -3562,7 +3564,7 @@ function renderDashboard() {
     };
     const enrichedLogs = logs.map((l) => {
       const det = (l.details_json && typeof l.details_json === "object") ? l.details_json : {};
-      const isHighlight = Boolean(det.highlight || l.event_type === "level_up" || l.event_type === "milestone");
+      const isHighlight = Boolean(det.highlight);
       return { ...l, meta: logTypeMeta(l.event_type), isHighlight };
     });
     const highlightLogs = enrichedLogs.filter((l) => l.isHighlight);
@@ -3571,55 +3573,64 @@ function renderDashboard() {
       : enrichedLogs.filter((l) => activeLogFilter === "all" || l.meta.key === activeLogFilter);
     const logTabs = [
       ["all", "All", enrichedLogs.length],
-      ["highlights", "Story Highlights", highlightLogs.length],
       ["scene", "Scenes", enrichedLogs.filter((l) => l.meta.key === "scene").length],
       ["combat", "Combat", enrichedLogs.filter((l) => l.meta.key === "combat").length],
       ["progression", "Milestones", enrichedLogs.filter((l) => l.meta.key === "progression").length],
       ["rest", "Rests", enrichedLogs.filter((l) => l.meta.key === "rest").length]
     ];
-    const highlightsStripHtml = (activeLogFilter === "all" && highlightLogs.length)
-      ? `<div style="margin-bottom:12px; padding:10px 12px; border-radius:8px; border:1px solid rgba(245,158,11,0.35); background:rgba(245,158,11,0.07);">
-          <div class="row" style="justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
-            <span style="font-weight:700; font-size:0.84rem; color:#fcd34d;">Story Highlights (${highlightLogs.length})</span>
-            <button type="button" class="link-btn" style="font-size:0.78rem; color:#fcd34d;" onclick="state.logFilterTab='highlights'; render();">Open Highlights View →</button>
-          </div>
-          <div class="row" style="gap:6px; flex-wrap:wrap;">
-            ${highlightLogs.slice(0, 4).map((h) => {
-              const hDet = (h.details_json && typeof h.details_json === "object") ? h.details_json : {};
-              return `<span class="badge" style="border:1px solid rgba(245,158,11,0.45); background:rgba(15,23,42,0.75); color:#fde68a;">${esc(hDet.title || h.event_type || "Highlight")}</span>`;
-            }).join("")}
-          </div>
-        </div>`
-      : "";
-    bodyHtml = `
+    const saveCardHtml = isHighlightsTab
+      ? ""
+      : `
       <div class="card">
         <h3>Save Continuity Log (${saves.length}) <span class="badge ${unresolvedSaves.length ? "warn" : "ok"}">${unresolvedSaves.length ? `${unresolvedSaves.length} Unresolved` : "Healthy"}</span></h3>
         ${saves.map((s) => `<div style="margin-bottom:8px; padding-left:10px; border-left:3px solid ${s.save_status === "failed" && !s.resolved ? "#ef4444" : "#22c55e"};"><strong>Save ${esc(s.save_id)}</strong> — <span class="badge ${s.save_status === "failed" && !s.resolved ? "warn" : "ok"}">${esc(s.save_status)}</span>${s.resolved === false ? ' <span class="badge warn">unresolved</span>' : ""}${s.resolved_by_save_id ? ` <span class="tile-sub">(resolved by ${esc(s.resolved_by_save_id)})</span>` : ""}${s.error_summary ? `<div class="tile-sub">Error: ${esc(s.error_summary)}</div>` : ""}<div class="tile-sub">${esc(s.created_at || "")}</div></div>`).join("") || '<div class="empty">No save logs recorded yet</div>'}
-      </div>
-      <div class="card">
-        <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
-          <h3 style="margin:0;">${activeLogFilter === "highlights" ? "Story Highlights" : "Session Logs"} (${filteredLogs.length})</h3>
-          <div class="row" style="gap:6px; flex-wrap:wrap;">
+      </div>`;
+    const logHeaderControls = isHighlightsTab
+      ? `<span class="tile-sub">Campaign diary &amp; session recaps</span>`
+      : `<div class="row" style="gap:6px; flex-wrap:wrap;">
             ${logTabs.map(([k, lbl, cnt]) => {
               const active = activeLogFilter === k;
               return `<button type="button" class="subtab-btn ${active ? "active" : ""}" style="cursor:pointer;" onclick="state.logFilterTab='${k}'; render();">${esc(lbl)} <span class="badge" style="margin-left:4px;">${cnt}</span></button>`;
             }).join("")}
-          </div>
+          </div>`;
+    bodyHtml = `
+      ${saveCardHtml}
+      <div class="card">
+        <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+          <h3 style="margin:0;">${isHighlightsTab ? "Story Highlights" : "Session Logs"} (${filteredLogs.length})</h3>
+          ${logHeaderControls}
         </div>
-        ${highlightsStripHtml}
         ${filteredLogs.map((l) => {
           const m = l.meta;
           const det = (l.details_json && typeof l.details_json === "object") ? l.details_json : {};
-          const metaBits = [
-            det.in_game_day ? `Day ${det.in_game_day}` : "",
-            det.location_name || "",
-            det.hp_gain ? `+${det.hp_gain} HP` : "",
-            det.asi_summary || "",
-            Array.isArray(det.cantrips_added) && det.cantrips_added.length ? `Cantrips: ${det.cantrips_added.join(", ")}` : "",
-            Array.isArray(det.spellbook_added) && det.spellbook_added.length ? `Spells: ${det.spellbook_added.join(", ")}` : ""
-          ].filter(Boolean);
-          return `<div style="margin-bottom:10px; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.45); border-bottom:1px solid rgba(148,163,184,0.16); border-left:3px solid ${m.dot};"><div class="row" style="align-items:center; gap:8px; flex-wrap:wrap;"><span class="badge" style="border:1px solid ${m.border}; background:${m.bg}; color:${m.text};">${esc(det.title || l.event_type || m.label)}</span><span class="tile-sub" style="font-size:0.75rem;">${esc(l.created_at || "")}</span></div><div style="margin-top:6px; color:${m.text}; font-weight:500; line-height:1.55;">${esc(l.summary)}</div>${metaBits.length ? `<div class="tile-sub" style="margin-top:5px; font-size:0.78rem;">${esc(metaBits.join(" · "))}</div>` : ""}</div>`;
-        }).join("") || '<div class="empty">No session logs in this filter yet</div>'}
+          const isLevelUp = l.event_type === "level_up";
+          const metaBits = isLevelUp
+            ? [
+                det.in_game_day ? `Day ${det.in_game_day}` : "",
+                det.location_name || "",
+                det.hp_gain ? `+${det.hp_gain} HP` : "",
+                det.asi_summary || ""
+              ].filter(Boolean)
+            : [
+                det.session ? `Session ${det.session}` : "",
+                det.in_game_day ? `Day ${det.in_game_day}` : "",
+                det.location_name || ""
+              ].filter(Boolean);
+          const badgeText = isLevelUp
+            ? `Milestone · Lv.${det.to_level || det.level || ""}`
+            : (det.title || l.event_type || m.label);
+          const paragraphs = String(l.summary || "")
+            .split(/\n{2,}/)
+            .map((p) => p.trim())
+            .filter(Boolean);
+          const bodyTextHtml = isHighlightsTab
+            ? paragraphs.map((p) => `<p style="margin:8px 0 0; color:#e2e8f0; line-height:1.68; font-size:0.94rem;">${esc(p)}</p>`).join("")
+            : `<div style="margin-top:6px; color:${m.text}; font-weight:500; line-height:1.55;">${esc(l.summary)}</div>`;
+          const cardStyle = isHighlightsTab
+            ? "margin-bottom:14px; padding:14px 16px; border-radius:10px; background:rgba(15,23,42,0.72); border:1px solid rgba(245,158,11,0.28); border-left:4px solid #f59e0b;"
+            : `margin-bottom:10px; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.45); border-bottom:1px solid rgba(148,163,184,0.16); border-left:3px solid ${m.dot};`;
+          return `<div style="${cardStyle}"><div class="row" style="align-items:center; gap:8px; flex-wrap:wrap;"><span class="badge" style="border:1px solid ${m.border}; background:${m.bg}; color:${m.text};">${esc(badgeText)}</span>${metaBits.length ? `<span class="tile-sub" style="font-size:0.78rem;">${esc(metaBits.join(" · "))}</span>` : ""}<span class="tile-sub" style="font-size:0.75rem; margin-left:auto;">${esc(l.created_at || "")}</span></div>${bodyTextHtml}</div>`;
+        }).join("") || `<div class="empty">${isHighlightsTab ? "No story highlights recorded yet" : "No session logs in this filter yet"}</div>`}
       </div>
     `;
   } else if (state.activeTab === "rules") {
@@ -4752,9 +4763,9 @@ async function commitLevelUpWizard(campaignId) {
       body: JSON.stringify({
         source: "dm",
         event_type: "level_up",
-        summary: `Story Log — Level ${nextLevel} Milestone: ${ch.character_name || "PC"} (${[ch.subclass_name, ch.class_name].filter(Boolean).join(" ") || "Adventurer"}) advanced from Lv.${curLevel} to Lv.${nextLevel} on Day ${d.world_state?.in_game_day || 1} at ${d.world_state?.current_location_name || "current location"}. HP increased by +${hpGain} (${hpMethod === "roll" ? "rolled" : "average"}, ${baseMaxHp} -> ${nextMaxHp} max HP). Advancement choice: ${asiSummaryLabel}. Cantrips learned: ${selectedCantrips.length ? selectedCantrips.join(", ") : "none"}. Spells added to spellbook: ${extraSpells.length ? extraSpells.join(", ") : "none"}.`,
+        summary: `Milestone — Level ${nextLevel}: ${ch.character_name || "PC"} advanced from Lv.${curLevel} to Lv.${nextLevel} (+${hpGain} HP, ${asiSummaryLabel}).`,
         details_json: {
-          title: `Leveled up to Level ${nextLevel}`,
+          title: `Milestone · Lv.${nextLevel}`,
           from_level: curLevel,
           to_level: nextLevel,
           in_game_day: d.world_state?.in_game_day ?? null,
@@ -4765,7 +4776,8 @@ async function commitLevelUpWizard(campaignId) {
           max_hp_after: nextMaxHp,
           asi_summary: asiSummaryLabel,
           cantrips_added: selectedCantrips,
-          spellbook_added: extraSpells
+          spellbook_added: extraSpells,
+          highlight: false
         }
       })
     }).catch(() => {});
