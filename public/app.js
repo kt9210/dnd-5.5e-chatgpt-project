@@ -2311,9 +2311,95 @@ function renderDashboard() {
       ? conditions.map((cd) => typeof cd === "string" ? cd : cd?.name || "Condition").join(", ")
       : "None";
 
+    const simPreview = state.levelUpSimPreview || null;
+    const simLevel = simPreview ? simPreview.newLevel : (ch.level || 1);
+    const simMaxHp = simPreview ? simPreview.newMaxHp : (ch.max_hp ?? 0);
+    const simCurrentHp = simPreview ? simPreview.newCurrentHp : (ch.current_hp ?? 0);
+    const simSlotsObj = simPreview ? simPreview.newSpellSlots : slotsObj;
+    const activeSlotEntries = Object.entries(simSlotsObj || {})
+      .map(([k, v]) => {
+        const lvlMatch = String(k).match(/(\d+)/);
+        const shortLabel = lvlMatch ? `L${lvlMatch[1]}` : String(k).replace(/_/g, " ");
+        let cur = 0;
+        let max = 0;
+        if (v && typeof v === "object") {
+          max = Math.max(0, Number(v.max ?? v.total ?? v.current ?? v.remaining ?? 0));
+          cur = Math.max(0, Math.min(max, Number(v.current ?? v.remaining ?? v.left ?? max)));
+        } else {
+          max = Math.max(0, Number(v) || 0);
+          cur = max;
+        }
+        if (max <= 0) return "";
+        const pips = Array.from({ length: max }, (_, idx) => {
+          const filled = idx < cur;
+          return `<span style="width:7px; height:7px; border-radius:999px; display:inline-block; border:1px solid ${filled ? "#7dd3fc" : "rgba(148,163,184,0.35)"}; background:${filled ? "#38bdf8" : "transparent"}; box-shadow:${filled ? "0 0 5px rgba(56,189,248,0.55)" : "none"};"></span>`;
+        }).join("");
+        return `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid rgba(125,211,252,0.28); background:rgba(15,23,42,0.65); font-size:0.78rem; line-height:1.2; vertical-align:middle;"><strong style="color:#e2e8f0;">${esc(shortLabel)}</strong><span style="display:inline-flex; align-items:center; gap:3px;">${pips}</span></span>`;
+      })
+      .filter(Boolean);
+    const activeSlotSummaryHtml = activeSlotEntries.length ? activeSlotEntries.join(" ") : slotSummaryHtml;
+    const levelUpBannerHtml = state.levelUpBannerVisible
+      ? `<div class="card" style="border:1px solid rgba(245,158,11,0.6); background:rgba(245,158,11,0.12); margin-bottom:12px;">
+          <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+            <div>
+              <strong style="color:#fcd34d;">Level Up Available — Lv.${esc(ch.level || 3)} → Lv.${esc((ch.level || 3) + 1)}</strong>
+              <div class="tile-sub" style="margin-top:2px;">Milestone advancement ready for ${esc(ch.character_name || "your PC")}: +6 Max HP (d6+CON), 4/3 spell slots, +1 cantrip, +2 spellbook spells, 1 ASI/Feat.</div>
+            </div>
+            <div class="row" style="gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn primary" style="cursor:pointer;" onclick="state.levelUpModalOpen=true; render();">Review Level-Up</button>
+              <button type="button" class="btn" style="cursor:pointer;" onclick="state.levelUpBannerVisible=false; state.levelUpSimPreview=null; render();">Reset</button>
+            </div>
+          </div>
+        </div>`
+      : "";
+    const levelUpModalHtml = state.levelUpModalOpen
+      ? `<div class="card" style="border:1px solid rgba(245,158,11,0.75); background:rgba(15,23,42,0.96); margin-bottom:12px;">
+          <div class="row" style="align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px;">
+            <h3 style="margin:0; color:#fcd34d;">Level-Up Simulation — ${esc(ch.character_name || "PC")} (Lv.${esc(ch.level || 3)} → Lv.${esc((ch.level || 3) + 1)})</h3>
+            <button type="button" class="btn" style="cursor:pointer;" onclick="state.levelUpModalOpen=false; render();">Close</button>
+          </div>
+          <div class="tile-sub" style="margin-bottom:10px;">Preview-only simulation (does not write to PostgreSQL).</div>
+          <div class="row" style="gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+            <label class="tile-sub">HP Method:
+              <select id="simHpMethod" onchange="state.levelUpHpMethod=this.value;" style="margin-left:4px;">
+                <option value="avg" ${(state.levelUpHpMethod || "avg") === "avg" ? "selected" : ""}>Fixed Average (+6 HP)</option>
+                <option value="roll" ${state.levelUpHpMethod === "roll" ? "selected" : ""}>Roll d6 + CON (+5–8 HP)</option>
+              </select>
+            </label>
+            <label class="tile-sub">ASI / Feat:
+              <select id="simAsiChoice" onchange="state.levelUpAsiChoice=this.value;" style="margin-left:4px;">
+                <option value="int_plus_2" ${(state.levelUpAsiChoice || "int_plus_2") === "int_plus_2" ? "selected" : ""}>+2 Intelligence (16 → 18)</option>
+                <option value="war_caster" ${state.levelUpAsiChoice === "war_caster" ? "selected" : ""}>Feat: War Caster (5.5e)</option>
+                <option value="fey_touched" ${state.levelUpAsiChoice === "fey_touched" ? "selected" : ""}>Feat: Fey-Touched (+1 INT)</option>
+              </select>
+            </label>
+          </div>
+          <div class="row" style="gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn primary" style="cursor:pointer;" onclick="
+              const baseLvl = Number(${Number(ch.level || 3)});
+              const baseMaxHp = Number(${Number(ch.max_hp || 20)});
+              const baseCurHp = Number(${Number(ch.current_hp || 18)});
+              const method = state.levelUpHpMethod || 'avg';
+              const hpGain = method === 'roll' ? (Math.floor(Math.random() * 3) + 6) : 6;
+              state.levelUpSimPreview = {
+                newLevel: baseLvl + 1,
+                newMaxHp: baseMaxHp + hpGain,
+                newCurrentHp: Math.min(baseMaxHp + hpGain, baseCurHp + hpGain),
+                newSpellSlots: { level_1: 4, level_2: 3 },
+                asi: state.levelUpAsiChoice || 'int_plus_2',
+                hpGain
+              };
+              state.levelUpModalOpen=false;
+              render();
+            ">Apply Preview in UI</button>
+            <button type="button" class="btn" style="cursor:pointer;" onclick="state.levelUpSimPreview=null; state.levelUpBannerVisible=false; state.levelUpModalOpen=false; render();">Clear Simulation</button>
+          </div>
+        </div>`
+      : "";
+
     bodyHtml = `
       <div class="card">
-        <div class="row" style="align-items:center; justify-content:space-between; gap:12px;">
+        <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
           <div style="font-weight:700;">
             Day ${esc(ws.in_game_day || 1)} - ${
               (curLocObj?.id || ws.current_location_id)
@@ -2321,15 +2407,18 @@ function renderDashboard() {
                 : `<button type="button" class="link-btn" onclick="state.activeTab='locations'; render();">${esc(ws.current_location_name || "Unknown")}</button>`
             } - ${esc(ws.weather || "Clear")}
           </div>
+          <button type="button" class="btn" style="cursor:pointer;" onclick="state.levelUpBannerVisible=!state.levelUpBannerVisible; render();">${state.levelUpBannerVisible ? "Hide Level-Up Sim" : "Simulate Level-Up"}</button>
         </div>
       </div>
+      ${levelUpBannerHtml}
+      ${levelUpModalHtml}
       <button type="button" class="card" style="display:block; width:100%; text-align:left; cursor:pointer;" onclick="state.activeTab='character'; render();">
         <div class="row" style="align-items:flex-start; gap:14px;">
           ${renderArtThumb(ch.character_image_url, ch.character_name || "PC", "pc", "lg", ch.character_image_key || "")}
           <div style="min-width:0; flex:1;">
-            <h3 style="margin:0;">${esc(ch.character_name || "Unnamed Adventurer")} - ${esc([ch.subclass_name, ch.class_name].filter(Boolean).join(" ") || "Adventurer")} - Lv.${esc(ch.level || 1)} <span class="badge">${esc(c.status || "active")}</span> ${c.is_locked ? '<span class="badge ok">Locked</span>' : '<span class="badge warn">Draft</span>'}</h3>
+            <h3 style="margin:0;">${esc(ch.character_name || "Unnamed Adventurer")} - ${esc([ch.subclass_name, ch.class_name].filter(Boolean).join(" ") || "Adventurer")} - Lv.${esc(simLevel)} ${simPreview ? '<span class="badge warn">Simulated Preview</span>' : ""} <span class="badge">${esc(c.status || "active")}</span> ${c.is_locked ? '<span class="badge ok">Locked</span>' : '<span class="badge warn">Draft</span>'}</h3>
             <div style="margin-top:8px;">
-              HP <strong>${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)}</strong> (Temp ${esc(ch.temp_hp ?? 0)}) · Spell Slots: ${slotSummaryHtml}${conditions.length ? ` · Conditions: <span class="badge warn">${esc(condSummary)}</span>` : ""}
+              HP <strong>${esc(simCurrentHp)}/${esc(simMaxHp)}</strong> (Temp ${esc(ch.temp_hp ?? 0)}) · Spell Slots: ${activeSlotSummaryHtml}${conditions.length ? ` · Conditions: <span class="badge warn">${esc(condSummary)}</span>` : ""}
             </div>
             <div class="tile-sub" style="margin-top:4px;">
               <strong style="color:#d4a017;">${esc(totalGp.toFixed(0))} GP</strong> · <strong style="color:#94a3b8;">${esc(totalSp)} SP</strong> · <strong style="color:#b45309;">${esc(totalCp)} CP</strong>

@@ -83,6 +83,17 @@ function compute55eSpellSlots(level, className) {
     return { pact_slots: slots, pact_slot_level: slotLevel };
   }
   if (isFullCaster) {
+    if (lvl >= 20) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 3, level_6: 2, level_7: 2, level_8: 1, level_9: 1 };
+    if (lvl >= 19) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 3, level_6: 2, level_7: 1, level_8: 1, level_9: 1 };
+    if (lvl >= 18) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 3, level_6: 1, level_7: 1, level_8: 1, level_9: 1 };
+    if (lvl >= 17) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 2, level_6: 1, level_7: 1, level_8: 1, level_9: 1 };
+    if (lvl >= 15) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 2, level_6: 1, level_7: 1, level_8: 1 };
+    if (lvl >= 13) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 2, level_6: 1, level_7: 1 };
+    if (lvl >= 11) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 2, level_6: 1 };
+    if (lvl >= 9) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 1 };
+    if (lvl >= 7) return { level_1: 4, level_2: 3, level_3: 3, level_4: 1 };
+    if (lvl >= 5) return { level_1: 4, level_2: 3, level_3: 2 };
+    if (lvl >= 4) return { level_1: 4, level_2: 3 };
     if (lvl >= 3) return { level_1: 4, level_2: 2 };
     if (lvl === 2) return { level_1: 3 };
     return { level_1: 2 };
