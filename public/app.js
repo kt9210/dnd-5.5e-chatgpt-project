@@ -4201,12 +4201,12 @@ function renderDashboard() {
       const sb = Number(db.session);
       const hasSa = Number.isFinite(sa) && sa > 0;
       const hasSb = Number.isFinite(sb) && sb > 0;
-      if (hasSa && hasSb && sa !== sb) return sa - sb;
+      if (hasSa && hasSb && sa !== sb) return sb - sa;
       if (hasSa !== hasSb) return hasSa ? -1 : 1;
       const dayA = Number(da.in_game_day);
       const dayB = Number(db.in_game_day);
-      if (Number.isFinite(dayA) && Number.isFinite(dayB) && dayA !== dayB) return dayA - dayB;
-      return String(a.created_at || "").localeCompare(String(b.created_at || ""));
+      if (Number.isFinite(dayA) && Number.isFinite(dayB) && dayA !== dayB) return dayB - dayA;
+      return String(b.created_at || "").localeCompare(String(a.created_at || ""));
     };
     const diaryLogs = logs
       .filter((l) => String(l.event_type || "").toLowerCase() === "diary")
