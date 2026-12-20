@@ -72,11 +72,15 @@ function compute55eMaxHp({ startingLevel, level, className, conScore, explicitMa
   return Math.max(1, (hitDie + conMod) + ((effLevel - 1) * Math.max(1, perExtraLevel)));
 }
 
-function compute55eSpellSlots(level, className) {
+function compute55eSpellSlots(level, className, subclassName = "") {
   const lvl = Math.max(1, Number(level) || 1);
   const cls = (className || "").toLowerCase();
+  const sub = (subclassName || "").toLowerCase();
   const isFullCaster = ["bard", "cleric", "druid", "sorcerer", "wizard"].some((k) => cls.includes(k));
   const isHalfCaster = ["paladin", "ranger", "artificer"].some((k) => cls.includes(k));
+  const isThirdCaster =
+    (cls.includes("fighter") && sub.includes("eldritch knight")) ||
+    (cls.includes("rogue") && sub.includes("arcane trickster"));
   if (cls.includes("warlock")) {
     const slots = lvl >= 17 ? 4 : (lvl >= 11 ? 3 : (lvl >= 2 ? 2 : 1));
     const slotLevel = lvl >= 9 ? 5 : (lvl >= 7 ? 4 : (lvl >= 5 ? 3 : (lvl >= 3 ? 2 : 1)));
@@ -105,6 +109,14 @@ function compute55eSpellSlots(level, className) {
     if (lvl >= 9) return { level_1: 4, level_2: 3, level_3: lvl >= 11 ? 3 : 2 };
     if (lvl >= 5) return { level_1: 4, level_2: lvl >= 7 ? 3 : 2 };
     return { level_1: lvl >= 3 ? 3 : 2 };
+  }
+  if (isThirdCaster && lvl >= 3) {
+    if (lvl >= 19) return { level_1: 4, level_2: 3, level_3: 3, level_4: 1 };
+    if (lvl >= 16) return { level_1: 4, level_2: 3, level_3: 3 };
+    if (lvl >= 13) return { level_1: 4, level_2: 3, level_3: 2 };
+    if (lvl >= 10) return { level_1: 4, level_2: 3 };
+    if (lvl >= 7) return { level_1: 4, level_2: 2 };
+    return { level_1: lvl >= 4 ? 3 : 2 };
   }
   return {};
 }
@@ -355,10 +367,10 @@ export default async function (req, res) {
   const computedSpellSlots = body.spell_slots_json !== undefined
     ? body.spell_slots_json
     : (leveledUp
-      ? compute55eSpellSlots(nextLevel, className)
+      ? compute55eSpellSlots(nextLevel, className, subclassName)
       : (existing?.spell_slots_json && Object.keys(existing.spell_slots_json).length
         ? existing.spell_slots_json
-        : compute55eSpellSlots(nextLevel, className)));
+        : compute55eSpellSlots(nextLevel, className, subclassName)));
 
   const { rows: savedRows } = await db.query(
     `INSERT INTO characters (
