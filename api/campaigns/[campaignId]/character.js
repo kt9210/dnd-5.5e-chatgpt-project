@@ -143,7 +143,7 @@ export default async function (req, res) {
   const existing = existingCharRows[0] || null;
   const isLocked = Boolean(campaign.is_locked) || Boolean(campaign.scene_1_launched) || Boolean(existing?.is_locked);
 
-  if (isLocked && body.enforce_build_lock !== false) {
+  if (isLocked && body.enforce_build_lock !== false && body.is_level_up !== true) {
     const buildKeys = [
       "species_or_lineage",
       "class_name",
