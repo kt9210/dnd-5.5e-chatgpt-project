@@ -2376,8 +2376,7 @@ function renderDashboard() {
       ["armor", "Armor"],
       ["consumable", "Consumables"],
       ["spell_component", "Spell Components"],
-      ["quest_item", "Quest Items"],
-      ["currency", "Currency"]
+      ["quest_item", "Quest Items"]
     ];
     const normalizeInvCat = (catRaw) => {
       const cat = String(catRaw || "adventuring gear").toLowerCase().trim();
