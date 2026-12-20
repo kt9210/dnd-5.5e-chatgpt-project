@@ -2450,16 +2450,24 @@ function renderDashboard() {
           <h3 style="margin:0 0 10px; font-size:0.95rem;">Spell Slots</h3>
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:8px;">
             ${slotRows.map((sl) => {
+              const lvlNum = Number((sl.label.match(/(\d+)/) || [])[1] || 0);
+              const prepAtLevel = (Array.isArray(res.prepared_spells) ? res.prepared_spells : []).filter((name) => {
+                const k = String(name || "").toLowerCase();
+                if (lvlNum === 1) return ["shield", "magic missile", "detect magic", "comprehend languages", "feather fall"].includes(k);
+                if (lvlNum === 2) return ["misty step", "scorching ray"].includes(k);
+                return false;
+              }).length;
               const pips = Array.from({ length: sl.max }, (_, idx) => {
                 const filled = idx < sl.cur;
                 return `<span style="width:12px; height:12px; border-radius:999px; display:inline-block; border:1.5px solid ${filled ? "#7dd3fc" : "rgba(148,163,184,0.35)"}; background:${filled ? "radial-gradient(circle at 35% 35%, #e0f2fe, #38bdf8 65%, #0284c7)" : "transparent"}; box-shadow:${filled ? "0 0 8px rgba(56,189,248,0.45)" : "none"};"></span>`;
               }).join("");
               return `
                 <div style="padding:8px 10px; border-radius:8px; border:1px solid rgba(125,211,252,0.22); background:rgba(15,23,42,0.55);">
-                  <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:6px;">
+                  <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:4px;">
                     <span style="font-weight:700; font-size:0.82rem; color:#e2e8f0;">${esc(sl.label)}</span>
                     <span class="tile-sub" style="font-size:0.76rem;">${sl.cur}/${sl.max}</span>
                   </div>
+                  <div class="tile-sub" style="font-size:0.71rem; margin-bottom:6px; color:#93c5fd;">${sl.max} slot${sl.max === 1 ? "" : "s"} max${prepAtLevel ? ` · ${prepAtLevel} prepped` : ""}</div>
                   <div class="row" style="gap:6px; align-items:center; flex-wrap:wrap;">${pips}</div>
                 </div>
               `;
@@ -2509,23 +2517,23 @@ function renderDashboard() {
         const filteredSpells = spellRecords.filter((sp) => {
           if (activeSpellFilter === "cantrips") return sp.levelNum === 0;
           if (activeSpellFilter.startsWith("level_")) return sp.levelNum === Number(activeSpellFilter.slice(6));
-          if (activeSpellFilter === "prepared") return sp.isPrepared && !sp.isCantrip;
-          if (activeSpellFilter === "spellbook") return sp.inBook;
+          if (activeSpellFilter === "prepared") return sp.isPrepared;
           return true;
         });
+        const preparedCount = spellRecords.filter((s) => s.isPrepared).length;
         const spellTabs = [
           ["all", "All", spellRecords.length],
+          ["prepared", "Prepared", preparedCount],
           ...distinctLevels.map((lvl) => [
             lvl === 0 ? "cantrips" : `level_${lvl}`,
             lvl === 0 ? "Cantrips" : `Level ${lvl}`,
             spellRecords.filter((s) => s.levelNum === lvl).length
-          ]),
-          ["prepared", "Prepared", spellRecords.filter((s) => s.isPrepared && !s.isCantrip).length],
-          ["spellbook", "Spellbook", spellRecords.filter((s) => s.inBook).length]
+          ])
         ];
         const spellMod = fmtMod(ch.int_score ?? ch.base_int ?? 10);
         const spellSaveDc = 8 + Number(ch.proficiency_bonus || 2) + Math.floor((Number(ch.int_score ?? ch.base_int ?? 10) - 10) / 2);
         const spellAttack = Number(ch.proficiency_bonus || 2) + Math.floor((Number(ch.int_score ?? ch.base_int ?? 10) - 10) / 2);
+        const preparedSpellsList = spellRecords.filter((sp) => sp.isPrepared);
         const groupedSpells = Array.from(
           filteredSpells.reduce((acc, sp) => {
             const key = sp.levelNum;
@@ -2550,7 +2558,24 @@ function renderDashboard() {
                 return `<button type="button" class="subtab-btn ${active ? "active" : ""}" style="cursor:pointer;" onclick="state.spellFilterTab='${k}'; render();">${esc(lbl)} <span class="badge" style="margin-left:4px;">${cnt}</span></button>`;
               }).join("")}
             </div>
-            ${groupedSpells.length
+            ${(activeSpellFilter === "all" || activeSpellFilter === "prepared") ? `
+              <div style="margin-bottom:12px; padding:10px 12px; border-radius:8px; border:1px solid rgba(34,197,94,0.32); background:rgba(20,83,45,0.18);">
+                <div class="tile-sub" style="font-weight:700; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.07em; color:#86efac; margin-bottom:6px;">Prepared Spells <span class="badge ok" style="margin-left:4px;">${preparedSpellsList.length}</span></div>
+                ${preparedSpellsList.length
+                  ? preparedSpellsList.map((sp) => `
+                    <div style="margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid rgba(134,239,172,0.14);">
+                      <div class="row" style="align-items:center; gap:6px; flex-wrap:wrap;">
+                        <strong>${esc(sp.name)}</strong>
+                        <span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);">${esc(sp.levelLabel)}</span>
+                        <span class="badge">${esc(sp.schoolLabel)}</span>
+                      </div>
+                      <div class="tile-sub" style="margin-top:2px;">${esc(sp.summary)}</div>
+                    </div>
+                  `).join("")
+                  : '<div class="empty">No prepared spells recorded</div>'}
+              </div>
+            ` : ""}
+            ${activeSpellFilter === "prepared" ? "" : (groupedSpells.length
               ? groupedSpells.map((grp) => `
                 <div style="margin-bottom:10px;">
                   <div class="tile-sub" style="font-weight:700; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.07em; color:#c4b5fd; margin-bottom:5px; padding-bottom:3px; border-bottom:1px solid rgba(168,85,247,0.28);">${esc(grp.label)} <span class="badge" style="margin-left:4px;">${grp.items.length}</span></div>
@@ -2568,7 +2593,7 @@ function renderDashboard() {
                   `).join("")}
                 </div>
               `).join("")
-              : '<div class="empty">No spells in this filter yet</div>'}
+              : '<div class="empty">No spells in this filter yet</div>')}
           </div>
         `;
       })()}
