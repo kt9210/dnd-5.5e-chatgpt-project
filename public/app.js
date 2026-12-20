@@ -2270,9 +2270,8 @@ function renderDashboard() {
     ["npcs", "NPCs"],
     ["shops", "Shops"],
     ["quests", "Quests"],
-    ["logs", "Session Logs"],
     ["highlights", "Story Diary"],
-    ["rules", "Rules"]
+    ["logs", "Session Logs"]
   ];
 
   let bodyHtml = "";
@@ -3562,14 +3561,14 @@ function renderDashboard() {
       }
       return { key: "other", label: rawType || "Event", border: "rgba(148,163,184,0.42)", bg: "rgba(148,163,184,0.12)", text: "#cbd5e1", dot: "#94a3b8" };
     };
-    const enrichedLogs = logs.map((l) => {
-      const det = (l.details_json && typeof l.details_json === "object") ? l.details_json : {};
-      const isHighlight = Boolean(det.highlight) && l.event_type !== "level_up";
-      return { ...l, meta: logTypeMeta(l.event_type), isHighlight };
-    });
-    const highlightLogs = enrichedLogs.filter((l) => l.isHighlight);
-    const filteredLogs = activeLogFilter === "highlights"
-      ? highlightLogs
+    const diaryLogs = logs.filter((l) => String(l.event_type || "").toLowerCase() === "diary");
+    const sessionMinorLogs = logs.filter((l) => String(l.event_type || "").toLowerCase() !== "diary");
+    const enrichedLogs = (isHighlightsTab ? diaryLogs : sessionMinorLogs).map((l) => ({
+      ...l,
+      meta: logTypeMeta(l.event_type)
+    }));
+    const filteredLogs = isHighlightsTab
+      ? enrichedLogs
       : enrichedLogs.filter((l) => activeLogFilter === "all" || l.meta.key === activeLogFilter);
     const logTabs = [
       ["all", "All", enrichedLogs.length],
@@ -3578,12 +3577,34 @@ function renderDashboard() {
       ["progression", "Milestones", enrichedLogs.filter((l) => l.meta.key === "progression").length],
       ["rest", "Rests", enrichedLogs.filter((l) => l.meta.key === "rest").length]
     ];
+    const formatCombatMode = (v) => v === "tactical" ? "Tactical" : "Narrative";
+    const formatProgressionMode = (v) => v === "xp" ? "XP" : "Milestone";
+    const formatDiceRollMode = (v) => v === "dm_rolls" ? "DM Rolls" : "Player Rolls";
+    const rulesChips = [
+      `Combat: ${formatCombatMode(ws.combat_mode || "narrative")}`,
+      `Advancement: ${formatProgressionMode(ws.progression_mode || "milestone")}`,
+      `Dice: ${formatDiceRollMode(ws.dice_roll_mode || "player_rolls")}`,
+      `Start Lv.${ch.starting_level ?? ch.level ?? 1}`,
+      `Ammo/Comp: ${ws.abstract_ammo_and_minor_components === false ? "Tracked" : "Abstract"}`,
+      `Encumbrance: ${ws.track_encumbrance ? "On" : "Off"}`,
+      `Junk: ${ws.track_everyday_junk ? "On" : "Off"}`
+    ];
     const saveCardHtml = isHighlightsTab
       ? ""
       : `
-      <div class="card">
-        <h3>Save Continuity Log (${saves.length}) <span class="badge ${unresolvedSaves.length ? "warn" : "ok"}">${unresolvedSaves.length ? `${unresolvedSaves.length} Unresolved` : "Healthy"}</span></h3>
-        ${saves.map((s) => `<div style="margin-bottom:8px; padding-left:10px; border-left:3px solid ${s.save_status === "failed" && !s.resolved ? "#ef4444" : "#22c55e"};"><strong>Save ${esc(s.save_id)}</strong> — <span class="badge ${s.save_status === "failed" && !s.resolved ? "warn" : "ok"}">${esc(s.save_status)}</span>${s.resolved === false ? ' <span class="badge warn">unresolved</span>' : ""}${s.resolved_by_save_id ? ` <span class="tile-sub">(resolved by ${esc(s.resolved_by_save_id)})</span>` : ""}${s.error_summary ? `<div class="tile-sub">Error: ${esc(s.error_summary)}</div>` : ""}<div class="tile-sub">${esc(s.created_at || "")}</div></div>`).join("") || '<div class="empty">No save logs recorded yet</div>'}
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:12px; margin-bottom:12px;">
+        <div class="card" style="margin:0;">
+          <h3>Save Continuity Log (${saves.length}) <span class="badge ${unresolvedSaves.length ? "warn" : "ok"}">${unresolvedSaves.length ? `${unresolvedSaves.length} Unresolved` : "Healthy"}</span></h3>
+          ${saves.map((s) => `<div style="margin-bottom:8px; padding-left:10px; border-left:3px solid ${s.save_status === "failed" && !s.resolved ? "#ef4444" : "#22c55e"};"><strong>Save ${esc(s.save_id)}</strong> — <span class="badge ${s.save_status === "failed" && !s.resolved ? "warn" : "ok"}">${esc(s.save_status)}</span>${s.resolved === false ? ' <span class="badge warn">unresolved</span>' : ""}${s.resolved_by_save_id ? ` <span class="tile-sub">(resolved by ${esc(s.resolved_by_save_id)})</span>` : ""}${s.error_summary ? `<div class="tile-sub">Error: ${esc(s.error_summary)}</div>` : ""}<div class="tile-sub">${esc(s.created_at || "")}</div></div>`).join("") || '<div class="empty">No save logs recorded yet</div>'}
+        </div>
+        <div class="card" style="margin:0;">
+          <h3>Rules &amp; Setup</h3>
+          <div class="tile-sub" style="margin-bottom:8px;"><strong>${esc(c.campaign_name || "Campaign")}</strong> · ${esc(c.setting_name || "Unset")}</div>
+          <div class="row" style="gap:6px; flex-wrap:wrap;">
+            ${rulesChips.map((chip) => `<span class="badge" style="font-size:0.74rem;">${esc(chip)}</span>`).join("")}
+          </div>
+          ${c.adventure_path_title ? `<div class="tile-sub" style="margin-top:8px;">Path: ${esc(c.adventure_path_title)}</div>` : ""}
+        </div>
       </div>`;
     const logHeaderControls = isHighlightsTab
       ? `<span class="tile-sub">Full story rewind &amp; campaign diary</span>`
