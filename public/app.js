@@ -2287,15 +2287,26 @@ function renderDashboard() {
     const slotsObj = (ch.spell_slots_json && typeof ch.spell_slots_json === "object") ? ch.spell_slots_json : {};
     const slotEntries = Object.entries(slotsObj)
       .map(([k, v]) => {
+        const lvlMatch = String(k).match(/(\d+)/);
+        const shortLabel = lvlMatch ? `L${lvlMatch[1]}` : String(k).replace(/_/g, " ");
+        let cur = 0;
+        let max = 0;
         if (v && typeof v === "object") {
-          const cur = v.current ?? v.remaining ?? v.left ?? 0;
-          const max = v.max ?? v.total ?? cur;
-          return `${k}:${cur}/${max}`;
+          max = Math.max(0, Number(v.max ?? v.total ?? v.current ?? v.remaining ?? 0));
+          cur = Math.max(0, Math.min(max, Number(v.current ?? v.remaining ?? v.left ?? max)));
+        } else {
+          max = Math.max(0, Number(v) || 0);
+          cur = max;
         }
-        return Number(v) > 0 ? `${k}:${v}` : "";
+        if (max <= 0) return "";
+        const pips = Array.from({ length: max }, (_, idx) => {
+          const filled = idx < cur;
+          return `<span style="width:7px; height:7px; border-radius:999px; display:inline-block; border:1px solid ${filled ? "#7dd3fc" : "rgba(148,163,184,0.35)"}; background:${filled ? "#38bdf8" : "transparent"}; box-shadow:${filled ? "0 0 5px rgba(56,189,248,0.55)" : "none"};"></span>`;
+        }).join("");
+        return `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid rgba(125,211,252,0.28); background:rgba(15,23,42,0.65); font-size:0.78rem; line-height:1.2; vertical-align:middle;"><strong style="color:#e2e8f0;">${esc(shortLabel)}</strong><span style="display:inline-flex; align-items:center; gap:3px;">${pips}</span></span>`;
       })
       .filter(Boolean);
-    const slotSummary = slotEntries.length ? slotEntries.join(", ") : "None";
+    const slotSummaryHtml = slotEntries.length ? slotEntries.join(" ") : "<strong>None</strong>";
     const condSummary = conditions.length
       ? conditions.map((cd) => typeof cd === "string" ? cd : cd?.name || "Condition").join(", ")
       : "None";
@@ -2318,7 +2329,7 @@ function renderDashboard() {
           <div style="min-width:0; flex:1;">
             <h3 style="margin:0;">${esc(ch.character_name || "Unnamed Adventurer")} - ${esc([ch.subclass_name, ch.class_name].filter(Boolean).join(" ") || "Adventurer")} - Lv.${esc(ch.level || 1)} <span class="badge">${esc(c.status || "active")}</span> ${c.is_locked ? '<span class="badge ok">Locked</span>' : '<span class="badge warn">Draft</span>'}</h3>
             <div style="margin-top:8px;">
-              HP <strong>${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)}</strong> (Temp ${esc(ch.temp_hp ?? 0)}) · Spell Slots: <strong>${esc(slotSummary)}</strong>${conditions.length ? ` · Conditions: <span class="badge warn">${esc(condSummary)}</span>` : ""}
+              HP <strong>${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)}</strong> (Temp ${esc(ch.temp_hp ?? 0)}) · Spell Slots: ${slotSummaryHtml}${conditions.length ? ` · Conditions: <span class="badge warn">${esc(condSummary)}</span>` : ""}
             </div>
             <div class="tile-sub" style="margin-top:4px;">
               <strong style="color:#d4a017;">${esc(totalGp.toFixed(0))} GP</strong> · <strong style="color:#94a3b8;">${esc(totalSp)} SP</strong> · <strong style="color:#b45309;">${esc(totalCp)} CP</strong> (No Coin Weight)
