@@ -5899,6 +5899,17 @@ function renderSpellPickerWindow() {
     .filter(Boolean);
   const combinedPool = Array.from(new Set([...(key ? poolByClass[key] : []), ...catalogExtra]));
   const eligibleToAdd = combinedPool.filter((nm) => !recordedSet.has(nm.toLowerCase()) && isAllowed(nm));
+  const cantripCap = Number.isFinite(Number(res.cantrips_max)) && Number(res.cantrips_max) >= 0
+    ? Number(res.cantrips_max)
+    : (subL.includes("eldritch knight") ? (charLevel >= 10 ? 3 : (charLevel >= 3 ? 2 : 0)) : 0);
+  const cantripLowerSet = new Set(cantrips.map((s) => String(s || "").trim().toLowerCase()));
+  const cantripRegex = /\b(ray of frost|prestidigitation|mage hand|minor illusion|fire bolt|shocking grasp|booming blade|green-flame blade|sacred flame|guidance|resistance|mending|druidcraft|vicious mockery|eldritch blast)\b/i;
+  const isCantripSpell = (nm) => {
+    const low = String(nm || "").trim().toLowerCase();
+    return cantripLowerSet.has(low) || cantripRegex.test(low);
+  };
+  const canAddCantrip = cantripCap <= 0 || cantrips.length < cantripCap;
+  const canAddLeveledKnown = knownMax <= 0 || known.length < knownMax;
   if (typeof window !== "undefined") {
     window.__addClassSpell = async (nm) => {
       const target = String(nm || "").trim();
@@ -5906,19 +5917,43 @@ function renderSpellPickerWindow() {
       const cur = (state.detail?.character?.class_resources_json && typeof state.detail.character.class_resources_json === "object")
         ? state.detail.character.class_resources_json
         : {};
-      const isCant = /\b(ray of frost|prestidigitation|mage hand|minor illusion|fire bolt|shocking grasp|booming blade|sacred flame|guidance|resistance|mending|druidcraft|vicious mockery|eldritch blast)\b/i.test(target);
+      const isCant = isCantripSpell(target);
+      const curCantrips = Array.isArray(cur.cantrips) ? [...cur.cantrips] : [];
+      const curKnown = Array.isArray(cur.known_spells) ? [...cur.known_spells] : [];
+      const curPrep = Array.isArray(cur.prepared_spells) ? [...cur.prepared_spells] : [];
+      const curCantMax = Number.isFinite(Number(cur.cantrips_max)) && Number(cur.cantrips_max) >= 0
+        ? Number(cur.cantrips_max)
+        : cantripCap;
+      const curKnownMax = Number.isFinite(Number(cur.known_spells_max)) && Number(cur.known_spells_max) > 0
+        ? Number(cur.known_spells_max)
+        : knownMax;
       const next = { ...cur };
       if (isCant) {
-        next.cantrips = Array.from(new Set([...(Array.isArray(cur.cantrips) ? cur.cantrips : []), target]));
+        if (curCantrips.some((s) => String(s).toLowerCase() === target.toLowerCase())) return;
+        if (curCantMax > 0 && curCantrips.length >= curCantMax) {
+          state.spellPrepNotice = `Cantrips known limit reached (${curCantrips.length}/${curCantMax}). Remove a cantrip first.`;
+          render();
+          return;
+        }
+        curCantrips.push(target);
+        next.cantrips = curCantrips;
       } else {
-        next.known_spells = Array.from(new Set([...(Array.isArray(cur.known_spells) ? cur.known_spells : []), target]));
-        const curPrep = Array.isArray(cur.prepared_spells) ? [...cur.prepared_spells] : [];
+        if (curKnownMax > 0 && curKnown.length >= curKnownMax) {
+          state.spellPrepNotice = `Known spells limit reached (${curKnown.length}/${curKnownMax}). Remove a known spell first.`;
+          render();
+          return;
+        }
+        if (!curKnown.some((s) => String(s).toLowerCase() === target.toLowerCase())) {
+          curKnown.push(target);
+          next.known_spells = curKnown;
+        }
         if (curPrep.length < prepLimit && !curPrep.some((s) => String(s).toLowerCase() === target.toLowerCase())) {
           curPrep.push(target);
           next.prepared_spells = curPrep;
         }
       }
       state.detail.character.class_resources_json = next;
+      state.spellPrepNotice = "";
       render();
       try {
         await fetch(`${API}/campaigns/${encodeURIComponent(cid)}/character`, {
