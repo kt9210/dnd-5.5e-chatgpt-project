@@ -2517,7 +2517,7 @@ function renderDashboard() {
       <div class="row" style="gap:6px; flex-wrap:wrap; margin-bottom:10px;">
         <button type="button" class="subtab-btn ${charSubTab === "overview" ? "active" : ""}" style="cursor:pointer;" onclick="state.charSubTab='overview'; render();">Sheet &amp; Slots</button>
         <button type="button" class="subtab-btn ${charSubTab === "spells" ? "active" : ""}" style="cursor:pointer;" onclick="state.charSubTab='spells'; render();">Spells</button>
-        <button type="button" class="subtab-btn ${charSubTab === "gear" ? "active" : ""}" style="cursor:pointer;" onclick="state.charSubTab='gear'; render();">Gear <span class="badge" style="margin-left:4px;">${invItems.length}</span></button>
+        <button type="button" class="subtab-btn ${charSubTab === "gear" ? "active" : ""}" style="cursor:pointer;" onclick="state.charSubTab='gear'; render();">Inventory <span class="badge" style="margin-left:4px;">${invItems.length}</span></button>
       </div>
     `;
 
@@ -2806,7 +2806,7 @@ function renderDashboard() {
 
       ${charSubTab !== "gear" ? "" : `
       <div class="card">
-        <h3>Gear</h3>
+        <h3>Inventory</h3>
         <div class="tile-sub" style="margin-bottom:10px;">
           <strong style="color:#d4a017;">${esc(totalGp.toFixed(0))} GP</strong> · <strong style="color:#94a3b8;">${esc(totalSp)} SP</strong> · <strong style="color:#b45309;">${esc(totalCp)} CP</strong>
         </div>
