@@ -3240,33 +3240,36 @@ function renderDashboard() {
         : `<div class="empty">${emptyText}</div>`;
 
       bodyHtml = `
-        <div class="row" style="align-items:stretch; gap:14px;">
-          <div class="card" style="flex:1; min-width:260px; margin-bottom:14px;">
-            <h3>Quest Clocks (${campaignClocks.length})</h3>
-            ${renderClockRows(campaignClocks, "No quest clocks active", false)}
-          </div>
-          <div class="card" style="flex:1; min-width:260px; margin-bottom:14px;">
-            <h3>Faction Clocks (${factionClocks.length})</h3>
-            ${renderClockRows(factionClocks, "No faction clocks active", true)}
-          </div>
+        <div class="card">
+          <h3>Faction Clocks (${factionClocks.length})</h3>
+          ${renderClockRows(factionClocks, "No faction clocks active", true)}
         </div>
         <div class="card">
           <h3>Quests (${questListItems.length})</h3>
           ${questListItems.length
-            ? questListItems.map((q) => `
-                <div style="padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
-                  <div class="row" style="align-items:center; justify-content:space-between; gap:10px;">
-                    <div class="row" style="align-items:center; gap:8px;">
-                      ${q.isFactionQuest
-                        ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.activeTab='factions'; state.focusQuestId=''; state.questReturnTab='quests'; render();">${esc(q.title)}</button>`
-                        : `<button type="button" class="link-btn" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`}
-                      ${q.isFactionQuest ? `<span class="badge info">Faction Quest · ${esc(resolveFactionTag(q, factions))}</span>` : ""}
+            ? questListItems.map((q) => {
+                const cur = Number(q.progress_current ?? 0);
+                const max = Math.max(1, Number(q.progress_max ?? 1));
+                const hasClock = q.entry_type === "clock" || Boolean(q.has_clock) || Number(q.progress_max ?? 0) > 1 || /clock|countdown|tick/i.test(`${q.title || ""} ${q.notes || ""}`);
+                const clockChip = hasClock
+                  ? `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:999px; border:1px solid rgba(201,155,78,0.45); background:rgba(201,155,78,0.12); color:#fcd34d; font-size:0.74rem; vertical-align:middle;" title="${cur} / ${max} ticks">${renderClockDialSvg(cur, max, "#f59e0b")} <strong>${cur}/${max}</strong></span>`
+                  : "";
+                return `
+                  <div style="padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
+                    <div class="row" style="align-items:center; justify-content:space-between; gap:10px;">
+                      <div class="row" style="align-items:center; gap:8px; flex-wrap:wrap;">
+                        ${q.isFactionQuest
+                          ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.activeTab='factions'; state.focusQuestId=''; state.questReturnTab='quests'; render();">${esc(q.title)}</button>`
+                          : `<button type="button" class="link-btn" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`}
+                        ${clockChip}
+                        ${q.isFactionQuest ? `<span class="badge info">Faction Quest · ${esc(resolveFactionTag(q, factions))}</span>` : ""}
+                      </div>
+                      <div><span class="badge">${esc(q.progress_current ?? 0)}/${esc(q.progress_max ?? 1)}</span> <span class="badge">${esc(q.status || "active")}</span></div>
                     </div>
-                    <div><span class="badge">${esc(q.progress_current ?? 0)}/${esc(q.progress_max ?? 1)}</span> <span class="badge">${esc(q.status || "active")}</span></div>
+                    ${q.notes ? `<div class="tile-sub" style="margin-top:4px;">${esc(q.notes)}</div>` : ""}
                   </div>
-                  ${q.notes ? `<div class="tile-sub" style="margin-top:4px;">${esc(q.notes)}</div>` : ""}
-                </div>
-              `).join("")
+                `;
+              }).join("")
             : '<div class="empty">No campaign quests yet</div>'}
         </div>
       `;
