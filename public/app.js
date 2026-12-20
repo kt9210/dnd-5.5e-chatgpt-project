@@ -2499,26 +2499,41 @@ function renderDashboard() {
           const inBook = spellbook.some((b) => String(b).toLowerCase() === key);
           const lvlMatch = (presetHit?.tag_label || "").match(/level\s*(\d+)/i);
           const levelLabel = meta?.level || (isCantrip ? "Cantrip" : (lvlMatch ? `Level ${lvlMatch[1]}` : "Spell"));
+          const levelNum = isCantrip ? 0 : (levelLabel.match(/(\d+)/) ? Number(levelLabel.match(/(\d+)/)[1]) : 99);
           const schoolLabel = meta?.school || (presetHit?.tag_label ? String(presetHit.tag_label).split("·")[0].trim() : "Arcane");
           const summary = meta?.summary || presetHit?.summary || "Prepared or recorded arcane spell.";
-          return { name, isCantrip, isPrepared, inBook, levelLabel, schoolLabel, summary };
+          return { name, isCantrip, isPrepared, inBook, levelLabel, levelNum, schoolLabel, summary };
         };
-        const spellRecords = allNames.map(getSpellRecord);
+        const spellRecords = allNames.map(getSpellRecord).sort((a, b) => a.levelNum - b.levelNum || a.name.localeCompare(b.name));
+        const distinctLevels = Array.from(new Set(spellRecords.map((s) => s.levelNum))).sort((a, b) => a - b);
         const filteredSpells = spellRecords.filter((sp) => {
-          if (activeSpellFilter === "cantrips") return sp.isCantrip;
+          if (activeSpellFilter === "cantrips") return sp.levelNum === 0;
+          if (activeSpellFilter.startsWith("level_")) return sp.levelNum === Number(activeSpellFilter.slice(6));
           if (activeSpellFilter === "prepared") return sp.isPrepared && !sp.isCantrip;
           if (activeSpellFilter === "spellbook") return sp.inBook;
           return true;
         });
         const spellTabs = [
           ["all", "All", spellRecords.length],
-          ["cantrips", "Cantrips", spellRecords.filter((s) => s.isCantrip).length],
+          ...distinctLevels.map((lvl) => [
+            lvl === 0 ? "cantrips" : `level_${lvl}`,
+            lvl === 0 ? "Cantrips" : `Level ${lvl}`,
+            spellRecords.filter((s) => s.levelNum === lvl).length
+          ]),
           ["prepared", "Prepared", spellRecords.filter((s) => s.isPrepared && !s.isCantrip).length],
           ["spellbook", "Spellbook", spellRecords.filter((s) => s.inBook).length]
         ];
         const spellMod = fmtMod(ch.int_score ?? ch.base_int ?? 10);
         const spellSaveDc = 8 + Number(ch.proficiency_bonus || 2) + Math.floor((Number(ch.int_score ?? ch.base_int ?? 10) - 10) / 2);
         const spellAttack = Number(ch.proficiency_bonus || 2) + Math.floor((Number(ch.int_score ?? ch.base_int ?? 10) - 10) / 2);
+        const groupedSpells = Array.from(
+          filteredSpells.reduce((acc, sp) => {
+            const key = sp.levelNum;
+            if (!acc.has(key)) acc.set(key, { levelNum: key, label: sp.levelLabel, items: [] });
+            acc.get(key).items.push(sp);
+            return acc;
+          }, new Map()).values()
+        );
         return `
           <div class="card" style="padding:12px 14px;">
             <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
@@ -2535,17 +2550,22 @@ function renderDashboard() {
                 return `<button type="button" class="subtab-btn ${active ? "active" : ""}" style="cursor:pointer;" onclick="state.spellFilterTab='${k}'; render();">${esc(lbl)} <span class="badge" style="margin-left:4px;">${cnt}</span></button>`;
               }).join("")}
             </div>
-            ${filteredSpells.length
-              ? filteredSpells.map((sp) => `
-                <div style="margin-bottom:7px; padding-bottom:7px; border-bottom:1px solid rgba(148,163,184,0.12);">
-                  <div class="row" style="align-items:center; gap:6px; flex-wrap:wrap;">
-                    <strong>${esc(sp.name)}</strong>
-                    <span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);">${esc(sp.levelLabel)}</span>
-                    <span class="badge">${esc(sp.schoolLabel)}</span>
-                    ${sp.isPrepared && !sp.isCantrip ? '<span class="badge ok">Prepared</span>' : ""}
-                    ${sp.inBook ? '<span class="badge info">Spellbook</span>' : ""}
-                  </div>
-                  <div class="tile-sub" style="margin-top:2px;">${esc(sp.summary)}</div>
+            ${groupedSpells.length
+              ? groupedSpells.map((grp) => `
+                <div style="margin-bottom:10px;">
+                  <div class="tile-sub" style="font-weight:700; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.07em; color:#c4b5fd; margin-bottom:5px; padding-bottom:3px; border-bottom:1px solid rgba(168,85,247,0.28);">${esc(grp.label)} <span class="badge" style="margin-left:4px;">${grp.items.length}</span></div>
+                  ${grp.items.map((sp) => `
+                    <div style="margin-bottom:7px; padding-bottom:7px; border-bottom:1px solid rgba(148,163,184,0.12);">
+                      <div class="row" style="align-items:center; gap:6px; flex-wrap:wrap;">
+                        <strong>${esc(sp.name)}</strong>
+                        <span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);">${esc(sp.levelLabel)}</span>
+                        <span class="badge">${esc(sp.schoolLabel)}</span>
+                        ${sp.isPrepared && !sp.isCantrip ? '<span class="badge ok">Prepared</span>' : ""}
+                        ${sp.inBook ? '<span class="badge info">Spellbook</span>' : ""}
+                      </div>
+                      <div class="tile-sub" style="margin-top:2px;">${esc(sp.summary)}</div>
+                    </div>
+                  `).join("")}
                 </div>
               `).join("")
               : '<div class="empty">No spells in this filter yet</div>'}
