@@ -1,4 +1,4 @@
-import { db, storage } from "hatchable";
+import { db, storage, ai } from "hatchable";
 
 export const access = "public";
 export const methods = ["GET", "PUT"];
@@ -334,6 +334,24 @@ export default async function (req, res) {
   }
 
   const leveledUp = Boolean(existing) && Number(nextLevel) > Number(existing.level || 1);
+  if (leveledUp && existingResources && typeof existingResources === "object") {
+    const prevBook = Array.isArray(existing?.class_resources_json?.spellbook_spells)
+      ? existing.class_resources_json.spellbook_spells
+      : [];
+    const curBook = Array.isArray(existingResources.spellbook_spells)
+      ? existingResources.spellbook_spells
+      : [];
+    const subBook = Array.isArray(existingResources.spellbook)
+      ? existingResources.spellbook
+      : [];
+    const addedBook = Array.isArray(existingResources.last_level_up?.spellbook_added)
+      ? existingResources.last_level_up.spellbook_added
+      : [];
+    const mergedBook = Array.from(
+      new Set([...prevBook, ...curBook, ...subBook, ...addedBook].map((s) => String(s || "").trim()).filter(Boolean))
+    );
+    existingResources.spellbook_spells = mergedBook;
+  }
   const computedSpellSlots = body.spell_slots_json !== undefined
     ? body.spell_slots_json
     : (leveledUp
@@ -525,6 +543,61 @@ export default async function (req, res) {
         [campaignId, itemName, itemCategory, costGp, isMinorComp, noteText]
       );
     }
+  }
+
+  if (leveledUp && body.auto_diary === true) {
+    try {
+      const { rows: existingDiary } = await db.query(
+        `SELECT id FROM session_logs
+         WHERE campaign_id = $1 AND event_type = 'diary'
+           AND (details_json->>'session')::int = $2
+         LIMIT 1`,
+        [campaignId, nextLevel]
+      );
+      if (!existingDiary.length) {
+        const { rows: worldRows } = await db.query(
+          "SELECT current_location_name, in_game_day, weather FROM world_state WHERE campaign_id = $1 LIMIT 1",
+          [campaignId]
+        );
+        const ws = worldRows[0] || {};
+        const addedSpells = Array.isArray(existingResources.last_level_up?.spellbook_added)
+          ? existingResources.last_level_up.spellbook_added.join(", ")
+          : "";
+        const asiSummary = existingResources.last_level_up?.asi_summary || "";
+        const prompt = [
+          "Write a concise 2-paragraph first-person D&D 5.5e character diary entry marking a level-up.",
+          `Character: ${charName || "Adventurer"} (Lv.${existing.level} -> Lv.${nextLevel} ${[subclassName, className].filter(Boolean).join(" ")})`,
+          `Campaign: ${campaign.campaign_name || "Campaign"} in ${campaign.setting_name || "Aetheris Spires"}`,
+          `Location: ${ws.current_location_name || "current district"} (Day ${ws.in_game_day || 1})`,
+          asiSummary ? `Advancement: ${asiSummary}` : "",
+          addedSpells ? `New spells inked: ${addedSpells}` : ""
+        ].filter(Boolean).join("\n");
+        let summary = "";
+        try {
+          const aiOut = await ai.generateText({ prompt, maxTokens: 320, temperature: 0.75 });
+          summary = String(aiOut?.text || aiOut || "").trim();
+        } catch (_) {}
+        if (!summary) {
+          summary = `Reached Level ${nextLevel} in ${ws.current_location_name || "the campaign"}. ${asiSummary ? `${asiSummary}. ` : ""}The ledger of what I can bend and endure just shifted again.`;
+        }
+        await db.query(
+          `INSERT INTO session_logs (campaign_id, event_type, summary, details_json)
+           VALUES ($1, 'diary', $2, $3::jsonb)`,
+          [
+            campaignId,
+            summary,
+            JSON.stringify({
+              title: `Diary · Level ${nextLevel}`,
+              session: nextLevel,
+              in_game_day: ws.in_game_day ?? null,
+              location_name: ws.current_location_name || null,
+              trigger: "level_up",
+              highlight: true
+            })
+          ]
+        );
+      }
+    } catch (_) {}
   }
 
   return res.json({ character: savedRows[0] });
