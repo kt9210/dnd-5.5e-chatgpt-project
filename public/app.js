@@ -367,8 +367,8 @@ function renderWorldHeroArt(worldName, label) {
     </svg>`;
   const compactFallback = fallbackSvg.replace(/\s*\n\s*/g, " ");
   const fallbackSrc = `data:image/svg+xml;utf8,${encodeURIComponent(compactFallback)}`;
-  return `<div class="world-banner-hero">
-    <img src="${esc(artPath)}" alt="${safeLabel} atlas artwork" onerror="this.onerror=null;this.src=${esc(JSON.stringify(fallbackSrc))};" />
+  return `<div class="world-banner-hero" style="height:auto; max-height:none; padding:10px; background:#0b0e14;">
+    <img src="${esc(artPath)}" alt="${safeLabel} atlas artwork" style="width:100%; height:auto; max-height:520px; object-fit:contain; display:block; margin:0 auto; border-radius:8px;" onerror="this.onerror=null;this.src=${esc(JSON.stringify(fallbackSrc))};" />
   </div>`;
 }
 
