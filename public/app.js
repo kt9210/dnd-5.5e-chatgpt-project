@@ -3073,63 +3073,62 @@ function renderDashboard() {
     }).join("") || '<div class="empty">No locations discovered yet</div>';
   } else if (state.activeTab === "npcs") {
     const npcList = d.npcs || [];
-    const getTrustColor = (scoreRaw, statusRaw) => {
-      const score = Number(scoreRaw ?? 0);
-      const st = String(statusRaw || "").toLowerCase();
-      if (st.includes("hostil") || st.includes("enemy") || score <= -2) {
-        return { pos: 14, color: "#ef4444", bg: "rgba(239,68,68,0.16)", border: "rgba(239,68,68,0.45)", text: "#fca5a5" };
-      }
-      if (st.includes("cautio") || st.includes("wary") || score < 0) {
-        return { pos: 32, color: "#f97316", bg: "rgba(249,115,22,0.16)", border: "rgba(249,115,22,0.45)", text: "#fdba74" };
-      }
-      if (st.includes("neutral") || score === 0) {
-        return { pos: 50, color: "#eab308", bg: "rgba(234,179,8,0.16)", border: "rgba(234,179,8,0.45)", text: "#fde047" };
-      }
-      if (st.includes("allied") || st.includes("devoted") || score >= 2) {
-        return { pos: 88, color: "#22c55e", bg: "rgba(34,197,94,0.16)", border: "rgba(34,197,94,0.45)", text: "#86efac" };
-      }
-      if (st.includes("friend") || score > 0) {
-        return { pos: 72, color: "#4ade80", bg: "rgba(74,222,128,0.16)", border: "rgba(74,222,128,0.45)", text: "#86efac" };
-      }
-      return { pos: 50, color: "#eab308", bg: "rgba(234,179,8,0.16)", border: "rgba(234,179,8,0.45)", text: "#fde047" };
+    const trustTickMeta = {
+      [-5]: { label: "Nemesis",      color: "#dc2626", bg: "rgba(220,38,38,0.18)",  border: "rgba(220,38,38,0.48)",  text: "#fca5a5" },
+      [-4]: { label: "Hostile",      color: "#ef4444", bg: "rgba(239,68,68,0.17)",  border: "rgba(239,68,68,0.46)",  text: "#fca5a5" },
+      [-3]: { label: "Antagonistic", color: "#f97316", bg: "rgba(249,115,22,0.17)", border: "rgba(249,115,22,0.46)", text: "#fdba74" },
+      [-2]: { label: "Suspicious",   color: "#fb923c", bg: "rgba(251,146,60,0.16)", border: "rgba(251,146,60,0.44)", text: "#fdba74" },
+      [-1]: { label: "Wary",         color: "#f59e0b", bg: "rgba(245,158,11,0.16)", border: "rgba(245,158,11,0.44)", text: "#fcd34d" },
+      0:    { label: "Neutral",      color: "#eab308", bg: "rgba(234,179,8,0.16)",  border: "rgba(234,179,8,0.45)",  text: "#fde047" },
+      1:    { label: "Cordial",      color: "#a3e635", bg: "rgba(163,230,53,0.16)", border: "rgba(163,230,53,0.44)", text: "#d9f99d" },
+      2:    { label: "Friendly",     color: "#4ade80", bg: "rgba(74,222,128,0.16)", border: "rgba(74,222,128,0.45)", text: "#86efac" },
+      3:    { label: "Supportive",   color: "#22c55e", bg: "rgba(34,197,94,0.17)",  border: "rgba(34,197,94,0.46)",  text: "#86efac" },
+      4:    { label: "Trusted",      color: "#10b981", bg: "rgba(16,185,129,0.18)", border: "rgba(16,185,129,0.48)", text: "#6ee7b7" },
+      5:    { label: "Devoted",      color: "#059669", bg: "rgba(5,150,105,0.20)",  border: "rgba(5,150,105,0.52)",  text: "#6ee7b7" }
     };
-    const trustTickLabels = {
-      [-5]: "Nemesis",
-      [-4]: "Hostile",
-      [-3]: "Antagonistic",
-      [-2]: "Suspicious",
-      [-1]: "Wary",
-      0: "Neutral",
-      1: "Cordial",
-      2: "Friendly",
-      3: "Supportive",
-      4: "Trusted",
-      5: "Devoted"
+    const getTrustStyle = (scoreRaw, statusRaw) => {
+      const hasScore = scoreRaw !== null && scoreRaw !== undefined && scoreRaw !== "" && Number.isFinite(Number(scoreRaw));
+      let clampedScore = hasScore ? Math.max(-5, Math.min(5, Math.round(Number(scoreRaw)))) : 0;
+      const st = String(statusRaw || "").toLowerCase();
+      if (!hasScore) {
+        if (st.includes("nemesis")) clampedScore = -5;
+        else if (st.includes("hostil") || st.includes("enemy")) clampedScore = -4;
+        else if (st.includes("antagon")) clampedScore = -3;
+        else if (st.includes("suspic")) clampedScore = -2;
+        else if (st.includes("wary") || st.includes("cautio")) clampedScore = -1;
+        else if (st.includes("cordial")) clampedScore = 1;
+        else if (st.includes("friend")) clampedScore = 2;
+        else if (st.includes("support")) clampedScore = 3;
+        else if (st.includes("trust") || st.includes("allied")) clampedScore = 4;
+        else if (st.includes("devot")) clampedScore = 5;
+      }
+      const meta = trustTickMeta[clampedScore] || trustTickMeta[0];
+      const pos = Math.round(((clampedScore + 5) / 10) * 100);
+      return { ...meta, score: clampedScore, pos };
     };
     const renderTrustBar = (scoreRaw, statusRaw) => {
-      const score = Number(scoreRaw ?? 0);
-      const { pos, color } = getTrustColor(score, statusRaw);
-      const clampedScore = Math.max(-5, Math.min(5, Math.round(score)));
+      const tStyle = getTrustStyle(scoreRaw, statusRaw);
+      const { score, pos, color, label } = tStyle;
       const ticks = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5];
-      const activeLabel = trustTickLabels[clampedScore] || "Neutral";
+      const barGradient = "linear-gradient(90deg, #dc2626 0%, #f97316 25%, #eab308 50%, #4ade80 78%, #059669 100%)";
       return `
         <div style="display:flex; flex-direction:column; gap:4px; width:260px; flex-shrink:0;">
           <div style="position:relative; height:9px; border-radius:999px; background:rgba(148,163,184,0.22); overflow:hidden;">
-            <div style="position:absolute; left:0; top:0; bottom:0; width:${pos}%; background:${color}; border-radius:999px;"></div>
+            <div style="position:absolute; left:0; top:0; bottom:0; width:${Math.max(6, pos)}%; background:${barGradient}; background-size:${pos > 0 ? (10000 / Math.max(6, pos)) : 100}% 100%; border-radius:999px; box-shadow:0 0 8px ${color}44;"></div>
           </div>
           <div style="display:grid; grid-template-columns:repeat(11, minmax(0, 1fr)); gap:2px; align-items:center;">
             ${ticks.map((t) => {
-              const active = t === clampedScore;
-              const passed = t !== 0 && ((clampedScore > 0 && t > 0 && t <= clampedScore) || (clampedScore < 0 && t < 0 && t >= clampedScore));
-              const tickColor = t === 0 ? "rgba(253,224,71,0.65)" : (active ? color : (passed ? `${color}99` : "rgba(148,163,184,0.28)"));
-              const tLabel = trustTickLabels[t] || "Neutral";
-              return `<span title="${tLabel} (${t >= 0 ? `+${t}` : t})" style="height:${active || t === 0 ? "6px" : "4px"}; border-radius:999px; background:${tickColor}; display:block;"></span>`;
+              const tMeta = trustTickMeta[t] || trustTickMeta[0];
+              const active = t === score;
+              const passed = t !== 0 && ((score > 0 && t > 0 && t <= score) || (score < 0 && t < 0 && t >= score));
+              const tickColor = active ? tMeta.color : (t === 0 ? `${tMeta.color}b3` : (passed ? `${tMeta.color}99` : "rgba(148,163,184,0.26)"));
+              return `<span title="${tMeta.label} (${t >= 0 ? `+${t}` : t})" style="height:${active || t === 0 ? "6px" : "4px"}; border-radius:999px; background:${tickColor}; display:block;"></span>`;
             }).join("")}
           </div>
           <div style="display:flex; justify-content:space-between; font-size:10px; line-height:1.1; color:var(--muted);">
-            <span style="${clampedScore <= -3 ? "color:#fca5a5; font-weight:700;" : ""}">Nemesis</span>
-            <span style="${clampedScore >= -2 && clampedScore <= 2 ? "color:#fde047; font-weight:700;" : ""}">${esc(activeLabel)} (${esc(score >= 0 ? `+${score}` : score)})</span>
-            <span style="${clampedScore >= 3 ? "color:#86efac; font-weight:700;" : ""}">Devoted</span>
+            <span style="${score <= -3 ? "color:#fca5a5; font-weight:700;" : ""}">Nemesis</span>
+            <span style="color:${tStyle.text}; font-weight:700;">${esc(label)} (${esc(score >= 0 ? `+${score}` : score)})</span>
+            <span style="${score >= 3 ? "color:#6ee7b7; font-weight:700;" : ""}">Devoted</span>
           </div>
         </div>
       `;
@@ -3138,8 +3137,7 @@ function renderDashboard() {
       const isFocused = state.focusNpcId && state.focusNpcId === npc.id;
       const details = Array.isArray(npc.learned_details_json) ? npc.learned_details_json : [];
       const blurb = npc.notes || details[0] || "";
-      const trustScore = Number(npc.trust_score ?? 0);
-      const tStyle = getTrustColor(trustScore, npc.relationship_status);
+      const tStyle = getTrustStyle(npc.trust_score, npc.relationship_status);
       return `
       <div class="card" style="cursor:pointer; border-left:4px solid ${tStyle.color}; ${isFocused ? `border:1px solid ${tStyle.color};` : ""}" onclick="state.popupEntity={type:'npc',id:'${esc(npc.id)}',returnTo:null}; render();">
         <div class="row" style="align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;">
@@ -3147,8 +3145,8 @@ function renderDashboard() {
             ${renderArtThumb(npc.image_url, npc.name, "pc", "", npc.image_key || "")}
             <div style="min-width:0; flex:1;">
               <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-                <div style="font-weight:700;">${esc(npc.name)} ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""} <span class="badge" style="border:1px solid ${tStyle.border}; background:${tStyle.bg}; color:${tStyle.text};">${esc(npc.relationship_status)}</span></div>
-                ${renderTrustBar(trustScore, npc.relationship_status)}
+                <div style="font-weight:700;">${esc(npc.name)} ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""} <span class="badge" style="border:1px solid ${tStyle.border}; background:${tStyle.bg}; color:${tStyle.text};">${esc(tStyle.label)}</span></div>
+                ${renderTrustBar(npc.trust_score, npc.relationship_status)}
               </div>
               <div class="tile-sub" style="margin-top:3px;">${esc(npc.current_location_name || "Unknown")}${npc.is_companion ? ` · Companion (${esc(npc.companion_status || "traveling")})` : ""}</div>
               ${blurb ? `<div class="tile-sub" style="margin-top:5px; line-height:1.45;">${esc(blurb)}</div>` : ""}
