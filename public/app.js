@@ -2404,7 +2404,53 @@ function renderDashboard() {
             <div style="margin-top:8px;">
               HP <strong>${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)}</strong> (Temp ${esc(ch.temp_hp ?? 0)}) · Spell Slots: ${activeSlotSummaryHtml}${conditions.length ? ` · Conditions: <span class="badge warn">${esc(condSummary)}</span>` : ""}
             </div>
-            <div class="tile-sub" style="margin-top:4px;">
+            ${(() => {
+              const resMain = (ch.class_resources_json && typeof ch.class_resources_json === "object") ? ch.class_resources_json : {};
+              const equippedMain = invItems.filter((it) => Boolean(it.is_equipped));
+              const bonusFromNameMain = (nm) => {
+                const m = String(nm || "").match(/\+\s*(\d+)/);
+                return m ? Number(m[1]) : 0;
+              };
+              const dexModMain = Math.floor((Number(ch.dex_score ?? ch.base_dex ?? 10) - 10) / 2);
+              const wisModMain = Math.floor((Number(ch.wis_score ?? ch.base_wis ?? 10) - 10) / 2);
+              const intModMain = Math.floor((Number(ch.int_score ?? ch.base_int ?? 10) - 10) / 2);
+              const profMain = Number(ch.proficiency_bonus || 2);
+              const armorMain = equippedMain.find((it) => /\b(plate|mail|breastplate|hauberk|leather|hide|scale|chain)\b/i.test(String(it.item_name || "")) && !/shield/i.test(String(it.item_name || "")));
+              const shieldMain = equippedMain.find((it) => /\b(shield|aegis|buckler)\b/i.test(String(it.item_name || "")));
+              let baseAcMain = 10 + dexModMain;
+              let acSourceMain = "Unarmored";
+              if (armorMain) {
+                const aName = String(armorMain.item_name || "").toLowerCase();
+                const aBonus = bonusFromNameMain(armorMain.item_name);
+                if (aName.includes("plate")) { baseAcMain = 18 + aBonus; acSourceMain = "Plate"; }
+                else if (aName.includes("half plate") || aName.includes("breastplate") || aName.includes("scale")) { baseAcMain = 15 + Math.min(2, dexModMain) + aBonus; acSourceMain = "Medium"; }
+                else { baseAcMain = 12 + dexModMain + aBonus; acSourceMain = "Light"; }
+              }
+              const shieldBonusMain = shieldMain ? (2 + bonusFromNameMain(shieldMain.item_name)) : 0;
+              const overrideAcMain = Number(resMain.ac_override || 0);
+              const computedAcMain = overrideAcMain > 0 ? overrideAcMain : (baseAcMain + shieldBonusMain);
+              const initModMain = dexModMain + Number(resMain.initiative_bonus || 0);
+              const speedFtMain = Number(resMain.speed_ft || 30);
+              const hdMaxMain = Number(ch.hit_dice_json?.d10_max ?? ch.hit_dice_json?.max ?? ch.level ?? 1);
+              const hdRemMain = Number(ch.hit_dice_json?.d10_remaining ?? ch.hit_dice_json?.remaining ?? hdMaxMain);
+              const attunedMain = invItems.filter((it) => Boolean(it.is_attuned)).length;
+              const passivePercMain = 10 + wisModMain + (Array.isArray(resMain.skill_proficiencies) && resMain.skill_proficiencies.some((s) => /perception/i.test(s)) ? profMain : 0);
+              const passiveInvMain = 10 + intModMain + (Array.isArray(resMain.skill_proficiencies) && resMain.skill_proficiencies.some((s) => /investigation/i.test(s)) ? profMain : 0);
+              const spellDcMain = 8 + profMain + intModMain;
+              return `
+                <div class="row" style="gap:6px; flex-wrap:wrap; margin-top:8px;">
+                  <span class="badge info" title="${esc(acSourceMain)}">AC <strong>${computedAcMain}</strong></span>
+                  <span class="badge">Init <strong>${initModMain >= 0 ? `+${initModMain}` : initModMain}</strong></span>
+                  <span class="badge">Speed <strong>${speedFtMain} ft</strong></span>
+                  <span class="badge">Hit Dice <strong>${hdRemMain}/${hdMaxMain}</strong></span>
+                  <span class="badge">Attuned <strong>${attunedMain}/3</strong></span>
+                  <span class="badge">Passive Perc <strong>${passivePercMain}</strong></span>
+                  <span class="badge">Passive Inv <strong>${passiveInvMain}</strong></span>
+                  <span class="badge">Spell DC <strong>${spellDcMain}</strong></span>
+                </div>
+              `;
+            })()}
+            <div class="tile-sub" style="margin-top:6px;">
               <strong style="color:#d4a017;">${esc(totalGp.toFixed(0))} GP</strong> · <strong style="color:#94a3b8;">${esc(totalSp)} SP</strong> · <strong style="color:#b45309;">${esc(totalCp)} CP</strong>
             </div>
           </div>
