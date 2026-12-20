@@ -5140,6 +5140,40 @@ function renderLevelUpPopup() {
     `;
   } else {
     const nextMaxHp = (Number(ch.max_hp) || 1) + hpGain;
+    const asiMode = state.levelUpAsiMode || "asi";
+    const asiPrimary = state.levelUpAsiPrimary || "int";
+    const asiSecondary = state.levelUpAsiSecondary || "dex";
+    const featChoice = state.levelUpFeatChoice || "war_caster";
+    const featAbility = state.levelUpFeatAbility || "int";
+    const featNameMap = {
+      war_caster: "War Caster (5.5e)",
+      fey_touched: "Fey-Touched (5.5e)",
+      shadow_touched: "Shadow-Touched (5.5e)",
+      telekinetic: "Telekinetic (5.5e)",
+      telepathic: "Telepathic (5.5e)",
+      resilient: "Resilient (5.5e)",
+      elemental_adept: "Elemental Adept (5.5e)",
+      ritual_caster: "Ritual Caster (5.5e)",
+      alert: "Alert (5.5e)",
+      lucky: "Lucky (5.5e)",
+      inspiring_leader: "Inspiring Leader (5.5e)",
+      tough: "Tough (5.5e)"
+    };
+    const halfFeatIds = new Set(["fey_touched", "shadow_touched", "telekinetic", "telepathic", "resilient"]);
+    let asiSummaryLabel = "";
+    if (asiMode === "asi") {
+      if (asiChoice === "split_1_1") {
+        asiSummaryLabel = `ASI: +1 ${asiPrimary.toUpperCase()} / +1 ${asiSecondary.toUpperCase()}`;
+      } else {
+        const abCode = String(asiChoice || "asi_int_2").replace(/^asi_/, "").replace(/_2$/, "");
+        asiSummaryLabel = `ASI: +2 ${abCode.toUpperCase()}`;
+      }
+    } else {
+      const fName = featNameMap[featChoice] || "War Caster (5.5e)";
+      asiSummaryLabel = halfFeatIds.has(featChoice)
+        ? `Feat: ${fName} (+1 ${featAbility.toUpperCase()})`
+        : `Feat: ${fName}`;
+    }
     const revCantrips = Array.isArray(state.levelUpSelectedCantrips)
       ? state.levelUpSelectedCantrips
       : (state.levelUpCantrip ? [state.levelUpCantrip] : []);
@@ -5151,7 +5185,7 @@ function renderLevelUpPopup() {
       <ul class="tile-sub" style="margin:0; padding-left:18px; line-height:1.65;">
         <li><strong>Character:</strong> ${esc(ch.character_name)} (${esc(ch.class_name || "Adventurer")})</li>
         <li><strong>Max HP:</strong> ${esc(ch.max_hp ?? 0)} → <strong>${nextMaxHp}</strong> (+${hpGain} HP, ${hpMethod === "roll" ? "rolled" : "average"})</li>
-        <li><strong>ASI / Feat:</strong> ${esc(asiSummaryLabel || asiChoice.replace(/_/g, " "))}</li>
+        <li><strong>ASI / Feat:</strong> ${esc(asiSummaryLabel)}</li>
         <li><strong>Cantrips:</strong> ${esc(revCantrips.length ? revCantrips.join(", ") : "None")}</li>
         <li><strong>Spells Added:</strong> ${esc(revSpells.length ? revSpells.join(", ") : "None")}</li>
       </ul>
