@@ -1877,11 +1877,10 @@ function renderSetup() {
           const selected = f.speciesName === sp.display_name;
           const traits = Array.isArray(sp.traits_json) ? sp.traits_json : [];
           return `
-            <button type="button" class="visual-card ${selected ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.speciesName='${esc(sp.display_name)}'; render();">
+            <button type="button" class="visual-card ${selected ? "selected" : ""} ${isLocked ? "disabled-card" : ""}" ${isLocked ? "disabled" : ""} onclick="state.setupForm.speciesName='${esc(sp.display_name)}'; openSpeciesReader('${esc(sp.species_key || sp.display_name)}', '${esc(sp.display_name)}');">
               <div class="visual-card-head">
                 ${renderArtThumb("", sp.display_name, "species", "sm")}
                 <div class="visual-card-title">${esc(sp.display_name)}</div>
-                <button type="button" class="filter-chip" onclick="event.stopPropagation(); openSpeciesReader('${esc(sp.species_key || sp.display_name)}', '${esc(sp.display_name)}');">Pop Up \u2197</button>
               </div>
               <div class="visual-card-sub">${esc(sp.blurb || sp.summary || "")}</div>
               <div class="visual-card-meta">
