@@ -4817,16 +4817,56 @@ function renderLevelUpPopup() {
       `}
     `;
   } else if (step === 3) {
+    const knownCantrips = new Set((Array.isArray(res.cantrips) ? res.cantrips : []).map((s) => String(s || "").toLowerCase()));
+    const knownSpells = new Set((Array.isArray(res.spellbook) ? res.spellbook : []).map((s) => String(s || "").toLowerCase()));
+    const selectedCantrips = Array.isArray(state.levelUpSelectedCantrips)
+      ? state.levelUpSelectedCantrips
+      : (state.levelUpCantrip ? [state.levelUpCantrip] : []);
+    const selectedSpells = Array.isArray(state.levelUpSelectedSpells)
+      ? state.levelUpSelectedSpells
+      : (String(state.levelUpSpellbook || "").split(",").map((s) => s.trim()).filter(Boolean));
+    const cantripCatalog = [
+      "Minor Illusion", "Prestidigitation", "Mage Hand", "Fire Bolt", "Ray of Frost",
+      "Shocking Grasp", "Light", "Message", "Mending", "Chill Touch", "Acid Splash", "Blade Ward"
+    ];
+    const spellCatalogByLevel = [
+      { level: "Level 1 Spells", spells: ["Shield", "Magic Missile", "Detect Magic", "Mage Armor", "Find Familiar", "Absorb Elements", "Silvery Barbs", "Thunderwave"] },
+      { level: "Level 2 Spells", spells: ["Misty Step", "Mirror Image", "Web", "Scorching Ray", "Hold Person", "Invisibility", "Shatter", "Suggestion"] },
+      { level: "Level 3 Spells", spells: ["Fireball", "Counterspell", "Dispel Magic", "Hypnotic Pattern", "Fly", "Lightning Bolt", "Leomund's Tiny Hut", "Slow"] },
+      { level: "Level 4 Spells", spells: ["Dimension Door", "Polymorph", "Banishment", "Greater Invisibility", "Wall of Fire", "Arcane Eye", "Vitriolic Sphere", "Summon Construct"] }
+    ];
+    const selCantripSet = new Set(selectedCantrips.map((s) => String(s).toLowerCase()));
+    const selSpellSet = new Set(selectedSpells.map((s) => String(s).toLowerCase()));
     stepBody = `
       <div style="font-weight:700; margin-bottom:6px;">Cantrip &amp; Spellbook Additions</div>
-      <div class="tile-sub" style="margin-bottom:10px;">Record any new cantrip or spells added to your grimoire/list for Lv.${nextLevel}.</div>
-      <div style="display:flex; flex-direction:column; gap:10px;">
-        <label class="tile-sub">New Cantrip
-          <input type="text" value="${esc(cantripVal)}" placeholder="e.g., Minor Illusion" oninput="state.levelUpCantrip=this.value;" style="display:block; width:100%; margin-top:4px; padding:8px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.3); background:rgba(15,23,42,0.8); color:#e2e8f0;" />
-        </label>
-        <label class="tile-sub">Spellbook / Learned Spells (comma-separated)
-          <input type="text" value="${esc(spellbookVal)}" placeholder="e.g., Mirror Image, Web" oninput="state.levelUpSpellbook=this.value;" style="display:block; width:100%; margin-top:4px; padding:8px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.3); background:rgba(15,23,42,0.8); color:#e2e8f0;" />
-        </label>
+      <div class="tile-sub" style="margin-bottom:10px;">Tap bubbles to toggle checkmarks for Lv.${nextLevel}. Selected: <strong>${selectedCantrips.length}</strong> cantrip(s) · <strong>${selectedSpells.length}</strong> spell(s).</div>
+      <div style="margin-bottom:12px;">
+        <div class="tile-sub" style="font-weight:700; color:#fcd34d; margin-bottom:6px;">Cantrips (All Available)</div>
+        <div class="row" style="gap:6px; flex-wrap:wrap;">
+          ${cantripCatalog.map((name) => {
+            const key = name.toLowerCase();
+            const isKnown = knownCantrips.has(key);
+            const isChecked = selCantripSet.has(key);
+            const safeName = esc(name).replace(/'/g, "\\'");
+            return `<button type="button" class="btn ${isChecked ? "primary" : ""}" style="cursor:pointer; padding:5px 10px; border-radius:999px; font-size:0.8rem; ${isKnown ? "opacity:0.65;" : ""}" onclick="const cur = Array.isArray(state.levelUpSelectedCantrips) ? [...state.levelUpSelectedCantrips] : []; const idx = cur.findIndex((x) => x.toLowerCase() === '${safeName}'.toLowerCase()); if (idx >= 0) cur.splice(idx, 1); else cur.push('${safeName}'); state.levelUpSelectedCantrips = cur; render();">${isChecked ? "✓ " : ""}${esc(name)}${isKnown ? " (Known)" : ""}</button>`;
+          }).join("")}
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px; max-height:240px; overflow:auto; padding-right:4px;">
+        ${spellCatalogByLevel.map((group) => `
+          <div style="padding:8px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.2); background:rgba(15,23,42,0.5);">
+            <div class="tile-sub" style="font-weight:700; color:#7dd3fc; margin-bottom:6px;">${esc(group.level)}</div>
+            <div class="row" style="gap:6px; flex-wrap:wrap;">
+              ${group.spells.map((name) => {
+                const key = name.toLowerCase();
+                const isKnown = knownSpells.has(key);
+                const isChecked = selSpellSet.has(key);
+                const safeName = esc(name).replace(/'/g, "\\'");
+                return `<button type="button" class="btn ${isChecked ? "primary" : ""}" style="cursor:pointer; padding:4px 9px; border-radius:999px; font-size:0.78rem; ${isKnown ? "opacity:0.65;" : ""}" onclick="const cur = Array.isArray(state.levelUpSelectedSpells) ? [...state.levelUpSelectedSpells] : []; const idx = cur.findIndex((x) => x.toLowerCase() === '${safeName}'.toLowerCase()); if (idx >= 0) cur.splice(idx, 1); else cur.push('${safeName}'); state.levelUpSelectedSpells = cur; render();">${isChecked ? "✓ " : ""}${esc(name)}${isKnown ? " (Known)" : ""}</button>`;
+              }).join("")}
+            </div>
+          </div>
+        `).join("")}
       </div>
     `;
   } else if (step === 4) {
@@ -4841,14 +4881,20 @@ function renderLevelUpPopup() {
     `;
   } else {
     const nextMaxHp = (Number(ch.max_hp) || 1) + hpGain;
+    const revCantrips = Array.isArray(state.levelUpSelectedCantrips)
+      ? state.levelUpSelectedCantrips
+      : (state.levelUpCantrip ? [state.levelUpCantrip] : []);
+    const revSpells = Array.isArray(state.levelUpSelectedSpells)
+      ? state.levelUpSelectedSpells
+      : (String(state.levelUpSpellbook || "").split(",").map((s) => s.trim()).filter(Boolean));
     stepBody = `
       <div style="font-weight:700; margin-bottom:8px;">Confirm Level ${curLevel} → Level ${nextLevel}</div>
       <ul class="tile-sub" style="margin:0; padding-left:18px; line-height:1.65;">
         <li><strong>Character:</strong> ${esc(ch.character_name)} (${esc(ch.class_name || "Adventurer")})</li>
         <li><strong>Max HP:</strong> ${esc(ch.max_hp ?? 0)} → <strong>${nextMaxHp}</strong> (+${hpGain} HP, ${hpMethod === "roll" ? "rolled" : "average"})</li>
         <li><strong>ASI / Feat:</strong> ${esc(asiSummaryLabel || asiChoice.replace(/_/g, " "))}</li>
-        <li><strong>Cantrip:</strong> ${esc(cantripVal || "None")}</li>
-        <li><strong>Spells Added:</strong> ${esc(spellbookVal || "None")}</li>
+        <li><strong>Cantrips:</strong> ${esc(revCantrips.length ? revCantrips.join(", ") : "None")}</li>
+        <li><strong>Spells Added:</strong> ${esc(revSpells.length ? revSpells.join(", ") : "None")}</li>
       </ul>
     `;
   }
