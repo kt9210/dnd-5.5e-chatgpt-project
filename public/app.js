@@ -2613,15 +2613,32 @@ function renderDashboard() {
             const cantripsList = Array.isArray(res.cantrips) ? res.cantrips.filter(Boolean) : [];
             const spellbookList = Array.isArray(res.spellbook_spells) ? res.spellbook_spells.filter(Boolean) : [];
             const selectedPresets = Array.isArray(res.selected_presets) ? res.selected_presets.filter(Boolean) : [];
+            const knownList = Array.isArray(res.known_spells) ? res.known_spells.filter(Boolean) : [];
+            const alwaysList = [
+              ...(Array.isArray(res.always_prepared_spells) ? res.always_prepared_spells : []),
+              ...(Array.isArray(res.permanently_prepared_spells) ? res.permanently_prepared_spells : [])
+            ].filter(Boolean);
+            const hasSpellSlots = Boolean(
+              (slotsObj && Object.keys(slotsObj).some((k) => Number(slotsObj[k] || 0) > 0))
+            );
+            const isSpellcaster = hasSpellSlots || preparedList.length > 0 || cantripsList.length > 0 || spellbookList.length > 0 || knownList.length > 0;
             const notes = [];
-            if (preparedList.length < prepLimit) {
-              notes.push(`Prepared spells: ${preparedList.length}/${prepLimit} (missing ${prepLimit - preparedList.length})`);
-            }
-            if (!cantripsList.length) {
-              notes.push("No cantrips recorded");
-            }
-            if (clsLower.includes("wizard") && !spellbookList.length) {
-              notes.push("Spellbook entries missing");
+            if (isSpellcaster) {
+              if (!cantripsList.length) {
+                notes.push("Missing cantrips");
+              }
+              if (preparedList.length < prepLimit) {
+                notes.push(`Prepared spells: ${preparedList.length}/${prepLimit} (missing ${prepLimit - preparedList.length})`);
+              }
+              if ((clsLower.includes("wizard") || subLower.includes("eldritch knight")) && !spellbookList.length) {
+                notes.push("Missing spellbook / recorded spell entries");
+              }
+              if (!knownList.length && !preparedList.length && !spellbookList.length && !alwaysList.length) {
+                notes.push("Missing known/recorded spells");
+              }
+              if (!alwaysList.length && (clsLower.includes("paladin") || clsLower.includes("cleric") || clsLower.includes("ranger") || clsLower.includes("artificer"))) {
+                notes.push("No always-prepared / oath spells recorded");
+              }
             }
             if (!selectedPresets.length && !spellbookList.length && !preparedList.length) {
               notes.push("Starter spell/gear choices not recorded");
