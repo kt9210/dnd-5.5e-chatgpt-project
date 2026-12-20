@@ -2534,7 +2534,7 @@ function renderDashboard() {
     `;
   } else if (state.activeTab === "character") {
     const res = (ch.class_resources_json && typeof ch.class_resources_json === "object") ? ch.class_resources_json : {};
-    const rawInvItems = d.inventory_items || [];
+    const rawInvItems = Array.isArray(d.inventory_items) ? d.inventory_items : [];
     const isInInventory = (it) => {
       const qty = Number(it?.quantity ?? 1);
       if (!Number.isFinite(qty) || qty <= 0) return false;
