@@ -2487,24 +2487,26 @@ function renderDashboard() {
       </button>
     `;
   } else if (state.activeTab === "character") {
-    const res = (ch.class_resources_json && typeof ch.class_resources_json === "object") ? ch.class_resources_json : {};
-    const rawInvItems = d.inventory_items || [];
+    const safeCh = (ch && typeof ch === "object") ? ch : {};
+    const res = (safeCh.class_resources_json && typeof safeCh.class_resources_json === "object") ? safeCh.class_resources_json : {};
+    const rawInvItems = Array.isArray(d.inventory_items) ? d.inventory_items : [];
     const isInInventory = (it) => {
-      const qty = Number(it?.quantity ?? 1);
+      if (!it || typeof it !== "object") return false;
+      const qty = Number(it.quantity ?? 1);
       if (!Number.isFinite(qty) || qty <= 0) return false;
-      const status = String(it?.status || it?.item_status || "").toLowerCase().trim();
+      const status = String(it.status || it.item_status || "").toLowerCase().trim();
       if (["sold", "consumed", "spent", "depleted", "removed", "deleted", "archived"].includes(status)) return false;
       return true;
     };
     const invItems = rawInvItems.filter(isInInventory);
-    const conditions = Array.isArray(ch.conditions_json) ? ch.conditions_json : [];
+    const conditions = Array.isArray(safeCh.conditions_json) ? safeCh.conditions_json : [];
     const abilities = [
-      ["STR", ch.str_score ?? ch.base_str ?? 10],
-      ["DEX", ch.dex_score ?? ch.base_dex ?? 10],
-      ["CON", ch.con_score ?? ch.base_con ?? 10],
-      ["INT", ch.int_score ?? ch.base_int ?? 10],
-      ["WIS", ch.wis_score ?? ch.base_wis ?? 10],
-      ["CHA", ch.cha_score ?? ch.base_cha ?? 10]
+      ["STR", safeCh.str_score ?? safeCh.base_str ?? 10],
+      ["DEX", safeCh.dex_score ?? safeCh.base_dex ?? 10],
+      ["CON", safeCh.con_score ?? safeCh.base_con ?? 10],
+      ["INT", safeCh.int_score ?? safeCh.base_int ?? 10],
+      ["WIS", safeCh.wis_score ?? safeCh.base_wis ?? 10],
+      ["CHA", safeCh.cha_score ?? safeCh.base_cha ?? 10]
     ];
     const fmtMod = (score) => {
       const mod = Math.floor((Number(score || 10) - 10) / 2);
@@ -5993,9 +5995,10 @@ function renderLevelUpPopup() {
 }
 
 function renderSpellChoiceModal() {
-  if (!state.spellChoiceModalOpen || !state.detail?.character) return "";
+  if (!state.spellChoiceModalOpen || !state.detail || typeof state.detail !== "object" || !state.detail.character) return "";
   const ch = state.detail.character;
   const res = (ch.class_resources_json && typeof ch.class_resources_json === "object") ? ch.class_resources_json : {};
+  const featureSpells = (res.feature_spells && typeof res.feature_spells === "object") ? res.feature_spells : {};
   const slotsObj = (ch.spell_slots_json && typeof ch.spell_slots_json === "object") ? ch.spell_slots_json : {};
   const clsL = String(ch.class_name || "").toLowerCase();
   const subL = String(ch.subclass_name || "").toLowerCase();
@@ -6036,7 +6039,7 @@ function renderSpellChoiceModal() {
   const isSpellAllowed = (nm) => {
     const key = String(nm || "").trim().toLowerCase();
     if (!key) return false;
-    if (alwaysSet.has(key) || Boolean(res.feature_spells?.[key])) return true;
+    if (alwaysSet.has(key) || Boolean(featureSpells[key])) return true;
     if (!listK || !allowRegexMap[listK].test(key)) return false;
     if (subL.includes("eldritch knight")) {
       const isFreePick = /\b(find familiar|misty step|counterspell|dimension door|haste|fly|greater invisibility|see invisibility|mirror image)\b/i.test(key);
