@@ -2833,15 +2833,25 @@ function renderDashboard() {
           const inBook = spellbook.some((b) => String(b).toLowerCase() === key);
           const lvlMatch = (presetHit?.tag_label || "").match(/level\s*(\d+)/i);
           const knownLevelNum = spellLevelsByName[key];
-          const levelLabel = meta?.level
-            || (isCantrip ? "Cantrip" : (lvlMatch ? `Level ${lvlMatch[1]}` : (knownLevelNum ? `Level ${knownLevelNum}` : "Spell")));
-          const levelNum = isCantrip
-            ? 0
-            : (levelLabel.match(/(\d+)/) ? Number(levelLabel.match(/(\d+)/)[1]) : (knownLevelNum || 99));
+          const inferredLevelNum = (() => {
+            if (isCantrip) return 0;
+            const m = levelLabel.match(/(\d+)/);
+            if (m) return Number(m[1]);
+            if (knownLevelNum) return knownLevelNum;
+            if (/\b(prestidigitation|mage hand|minor illusion|fire bolt|ray of frost|chill touch|sacred flame|thaumaturgy|druidcraft|guidance|resistance|mending|message|shocking grasp|booming blade|green-flame blade)\b/.test(key)) return 0;
+            if (/\b(shield|absorb elements|magic missile|find familiar|detect magic|identify|feather fall|expeditious retreat|silvery barbs|bless|cure wounds|healing word)\b/.test(key)) return 1;
+            if (/\b(misty step|mirror image|hold person|web|shatter|knock|arcane lock|flaming sphere|scorching ray|see invisibility)\b/.test(key)) return 2;
+            if (/\b(counterspell|dispel magic|fireball|haste|fly|hypnotic pattern|blink|glyph of warding|revivify|slow)\b/.test(key)) return 3;
+            if (/\b(dimension door|banishment|fire shield|greater invisibility|stoneskin|polymorph|wall of fire)\b/.test(key)) return 4;
+            return null;
+          })();
+          const levelNum = inferredLevelNum !== null ? inferredLevelNum : 0;
+          const resolvedLevelLabel = meta?.level
+            || (levelNum === 0 ? "Cantrip" : (lvlMatch ? `Level ${lvlMatch[1]}` : (knownLevelNum ? `Level ${knownLevelNum}` : `Level ${levelNum}`)));
           const schoolLabel = meta?.school || (presetHit?.tag_label ? String(presetHit.tag_label).split("·")[0].trim() : "Arcane");
           const summary = meta?.summary || presetHit?.summary || "Prepared or recorded arcane spell.";
           let hasSlotsRemaining = true;
-          if (!isCantrip && levelNum >= 1 && levelNum < 99 && slotsByLevel.size) {
+          if (!isCantrip && levelNum >= 1 && slotsByLevel.size) {
             const directSlot = slotsByLevel.get(levelNum);
             if (directSlot) {
               hasSlotsRemaining = directSlot.cur > 0;
@@ -2851,7 +2861,7 @@ function renderDashboard() {
             }
           }
           const isOutOfSlots = isPrepared && !isCantrip && !hasSlotsRemaining;
-          return { name, isCantrip, isAlwaysPrepared, isPrepared, inBook, levelLabel, levelNum, schoolLabel, summary, isOutOfSlots };
+          return { name, isCantrip, isAlwaysPrepared, isPrepared, inBook, levelLabel: resolvedLevelLabel, levelNum, schoolLabel, summary, isOutOfSlots };
         };
         const spellRecords = allNames.map(getSpellRecord).sort((a, b) => a.levelNum - b.levelNum || a.name.localeCompare(b.name));
         const distinctLevels = Array.from(new Set(spellRecords.map((s) => s.levelNum))).sort((a, b) => a - b);
