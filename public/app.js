@@ -542,6 +542,33 @@ async function loadInitial() {
   }
 }
 
+async function setLevelUpPending(campaignId, nextPending) {
+  if (!campaignId) return;
+  const currentRes = (state.detail?.character?.class_resources_json && typeof state.detail.character.class_resources_json === "object")
+    ? state.detail.character.class_resources_json
+    : {};
+  state.levelUpBannerVisible = Boolean(nextPending);
+  if (!nextPending) state.levelUpModalOpen = false;
+  try {
+    const res = await fetch(`${API}/campaigns/${encodeURIComponent(campaignId)}/character`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        is_level_up: true,
+        partial_update: true,
+        class_resources_json: { ...currentRes, level_up_pending: Boolean(nextPending) }
+      })
+    });
+    if (!res.ok) {
+      state.validationError = `Could not update level-up state (HTTP ${res.status}).`;
+    }
+  } catch (err) {
+    state.validationError = `Network error updating level-up state: ${err?.message || err}`;
+  }
+  await loadCampaign(campaignId, "dashboard");
+}
+window.setLevelUpPending = setLevelUpPending;
+
 async function loadCampaign(campaignId, targetView = "dashboard") {
   state.campaignId = campaignId;
   state.view = targetView;
@@ -2373,22 +2400,7 @@ function renderDashboard() {
             </div>
             <div class="row" style="gap:8px; flex-wrap:wrap;">
               <button type="button" class="btn primary" style="cursor:pointer;" onclick="state.levelUpStep=1; state.levelUpModalOpen=true; render();">Level Up Now</button>
-              <button type="button" class="btn" style="cursor:pointer;" onclick="
-                (async () => {
-                  state.levelUpBannerVisible=false;
-                  state.levelUpModalOpen=false;
-                  await fetch('${API}/campaigns/' + encodeURIComponent('${esc(c.campaign_id)}') + '/character', {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      is_level_up: true,
-                      partial_update: true,
-                      class_resources_json: { ...(${JSON.stringify(resObj)}), level_up_pending: false }
-                    })
-                  });
-                  await loadCampaign('${esc(c.campaign_id)}', 'dashboard');
-                })();
-              ">Dismiss</button>
+              <button type="button" class="btn" style="cursor:pointer;" onclick="setLevelUpPending('${esc(c.campaign_id)}', false);">Dismiss</button>
             </div>
           </div>
         </div>`
@@ -2655,22 +2667,7 @@ function renderDashboard() {
                 : `<button type="button" class="link-btn" onclick="state.activeTab='locations'; render();">${esc(ws.current_location_name || "Unknown")}</button>`
             } - ${esc(ws.weather || "Clear")}
           </div>
-          <button type="button" class="btn" style="cursor:pointer;" onclick="
-            (async () => {
-              const nextPending = !${isLevelUpReady};
-              state.levelUpBannerVisible = nextPending;
-              await fetch('${API}/campaigns/' + encodeURIComponent('${esc(c.campaign_id)}') + '/character', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  is_level_up: true,
-                  partial_update: true,
-                  class_resources_json: { ...(${JSON.stringify(resObj)}), level_up_pending: nextPending }
-                })
-              });
-              await loadCampaign('${esc(c.campaign_id)}', 'dashboard');
-            })();
-          ">${isLevelUpReady ? "Hide Level Up" : "Level Up"}</button>
+          <button type="button" class="btn" style="cursor:pointer;" onclick="setLevelUpPending('${esc(c.campaign_id)}', ${!isLevelUpReady});">${isLevelUpReady ? "Hide Level Up" : "Level Up"}</button>
         </div>
       </div>
       ${levelUpBannerHtml}
