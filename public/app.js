@@ -2647,7 +2647,7 @@ function renderDashboard() {
               HP <strong>${esc(ch.current_hp ?? 0)}/${esc(ch.max_hp ?? 0)}</strong> (Temp ${esc(ch.temp_hp ?? 0)})
               · Prof <strong>+${esc(ch.proficiency_bonus || 2)}</strong>
               ${isMilestone ? "" : `· XP <strong>${esc(ch.xp ?? 0)}</strong>`}
-              · Current Gold: <strong>${esc(ch.remaining_starting_gold_gp ?? 0)} gp</strong>
+              · <strong style="color:#d4a017;">${esc(totalGp.toFixed(0))} GP</strong> · <strong style="color:#94a3b8;">${esc(totalSp)} SP</strong> · <strong style="color:#b45309;">${esc(totalCp)} CP</strong>
             </div>
             ${(() => {
               const equipped = invItems.filter((it) => Boolean(it.is_equipped));
