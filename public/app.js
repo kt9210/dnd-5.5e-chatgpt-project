@@ -3208,34 +3208,12 @@ function renderDashboard() {
               </div>
             </div>
             ${state.spellPrepNotice ? `<div class="badge warn" style="display:block; margin-bottom:10px; padding:7px 10px;">${esc(state.spellPrepNotice)}</div>` : ""}
-            ${(activeSpellFilter === "all" || activeSpellFilter === "prepared") ? `
-              <div style="margin-bottom:12px; padding:10px 12px; border-radius:8px; border:1px solid rgba(34,197,94,0.32); background:rgba(20,83,45,0.18);">
-                <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:6px;">
-                  <div class="tile-sub" style="font-weight:700; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.07em; color:#86efac;">Prepared Spells <span class="badge ok" style="margin-left:4px;">${preparedSpellsList.length}/${prepLimit}</span></div>
-                  <span class="tile-sub" style="font-size:0.74rem;">${clsLower.includes("wizard") ? `Wizard formula: Lv.${charLevel} + INT (${spellMod})` : `Max prepared: ${prepLimit}`}</span>
-                </div>
-                ${preparedSpellsList.length
-                  ? preparedSpellsList.map((sp) => `
-                    <div style="margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid rgba(134,239,172,0.14); ${sp.isOutOfSlots ? "opacity:0.48; filter:grayscale(0.65);" : ""}">
-                      <div class="row" style="align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
-                        <div class="row" style="align-items:center; gap:6px; flex-wrap:wrap;">
-                          <strong>${esc(sp.name)}</strong>
-                          <span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);">${esc(sp.levelLabel)}</span>
-                          <span class="badge">${esc(sp.schoolLabel)}</span>
-                          ${sp.isOutOfSlots ? '<span class="badge warn">No Slots Left</span>' : ""}
-                        </div>
-                        ${renderSpellCheckbox(sp)}
-                      </div>
-                      <div class="tile-sub" style="margin-top:2px;">${esc(sp.summary)}</div>
-                    </div>
-                  `).join("")
-                  : '<div class="empty">No prepared spells recorded</div>'}
-              </div>
-            ` : ""}
-            ${activeSpellFilter === "prepared" ? "" : (groupedSpells.length
-              ? groupedSpells.map((grp) => `
+            ${(() => {
+              const cantripGroup = groupedSpells.find((g) => g.levelNum === 0);
+              const leveledGroups = groupedSpells.filter((g) => g.levelNum !== 0);
+              const renderSpellGroup = (grp) => `
                 <div style="margin-bottom:10px;">
-                  <div class="tile-sub" style="font-weight:700; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.07em; color:#c4b5fd; margin-bottom:5px; padding-bottom:3px; border-bottom:1px solid rgba(168,85,247,0.28);">${esc(grp.label)} <span class="badge" style="margin-left:4px;">${grp.items.length}</span></div>
+                  <div class="tile-sub" style="font-weight:700; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.07em; color:${grp.levelNum === 0 ? "#86efac" : "#c4b5fd"}; margin-bottom:5px; padding-bottom:3px; border-bottom:1px solid ${grp.levelNum === 0 ? "rgba(134,239,172,0.3)" : "rgba(168,85,247,0.28)"};">${esc(grp.label)} <span class="badge" style="margin-left:4px;">${grp.items.length}</span></div>
                   ${grp.items.map((sp) => `
                     <div style="margin-bottom:7px; padding-bottom:7px; border-bottom:1px solid rgba(148,163,184,0.12); ${sp.isOutOfSlots ? "opacity:0.48; filter:grayscale(0.65);" : ""}">
                       <div class="row" style="align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
@@ -3252,8 +3230,43 @@ function renderDashboard() {
                     </div>
                   `).join("")}
                 </div>
-              `).join("")
-              : '<div class="empty">No spells in this filter yet</div>')}
+              `;
+              const cantripSectionHtml = (activeSpellFilter === "all" || activeSpellFilter === "cantrips") && cantripGroup && cantripGroup.items.length
+                ? renderSpellGroup(cantripGroup)
+                : "";
+              const preparedSectionHtml = (activeSpellFilter === "all" || activeSpellFilter === "prepared")
+                ? `
+                  <div style="margin-bottom:12px; padding:10px 12px; border-radius:8px; border:1px solid rgba(34,197,94,0.32); background:rgba(20,83,45,0.18);">
+                    <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:6px;">
+                      <div class="tile-sub" style="font-weight:700; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.07em; color:#86efac;">Prepared Spells <span class="badge ok" style="margin-left:4px;">${preparedSpellsList.length}/${prepLimit}</span></div>
+                      <span class="tile-sub" style="font-size:0.74rem;">${clsLower.includes("wizard") ? `Wizard formula: Lv.${charLevel} + INT (${spellMod})` : `Max prepared: ${prepLimit}`}</span>
+                    </div>
+                    ${preparedSpellsList.length
+                      ? preparedSpellsList.map((sp) => `
+                        <div style="margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid rgba(134,239,172,0.14); ${sp.isOutOfSlots ? "opacity:0.48; filter:grayscale(0.65);" : ""}">
+                          <div class="row" style="align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                            <div class="row" style="align-items:center; gap:6px; flex-wrap:wrap;">
+                              <strong>${esc(sp.name)}</strong>
+                              <span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);">${esc(sp.levelLabel)}</span>
+                              <span class="badge">${esc(sp.schoolLabel)}</span>
+                              ${sp.isOutOfSlots ? '<span class="badge warn">No Slots Left</span>' : ""}
+                            </div>
+                            ${renderSpellCheckbox(sp)}
+                          </div>
+                          <div class="tile-sub" style="margin-top:2px;">${esc(sp.summary)}</div>
+                        </div>
+                      `).join("")
+                      : '<div class="empty">No prepared spells recorded</div>'}
+                  </div>
+                `
+                : "";
+              const leveledSectionHtml = activeSpellFilter === "prepared"
+                ? ""
+                : (leveledGroups.length
+                  ? leveledGroups.map(renderSpellGroup).join("")
+                  : (cantripSectionHtml ? "" : '<div class="empty">No spells in this filter yet</div>'));
+              return `${cantripSectionHtml}${preparedSectionHtml}${leveledSectionHtml}`;
+            })()}
           </div>
         `;
       })()}
