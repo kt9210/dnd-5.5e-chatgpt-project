@@ -4858,8 +4858,8 @@ function renderSpeciesReaderOverlay() {
     ? `<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-top:10px;">
         ${subList.map((sub) => `
           <div style="padding:12px; border-radius:12px; background:rgba(255,255,255,0.03); border:1px solid rgba(212,175,55,0.22); display:flex; flex-direction:column; gap:8px;">
-            <div style="width:100%; aspect-ratio:16/10; border-radius:8px; overflow:hidden; background:#0d1118;">
-              <img src="${esc(sub.art)}" alt="${esc(sub.name)}" style="width:100%; height:100%; object-fit:cover; object-position:center 20%; display:block;" />
+            <div style="width:100%; border-radius:8px; overflow:hidden; background:#0b0e14; padding:4px;">
+              <img src="${esc(sub.art)}" alt="${esc(sub.name)}" style="width:100%; height:auto; max-height:360px; object-fit:contain; display:block; margin:0 auto; border-radius:6px;" />
             </div>
             <div style="font-weight:700; font-size:0.98rem;">${esc(sub.name)}</div>
             <div class="tile-sub" style="color:var(--text); line-height:1.45;">${esc(sub.blurb)}</div>
@@ -4879,8 +4879,8 @@ function renderSpeciesReaderOverlay() {
           </div>
           <button type="button" class="btn" style="cursor:pointer;" onclick="closeSpeciesReader();">Close</button>
         </div>
-        <div style="width:100%; max-height:260px; border-radius:12px; overflow:hidden; margin-bottom:14px; background:#0b0e14;">
-          <img src="${esc(heroArt)}" alt="${esc(title)}" style="width:100%; height:260px; object-fit:cover; object-position:center 20%; display:block;" />
+        <div style="width:100%; border-radius:12px; overflow:hidden; margin-bottom:14px; background:#0b0e14; padding:8px;">
+          <img src="${esc(heroArt)}" alt="${esc(title)}" style="width:100%; height:auto; max-height:520px; object-fit:contain; display:block; margin:0 auto; border-radius:8px;" />
         </div>
         <p style="margin:0 0 12px; line-height:1.55;">${esc(blurb)}</p>
         <div class="row" style="gap:6px; flex-wrap:wrap; margin-bottom:16px;">
