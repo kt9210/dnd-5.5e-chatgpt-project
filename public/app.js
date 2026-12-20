@@ -2578,8 +2578,8 @@ function renderDashboard() {
       ${(() => {
         const equippedItems = invItems.filter((it) => Boolean(it.is_equipped));
         const attunedCount = equippedItems.filter((it) => Boolean(it.is_attuned)).length;
-        return `
-          <div class="card" style="padding:12px 14px;">
+        const equippedCardHtml = `
+          <div class="card" style="padding:12px 14px; margin:0; min-width:0;">
             <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
               <div class="row" style="align-items:center; gap:8px; flex-wrap:wrap;">
                 <h3 style="margin:0; font-size:0.95rem;">Equipped Gear <span class="badge" style="background:rgba(52,211,153,0.16); color:#6ee7b7; border:1px solid rgba(52,211,153,0.45);">${equippedItems.length}</span></h3>
@@ -2608,95 +2608,97 @@ function renderDashboard() {
               : `<div class="empty">No items currently marked equipped</div>`}
           </div>
         `;
-      })()}
-
-      ${slotRows.length ? `
-        <div class="card" style="padding:12px 14px;">
-          <div class="row" style="align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
-            <h3 style="margin:0; font-size:0.95rem;">Spell Slots <span class="badge" style="margin-left:4px;">${slotRows.length}</span></h3>
-          </div>
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:8px;">
-            ${slotRows.map((sl) => {
-              const pips = Array.from({ length: sl.max }, (_, idx) => {
-                const filled = idx < sl.cur;
-                return `<span style="width:12px; height:12px; border-radius:999px; display:inline-block; border:1.5px solid ${filled ? "#7dd3fc" : "rgba(148,163,184,0.35)"}; background:${filled ? "radial-gradient(circle at 35% 35%, #e0f2fe, #38bdf8 65%, #0284c7)" : "transparent"}; box-shadow:${filled ? "0 0 8px rgba(56,189,248,0.45)" : "none"};"></span>`;
-              }).join("");
-              return `
-                <div style="padding:8px 10px; border-radius:8px; border:1px solid rgba(125,211,252,0.22); background:rgba(15,23,42,0.55);">
-                  <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:6px;">
-                    <span style="font-weight:700; font-size:0.82rem; color:#e2e8f0;">${esc(sl.label)}</span>
-                    <span class="tile-sub" style="font-size:0.76rem;">${sl.cur}/${sl.max}</span>
+        if (!slotRows.length) return equippedCardHtml;
+        const slotsCardHtml = `
+          <div class="card" style="padding:12px 14px; margin:0; min-width:0;">
+            <div class="row" style="align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
+              <h3 style="margin:0; font-size:0.95rem;">Spell Slots <span class="badge" style="margin-left:4px;">${slotRows.length}</span></h3>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:8px;">
+              ${slotRows.map((sl) => {
+                const pips = Array.from({ length: sl.max }, (_, idx) => {
+                  const filled = idx < sl.cur;
+                  return `<span style="width:12px; height:12px; border-radius:999px; display:inline-block; border:1.5px solid ${filled ? "#7dd3fc" : "rgba(148,163,184,0.35)"}; background:${filled ? "radial-gradient(circle at 35% 35%, #e0f2fe, #38bdf8 65%, #0284c7)" : "transparent"}; box-shadow:${filled ? "0 0 8px rgba(56,189,248,0.45)" : "none"};"></span>`;
+                }).join("");
+                return `
+                  <div style="padding:8px 10px; border-radius:8px; border:1px solid rgba(125,211,252,0.22); background:rgba(15,23,42,0.55);">
+                    <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:6px;">
+                      <span style="font-weight:700; font-size:0.82rem; color:#e2e8f0;">${esc(sl.label)}</span>
+                      <span class="tile-sub" style="font-size:0.76rem;">${sl.cur}/${sl.max}</span>
+                    </div>
+                    <div class="row" style="gap:6px; align-items:center; flex-wrap:wrap;">${pips}</div>
                   </div>
-                  <div class="row" style="gap:6px; align-items:center; flex-wrap:wrap;">${pips}</div>
+                `;
+              }).join("")}
+            </div>
+            ${(() => {
+              const clsLower = String(ch.class_name || "").toLowerCase();
+              const subLower = String(ch.subclass_name || "").toLowerCase();
+              const isCaster = ["bard", "cleric", "druid", "sorcerer", "wizard", "paladin", "ranger", "artificer", "warlock"].some((k) => clsLower.includes(k)) || subLower.includes("eldritch knight");
+              if (!isCaster) return "";
+              const charLevel = Math.max(1, Number(ch.level || 1));
+              const intModNum = Math.floor((Number(ch.int_score ?? ch.base_int ?? 10) - 10) / 2);
+              const defaultPrepLimit = clsLower.includes("wizard")
+                ? Math.max(1, charLevel + intModNum)
+                : Math.max(2, charLevel + Math.max(0, intModNum));
+              const prepLimit = Number.isFinite(Number(res.prepared_spells_max)) && Number(res.prepared_spells_max) > 0
+                ? Number(res.prepared_spells_max)
+                : defaultPrepLimit;
+              const preparedList = Array.isArray(res.prepared_spells) ? res.prepared_spells.filter(Boolean) : [];
+              const cantripsList = Array.isArray(res.cantrips) ? res.cantrips.filter(Boolean) : [];
+              const spellbookList = Array.isArray(res.spellbook_spells) ? res.spellbook_spells.filter(Boolean) : [];
+              const selectedPresets = Array.isArray(res.selected_presets) ? res.selected_presets.filter(Boolean) : [];
+              const knownList = Array.isArray(res.known_spells) ? res.known_spells.filter(Boolean) : [];
+              const alwaysList = [
+                ...(Array.isArray(res.always_prepared_spells) ? res.always_prepared_spells : []),
+                ...(Array.isArray(res.permanently_prepared_spells) ? res.permanently_prepared_spells : [])
+              ].filter(Boolean);
+              const hasSpellSlots = Boolean(
+                (slotsObj && Object.keys(slotsObj).some((k) => Number(slotsObj[k] || 0) > 0))
+              );
+              const isSpellcaster = hasSpellSlots || preparedList.length > 0 || cantripsList.length > 0 || spellbookList.length > 0 || knownList.length > 0;
+              const notes = [];
+              if (isSpellcaster) {
+                if (!cantripsList.length) {
+                  notes.push("Missing cantrips");
+                }
+                if (preparedList.length < prepLimit) {
+                  notes.push(`Prepared spells: ${preparedList.length}/${prepLimit} (missing ${prepLimit - preparedList.length})`);
+                }
+                if ((clsLower.includes("wizard") || subLower.includes("eldritch knight")) && !spellbookList.length) {
+                  notes.push("Missing spellbook / recorded spell entries");
+                }
+                if (!knownList.length && !preparedList.length && !spellbookList.length && !alwaysList.length) {
+                  notes.push("Missing known/recorded spells");
+                }
+                if (!alwaysList.length && (clsLower.includes("paladin") || clsLower.includes("cleric") || clsLower.includes("ranger") || clsLower.includes("artificer"))) {
+                  notes.push("No always-prepared / oath spells recorded");
+                }
+              }
+              if (!selectedPresets.length && !spellbookList.length && !preparedList.length) {
+                notes.push("Starter spell/gear choices not recorded");
+              }
+              if (res.level_up_pending) {
+                notes.push("Pending level-up choices to commit");
+              }
+              if (!notes.length) {
+                return `<div class="tile-sub" style="margin-top:10px; font-size:0.78rem; color:#86efac;">Prep &amp; choices complete (${preparedList.length}/${prepLimit} prepped).</div>`;
+              }
+              return `
+                <div style="margin-top:10px; padding:8px 10px; border-radius:8px; border:1px solid rgba(245,158,11,0.35); background:rgba(245,158,11,0.08);">
+                  <div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                    <div class="tile-sub" style="font-size:0.8rem; color:#fcd34d;">
+                      <strong>Check Choices:</strong> ${esc(notes.join(" · "))}
+                    </div>
+                    <button type="button" class="link-btn" style="font-size:0.78rem; padding:0;" onclick="state.charSubTab='spells'; render();">Open Spells →</button>
+                  </div>
                 </div>
               `;
-            }).join("")}
+            })()}
           </div>
-          ${(() => {
-            const clsLower = String(ch.class_name || "").toLowerCase();
-            const isCaster = ["bard", "cleric", "druid", "sorcerer", "wizard", "paladin", "ranger", "artificer", "warlock"].some((k) => clsLower.includes(k));
-            if (!isCaster) return "";
-            const charLevel = Math.max(1, Number(ch.level || 1));
-            const intModNum = Math.floor((Number(ch.int_score ?? ch.base_int ?? 10) - 10) / 2);
-            const defaultPrepLimit = clsLower.includes("wizard")
-              ? Math.max(1, charLevel + intModNum)
-              : Math.max(2, charLevel + Math.max(0, intModNum));
-            const prepLimit = Number.isFinite(Number(res.prepared_spells_max)) && Number(res.prepared_spells_max) > 0
-              ? Number(res.prepared_spells_max)
-              : defaultPrepLimit;
-            const preparedList = Array.isArray(res.prepared_spells) ? res.prepared_spells.filter(Boolean) : [];
-            const cantripsList = Array.isArray(res.cantrips) ? res.cantrips.filter(Boolean) : [];
-            const spellbookList = Array.isArray(res.spellbook_spells) ? res.spellbook_spells.filter(Boolean) : [];
-            const selectedPresets = Array.isArray(res.selected_presets) ? res.selected_presets.filter(Boolean) : [];
-            const knownList = Array.isArray(res.known_spells) ? res.known_spells.filter(Boolean) : [];
-            const alwaysList = [
-              ...(Array.isArray(res.always_prepared_spells) ? res.always_prepared_spells : []),
-              ...(Array.isArray(res.permanently_prepared_spells) ? res.permanently_prepared_spells : [])
-            ].filter(Boolean);
-            const hasSpellSlots = Boolean(
-              (slotsObj && Object.keys(slotsObj).some((k) => Number(slotsObj[k] || 0) > 0))
-            );
-            const isSpellcaster = hasSpellSlots || preparedList.length > 0 || cantripsList.length > 0 || spellbookList.length > 0 || knownList.length > 0;
-            const notes = [];
-            if (isSpellcaster) {
-              if (!cantripsList.length) {
-                notes.push("Missing cantrips");
-              }
-              if (preparedList.length < prepLimit) {
-                notes.push(`Prepared spells: ${preparedList.length}/${prepLimit} (missing ${prepLimit - preparedList.length})`);
-              }
-              if ((clsLower.includes("wizard") || subLower.includes("eldritch knight")) && !spellbookList.length) {
-                notes.push("Missing spellbook / recorded spell entries");
-              }
-              if (!knownList.length && !preparedList.length && !spellbookList.length && !alwaysList.length) {
-                notes.push("Missing known/recorded spells");
-              }
-              if (!alwaysList.length && (clsLower.includes("paladin") || clsLower.includes("cleric") || clsLower.includes("ranger") || clsLower.includes("artificer"))) {
-                notes.push("No always-prepared / oath spells recorded");
-              }
-            }
-            if (!selectedPresets.length && !spellbookList.length && !preparedList.length) {
-              notes.push("Starter spell/gear choices not recorded");
-            }
-            if (res.level_up_pending) {
-              notes.push("Pending level-up choices to commit");
-            }
-            if (!notes.length) {
-              return `<div class="tile-sub" style="margin-top:10px; font-size:0.78rem; color:#86efac;">Prep &amp; choices complete (${preparedList.length}/${prepLimit} prepped).</div>`;
-            }
-            return `
-              <div style="margin-top:10px; padding:8px 10px; border-radius:8px; border:1px solid rgba(245,158,11,0.35); background:rgba(245,158,11,0.08);">
-                <div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-                  <div class="tile-sub" style="font-size:0.8rem; color:#fcd34d;">
-                    <strong>Check Choices:</strong> ${esc(notes.join(" · "))}
-                  </div>
-                  <button type="button" class="link-btn" style="font-size:0.78rem; padding:0;" onclick="state.charSubTab='spells'; render();">Open Spells →</button>
-                </div>
-              </div>
-            `;
-          })()}
-        </div>
-      ` : ""}`}
+        `;
+        return `<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:12px; align-items:start;">${slotsCardHtml}${equippedCardHtml}</div>`;
+      })()}`}
 
       ${charSubTab !== "spells" ? "" : (() => {
         const cantrips = Array.isArray(res.cantrips) ? res.cantrips : [];
