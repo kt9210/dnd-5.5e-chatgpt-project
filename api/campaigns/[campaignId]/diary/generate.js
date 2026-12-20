@@ -31,7 +31,7 @@ export default async function (req, res) {
       [campaignId]
     ),
     db.query(
-      "SELECT name, faction_or_affiliation, attitude, is_companion FROM npcs WHERE campaign_id = $1 ORDER BY is_companion DESC, updated_at DESC LIMIT 8",
+      "SELECT name, role_or_title, relationship_status, is_companion FROM npcs WHERE campaign_id = $1 ORDER BY is_companion DESC, updated_at DESC LIMIT 8",
       [campaignId]
     ),
     db.query(
@@ -75,7 +75,7 @@ export default async function (req, res) {
     .join("\n");
 
   const npcSummary = npcs
-    .map((n) => `${n.name} (${n.faction_or_affiliation || "contact"}, ${n.attitude || "neutral"})`)
+    .map((n) => `${n.name} (${n.role_or_title || "contact"}, ${n.relationship_status || "neutral"})`)
     .join(", ");
 
   const questSummary = quests
