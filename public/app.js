@@ -2664,6 +2664,42 @@ function renderDashboard() {
           const m = String(sl.label || "").match(/(\d+)/);
           if (m) slotsByLevel.set(Number(m[1]), sl);
         }
+        const spellLevelsByName = {
+          "mirror image": 2,
+          "web": 2,
+          "fireball": 3,
+          "counterspell": 3,
+          "hypnotic pattern": 3,
+          "fly": 3,
+          "dimension door": 4,
+          "polymorph": 4,
+          "banishment": 4,
+          "wall of fire": 4,
+          "wall of force": 5,
+          "synaptic static": 5,
+          "telekinesis": 5,
+          "scrying": 5,
+          "chain lightning": 6,
+          "disintegrate": 6,
+          "contingency": 6,
+          "globe of invulnerability": 6,
+          "forcecage": 7,
+          "teleport": 7,
+          "simulacrum": 7,
+          "reverse gravity": 7,
+          "maze": 8,
+          "mind blank": 8,
+          "clone": 8,
+          "demiplane": 8,
+          "wish": 9,
+          "meteor swarm": 9,
+          "true polymorph": 9,
+          "foresight": 9,
+          "astral projection": 9,
+          "imprisonment": 9,
+          "gate": 9,
+          "shapechange": 9
+        };
         const getSpellRecord = (name) => {
           const key = name.toLowerCase();
           const meta = spellMeta[key];
@@ -2673,8 +2709,12 @@ function renderDashboard() {
           const isPrepared = isAlwaysPrepared || prepared.some((p) => String(p).toLowerCase() === key);
           const inBook = spellbook.some((b) => String(b).toLowerCase() === key);
           const lvlMatch = (presetHit?.tag_label || "").match(/level\s*(\d+)/i);
-          const levelLabel = meta?.level || (isCantrip ? "Cantrip" : (lvlMatch ? `Level ${lvlMatch[1]}` : "Spell"));
-          const levelNum = isCantrip ? 0 : (levelLabel.match(/(\d+)/) ? Number(levelLabel.match(/(\d+)/)[1]) : 99);
+          const knownLevelNum = spellLevelsByName[key];
+          const levelLabel = meta?.level
+            || (isCantrip ? "Cantrip" : (lvlMatch ? `Level ${lvlMatch[1]}` : (knownLevelNum ? `Level ${knownLevelNum}` : "Spell")));
+          const levelNum = isCantrip
+            ? 0
+            : (levelLabel.match(/(\d+)/) ? Number(levelLabel.match(/(\d+)/)[1]) : (knownLevelNum || 99));
           const schoolLabel = meta?.school || (presetHit?.tag_label ? String(presetHit.tag_label).split("·")[0].trim() : "Arcane");
           const summary = meta?.summary || presetHit?.summary || "Prepared or recorded arcane spell.";
           let hasSlotsRemaining = true;
