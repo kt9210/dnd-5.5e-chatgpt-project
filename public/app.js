@@ -2434,11 +2434,15 @@ function renderSetup() {
         return `
           <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:8px;">
             <label>Remaining Starting Gold: ${gearInfo.remaining} gp / ${gearInfo.budget} gp</label>
-            <div class="filter-bar" style="margin:0;">
-              ${[["all", "All"], ["armor", "Armor"], ["weapon", "Weapons"], ["gear", "Gear"], ["component", "Components"], ["spell", "Spells"]].map(([catKey, lbl]) => `
+            <div class="filter-bar" style="margin:0; flex-wrap:wrap;">
+              ${[["all", "All"], ["armor", "Armor"], ["weapon", "Weapons"], ["kit", "Kits & Packs"], ["tool", "Tools"], ["gear", "Gear"], ["component", "Components"], ["spell", "Spells"]].map(([catKey, lbl]) => `
                 <button type="button" class="filter-chip ${activeCat === catKey ? "active" : ""}" onclick="state.setupForm.gearCategory='${catKey}'; render();">${lbl}</button>
               `).join("")}
             </div>
+          </div>
+          <div class="row" style="gap:8px; margin-bottom:10px; align-items:center;">
+            <input type="text" value="${esc(f.gearSearch || "")}" placeholder="Search kits, tools, armor, weapons, potions, spells..." oninput="state.setupForm.gearSearch=this.value; render();" style="flex:1; min-width:220px;" />
+            ${f.selectedGearAndSpells.length ? `<span class="badge info">${f.selectedGearAndSpells.length} equipped</span>` : ""}
           </div>
           ${gearInfo.overBudget ? `
             <div class="error-box">
@@ -2493,9 +2497,12 @@ function renderSetup() {
                       <td class="tile-sub" style="color:var(--text);">${esc(item.summary || item.tag_label || "")}</td>
                       <td>${cost ? `<span class="badge warn">${cost} gp</span>` : `<span class="badge">Free / Spell</span>`}</td>
                       <td>
-                        <button type="button" class="${checked ? "primary" : ""}" onclick="toggleArrayItem(state.setupForm.selectedGearAndSpells, '${esc(item.display_name)}')">
-                          ${checked ? "Equipped" : "Equip"}
-                        </button>
+                        <div class="row" style="gap:6px; flex-wrap:nowrap;">
+                          <button type="button" class="${checked ? "primary" : ""}" ${isLocked ? "disabled" : ""} onclick="toggleArrayItem(state.setupForm.selectedGearAndSpells, '${esc(item.display_name)}')">
+                            ${checked ? "Equipped" : "Equip"}
+                          </button>
+                          ${checked ? `<button type="button" class="btn" ${isLocked ? "disabled" : ""} onclick="sellGearItem('${esc(item.display_name)}', ${isLocked})">Sell</button>` : ""}
+                        </div>
                       </td>
                     </tr>
                   `;
