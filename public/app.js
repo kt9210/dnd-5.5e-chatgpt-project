@@ -2581,6 +2581,52 @@ function renderDashboard() {
               `;
             }).join("")}
           </div>
+          ${(() => {
+            const clsLower = String(ch.class_name || "").toLowerCase();
+            const isCaster = ["bard", "cleric", "druid", "sorcerer", "wizard", "paladin", "ranger", "artificer", "warlock"].some((k) => clsLower.includes(k));
+            if (!isCaster) return "";
+            const charLevel = Math.max(1, Number(ch.level || 1));
+            const intModNum = Math.floor((Number(ch.int_score ?? ch.base_int ?? 10) - 10) / 2);
+            const defaultPrepLimit = clsLower.includes("wizard")
+              ? Math.max(1, charLevel + intModNum)
+              : Math.max(2, charLevel + Math.max(0, intModNum));
+            const prepLimit = Number.isFinite(Number(res.prepared_spells_max)) && Number(res.prepared_spells_max) > 0
+              ? Number(res.prepared_spells_max)
+              : defaultPrepLimit;
+            const preparedList = Array.isArray(res.prepared_spells) ? res.prepared_spells.filter(Boolean) : [];
+            const cantripsList = Array.isArray(res.cantrips) ? res.cantrips.filter(Boolean) : [];
+            const spellbookList = Array.isArray(res.spellbook_spells) ? res.spellbook_spells.filter(Boolean) : [];
+            const selectedPresets = Array.isArray(res.selected_presets) ? res.selected_presets.filter(Boolean) : [];
+            const notes = [];
+            if (preparedList.length < prepLimit) {
+              notes.push(`Prepared spells: ${preparedList.length}/${prepLimit} (missing ${prepLimit - preparedList.length})`);
+            }
+            if (!cantripsList.length) {
+              notes.push("No cantrips recorded");
+            }
+            if (clsLower.includes("wizard") && !spellbookList.length) {
+              notes.push("Spellbook entries missing");
+            }
+            if (!selectedPresets.length && !spellbookList.length && !preparedList.length) {
+              notes.push("Starter spell/gear choices not recorded");
+            }
+            if (res.level_up_pending) {
+              notes.push("Pending level-up choices to commit");
+            }
+            if (!notes.length) {
+              return `<div class="tile-sub" style="margin-top:10px; font-size:0.78rem; color:#86efac;">Prep &amp; choices complete (${preparedList.length}/${prepLimit} prepped).</div>`;
+            }
+            return `
+              <div style="margin-top:10px; padding:8px 10px; border-radius:8px; border:1px solid rgba(245,158,11,0.35); background:rgba(245,158,11,0.08);">
+                <div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                  <div class="tile-sub" style="font-size:0.8rem; color:#fcd34d;">
+                    <strong>Check Choices:</strong> ${esc(notes.join(" · "))}
+                  </div>
+                  <button type="button" class="link-btn" style="font-size:0.78rem; padding:0;" onclick="state.charSubTab='spells'; render();">Open Spells →</button>
+                </div>
+              </div>
+            `;
+          })()}
         </div>
       ` : ""}`}
 
