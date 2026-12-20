@@ -569,28 +569,70 @@ async function setLevelUpPending(campaignId, nextPending) {
 }
 window.setLevelUpPending = setLevelUpPending;
 
+async function commitLevelUp(campaignId, payload) {
+  if (!campaignId || !payload) return;
+  try {
+    const resp = await fetch(`${API}/campaigns/${encodeURIComponent(campaignId)}/character`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (!resp.ok) {
+      state.validationError = `Could not commit level-up (HTTP ${resp.status}).`;
+      render();
+      return;
+    }
+    if (payload.log_summary) {
+      await fetch(`${API}/campaigns/${encodeURIComponent(campaignId)}/logs`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          event_type: "level_up",
+          summary: payload.log_summary
+        })
+      });
+    }
+    state.levelUpModalOpen = false;
+    state.levelUpBannerVisible = false;
+    state.levelUpSimPreview = null;
+    state.levelUpStep = 1;
+    await loadCampaign(campaignId, "dashboard");
+  } catch (err) {
+    state.validationError = `Network error committing level-up: ${err?.message || err}`;
+    render();
+  }
+}
+window.commitLevelUp = commitLevelUp;
+
 async function loadCampaign(campaignId, targetView = "dashboard") {
+  state.loadingCampaignId = campaignId;
   state.campaignId = campaignId;
   state.view = targetView;
   state.activeTab = "main";
   state.validationError = "";
   state.notice = "";
   state.newCampaignOpen = false;
+  render();
   try {
     const res = await fetch(`${API}/campaigns/${encodeURIComponent(campaignId)}`);
     if (!res.ok) {
+      state.loadingCampaignId = null;
       state.detail = null;
+      state.validationError = `Could not open campaign (HTTP ${res.status}).`;
       showOverview();
       return;
     }
     state.detail = await res.json();
+    state.loadingCampaignId = null;
     initSetupFormFromDetail();
     const btnSetup = document.getElementById("btn-setup");
     const btnDash = document.getElementById("btn-dash");
     if (btnSetup) btnSetup.style.display = "inline-block";
     if (btnDash) btnDash.style.display = "inline-block";
     render();
-  } catch (_err) {
+  } catch (err) {
+    state.loadingCampaignId = null;
+    state.validationError = `Network error opening campaign: ${err?.message || err}`;
     showOverview();
   }
 }
@@ -1181,7 +1223,10 @@ function renderTileGroup(title, list) {
         <div style="min-width:0; flex:1;">
           <div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
             <div class="tile-title" style="margin:0;">${esc(c.campaign_name)}</div>
-            ${levelUpBubbleHtml}
+            <div class="row" style="gap:6px; align-items:center;">
+              ${state.loadingCampaignId === c.campaign_id ? '<span class="badge info">Opening…</span>' : ""}
+              ${levelUpBubbleHtml}
+            </div>
           </div>
           <div class="tile-sub">${esc(c.setting_name || "Unset World")}</div>
           <div class="tile-sub" style="margin-top:3px; color:var(--accent);">${esc(pcLine)}</div>
@@ -2578,51 +2623,24 @@ function renderDashboard() {
                   <li><strong>New Spellbook Spells:</strong> ${esc(bookList.join(", ") || "None")}</li>
                 </ul>
                 <button type="button" class="btn primary" style="cursor:pointer;" onclick="
-                  (async () => {
-                    const baseMaxHp = Number(${Number(ch.max_hp || 20)});
-                    const baseCurHp = Number(${Number(ch.current_hp || 18)});
-                    const newMaxHp = baseMaxHp + ${hpGain};
-                    const newCurHp = Math.min(newMaxHp, baseCurHp + ${hpGain});
-                    const mergedCantrips = Array.from(new Set([...(${JSON.stringify(existingRes.cantrips || [])}), '${cantPick.replace(/'/g, "\\'")}']));
-                    const mergedBook = Array.from(new Set([...(${JSON.stringify(existingRes.spellbook_spells || [])}), ...(${JSON.stringify(bookList)})]));
-                    const nextRes = {
-                      ...(${JSON.stringify(existingRes)}),
-                      cantrips: mergedCantrips,
-                      spellbook_spells: mergedBook,
+                  window.commitLevelUp('${esc(c.campaign_id)}', {
+                    is_level_up: true,
+                    partial_update: true,
+                    level: ${nextLvlNum},
+                    int_score: ${nextInt},
+                    max_hp: ${Number(ch.max_hp || 20) + hpGain},
+                    current_hp: Math.min(${Number(ch.max_hp || 20) + hpGain}, ${Number(ch.current_hp || 18) + hpGain}),
+                    hit_dice_json: { d6_max: ${nextLvlNum}, d6_remaining: ${nextLvlNum} },
+                    spell_slots_json: { level_1: 4, level_2: 3 },
+                    class_resources_json: {
+                      ...${JSON.stringify(existingRes)},
+                      cantrips: Array.from(new Set([...${JSON.stringify(existingRes.cantrips || [])}, '${cantPick.replace(/'/g, "\\'")}'])),
+                      spellbook_spells: Array.from(new Set([...${JSON.stringify(existingRes.spellbook_spells || [])}, ...${JSON.stringify(bookList)}])),
                       level_up_pending: false,
                       last_level_up_feat: '${asiPick}'
-                    };
-                    const resp = await fetch('${API}/campaigns/' + encodeURIComponent('${esc(c.campaign_id)}') + '/character', {
-                      method: 'PUT',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        is_level_up: true,
-                        partial_update: true,
-                        level: ${nextLvlNum},
-                        int_score: ${nextInt},
-                        max_hp: newMaxHp,
-                        current_hp: newCurHp,
-                        hit_dice_json: { d6_max: ${nextLvlNum}, d6_remaining: ${nextLvlNum} },
-                        spell_slots_json: { level_1: 4, level_2: 3 },
-                        class_resources_json: nextRes
-                      })
-                    });
-                    if (resp.ok) {
-                      await fetch('${API}/campaigns/' + encodeURIComponent('${esc(c.campaign_id)}') + '/logs', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                          event_type: 'level_up',
-                          summary: 'Advanced to Level ${nextLvlNum} (+${hpGain} HP, +${cantPick}, +${bookList.join(', ') || 'no book spells'})'
-                        })
-                      });
-                      state.levelUpModalOpen = false;
-                      state.levelUpBannerVisible = false;
-                      state.levelUpSimPreview = null;
-                      state.levelUpStep = 1;
-                      await loadCampaign('${esc(c.campaign_id)}', 'dashboard');
-                    }
-                  })();
+                    },
+                    log_summary: 'Advanced to Level ${nextLvlNum} (+${hpGain} HP, +${cantPick}, +${bookList.join(', ') || 'no book spells'})'
+                  });
                 ">Commit Level ${nextLvlNum} Now</button>
               `;
             })() : ""}
