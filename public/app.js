@@ -3073,53 +3073,26 @@ function renderDashboard() {
     }).join("") || '<div class="empty">No locations discovered yet</div>';
   } else if (state.activeTab === "npcs") {
     const npcList = d.npcs || [];
-    const factions = Array.isArray(ws.faction_state_json) ? ws.faction_state_json : [];
-    const getFactionStandingStyle = (npc) => {
-      const hay = `${npc.name || ""} ${npc.role_or_title || ""} ${npc.notes || ""} ${(Array.isArray(npc.learned_details_json) ? npc.learned_details_json.join(" ") : "")}`.toLowerCase();
-      const matched = factions.find((f) => {
-        const fn = (typeof f === "string" ? f : (f.name || f.faction || "")).toLowerCase();
-        if (!fn) return false;
-        if (fn.includes("patent") && (hay.includes("patent") || hay.includes("auditor"))) return true;
-        if (fn.includes("seventh gear") && (hay.includes("seventh gear") || hay.includes("lamplighter"))) return true;
-        if (fn.includes("bellwright") && (hay.includes("bellwright") || hay.includes("foundry"))) return true;
-        if (fn.includes("sunken accord") && (hay.includes("accord") || hay.includes("archivist"))) return true;
-        if (fn.includes("iron-tether") && (hay.includes("courier") || hay.includes("tether"))) return true;
-        const tokens = fn.split(/\s+/).filter((t) => t.length >= 5 && !["union", "guild", "house", "keepers", "accord"].includes(t));
-        return tokens.some((tok) => hay.includes(tok));
-      });
-      const standing = matched && typeof matched !== "string"
-        ? (matched.standing || matched.status || npc.relationship_status || "Neutral")
-        : (npc.relationship_status || "Neutral");
-      const s = String(standing).toLowerCase();
-      if (s.includes("hostil") || s.includes("enemy") || s.includes("war")) {
-        return { label: standing, color: "#ef4444", bg: "rgba(239,68,68,0.16)", border: "rgba(239,68,68,0.45)", faction: matched?.name || "" };
+    const getTrustColor = (scoreRaw, statusRaw) => {
+      const score = Number(scoreRaw ?? 0);
+      const st = String(statusRaw || "").toLowerCase();
+      if (score <= -2 || st.includes("hostil") || st.includes("enemy")) {
+        return { pos: 14, color: "#ef4444" };
       }
-      if (s.includes("cautio") || s.includes("wary") || s.includes("unfriendly")) {
-        return { label: standing, color: "#f97316", bg: "rgba(249,115,22,0.16)", border: "rgba(249,115,22,0.45)", faction: matched?.name || "" };
+      if (score < 0 || st.includes("cautio") || st.includes("wary")) {
+        return { pos: 32, color: "#f97316" };
       }
-      if (s.includes("friend") || s.includes("allied") || s.includes("honored")) {
-        return { label: standing, color: "#22c55e", bg: "rgba(34,197,94,0.16)", border: "rgba(34,197,94,0.45)", faction: matched?.name || "" };
+      if (score >= 2 || st.includes("allied") || st.includes("devoted")) {
+        return { pos: 88, color: "#22c55e" };
       }
-      return { label: standing, color: "#eab308", bg: "rgba(234,179,8,0.16)", border: "rgba(234,179,8,0.45)", faction: matched?.name || "" };
+      if (score > 0 || st.includes("friend")) {
+        return { pos: 72, color: "#4ade80" };
+      }
+      return { pos: 50, color: "#eab308" };
     };
     const renderTrustBar = (scoreRaw, statusRaw) => {
       const score = Number(scoreRaw ?? 0);
-      const st = String(statusRaw || "").toLowerCase();
-      let pos = 50;
-      let color = "#eab308";
-      if (score <= -2 || st.includes("hostil") || st.includes("enemy")) {
-        pos = 14;
-        color = "#ef4444";
-      } else if (score < 0 || st.includes("cautio") || st.includes("wary")) {
-        pos = 32;
-        color = "#f97316";
-      } else if (score >= 2 || st.includes("allied") || st.includes("devoted")) {
-        pos = 88;
-        color = "#22c55e";
-      } else if (score > 0 || st.includes("friend")) {
-        pos = 72;
-        color = "#4ade80";
-      }
+      const { pos, color } = getTrustColor(score, statusRaw);
       return `
         <div style="display:flex; flex-direction:column; gap:3px; width:170px; flex-shrink:0;">
           <div style="position:relative; height:8px; border-radius:999px; background:rgba(148,163,184,0.22); overflow:hidden;">
@@ -3137,22 +3110,17 @@ function renderDashboard() {
       const isFocused = state.focusNpcId && state.focusNpcId === npc.id;
       const details = Array.isArray(npc.learned_details_json) ? npc.learned_details_json : [];
       const blurb = npc.notes || details[0] || "";
-      const fStyle = getFactionStandingStyle(npc);
       const trustScore = Number(npc.trust_score ?? 0);
+      const tStyle = getTrustColor(trustScore, npc.relationship_status);
       return `
-      <div class="card" style="cursor:pointer; border-left:4px solid ${fStyle.color}; ${isFocused ? `border:1px solid ${fStyle.color};` : ""}" onclick="state.popupEntity={type:'npc',id:'${esc(npc.id)}',returnTo:null}; render();">
+      <div class="card" style="cursor:pointer; border-left:4px solid ${tStyle.color}; ${isFocused ? `border:1px solid ${tStyle.color};` : ""}" onclick="state.popupEntity={type:'npc',id:'${esc(npc.id)}',returnTo:null}; render();">
         <div class="row" style="align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;">
           <div class="row" style="align-items:center; gap:12px; min-width:0; flex:1;">
             ${renderArtThumb(npc.image_url, npc.name, "pc", "", npc.image_key || "")}
             <div style="min-width:0; flex:1;">
               <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-                <div class="row" style="align-items:center; gap:6px; flex-wrap:wrap;">
-                  <span style="font-weight:700;">${esc(npc.name)}</span>
-                  ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""}
-                  <span class="badge" style="color:${fStyle.color}; background:${fStyle.bg}; border-color:${fStyle.border};">${esc(fStyle.label)} · Trust ${esc(trustScore >= 0 ? `+${trustScore}` : trustScore)}</span>
-                  ${fStyle.faction ? `<span class="badge" style="color:${fStyle.color}; border-color:${fStyle.border};">${esc(fStyle.faction)}</span>` : ""}
-                </div>
-                ${renderTrustBar(trustScore, fStyle.label)}
+                <div style="font-weight:700;">${esc(npc.name)} ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""} <span class="badge">${esc(npc.relationship_status)}</span></div>
+                ${renderTrustBar(trustScore, npc.relationship_status)}
               </div>
               <div class="tile-sub" style="margin-top:3px;">${esc(npc.current_location_name || "Unknown")}${npc.is_companion ? ` · Companion (${esc(npc.companion_status || "traveling")})` : ""}</div>
               ${blurb ? `<div class="tile-sub" style="margin-top:5px; line-height:1.45;">${esc(blurb)}</div>` : ""}
