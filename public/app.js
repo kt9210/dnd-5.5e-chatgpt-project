@@ -2788,27 +2788,11 @@ function renderDashboard() {
               const rawPrepLimit = Number.isFinite(Number(res.prepared_spells_max)) && Number(res.prepared_spells_max) > 0
                 ? Number(res.prepared_spells_max)
                 : defaultPrepLimit;
-              const isKnownCaster = subLower.includes("eldritch knight") || subLower.includes("arcane trickster") || clsLower.includes("sorcerer") || clsLower.includes("bard") || clsLower.includes("warlock") || clsLower.includes("ranger");
-              const prepLimit = (isKnownCaster && knownMax > 0) ? Math.min(rawPrepLimit, knownMax) : rawPrepLimit;
-              const preparedList = Array.isArray(res.prepared_spells) ? res.prepared_spells.filter(Boolean) : [];
-              const cantripsList = Array.isArray(res.cantrips) ? res.cantrips.filter(Boolean) : [];
-              const spellbookList = Array.isArray(res.spellbook_spells) ? res.spellbook_spells.filter(Boolean) : [];
-              const selectedPresets = Array.isArray(res.selected_presets) ? res.selected_presets.filter(Boolean) : [];
-              const knownList = Array.isArray(res.known_spells) ? res.known_spells.filter(Boolean) : [];
-              const alwaysList = [
-                ...(Array.isArray(res.always_prepared_spells) ? res.always_prepared_spells : []),
-                ...(Array.isArray(res.permanently_prepared_spells) ? res.permanently_prepared_spells : [])
-              ].filter(Boolean);
-              const hasSpellSlots = Boolean(
-                (slotsObj && Object.keys(slotsObj).some((k) => Number(slotsObj[k] || 0) > 0))
-              );
-              const isSpellcaster = hasSpellSlots || preparedList.length > 0 || cantripsList.length > 0 || spellbookList.length > 0 || knownList.length > 0;
-              const cantripMax = Number.isFinite(Number(res.cantrips_max)) && Number(res.cantrips_max) >= 0
-                ? Number(res.cantrips_max)
-                : (subLower.includes("eldritch knight") ? (charLevel >= 10 ? 3 : (charLevel >= 3 ? 2 : 0)) : 0);
               const knownMax = Number.isFinite(Number(res.known_spells_max)) && Number(res.known_spells_max) > 0
                 ? Number(res.known_spells_max)
                 : (subLower.includes("eldritch knight") ? (charLevel >= 19 ? 13 : (charLevel >= 16 ? 11 : (charLevel >= 13 ? 10 : (charLevel >= 10 ? 7 : (charLevel >= 7 ? 5 : (charLevel >= 3 ? 3 : 0)))))) : 0);
+              const isKnownCaster = subLower.includes("eldritch knight") || subLower.includes("arcane trickster") || clsLower.includes("sorcerer") || clsLower.includes("bard") || clsLower.includes("warlock") || clsLower.includes("ranger");
+              const prepLimit = (isKnownCaster && knownMax > 0) ? Math.min(rawPrepLimit, knownMax) : rawPrepLimit;
               const recordedUnion = new Set([...cantripsList, ...preparedList, ...spellbookList, ...knownList, ...alwaysList].map((s) => String(s || "").trim().toLowerCase()).filter(Boolean));
               const cantripSet = new Set(cantripsList.map((s) => String(s || "").trim().toLowerCase()));
               const leveledKnownList = knownList.length
