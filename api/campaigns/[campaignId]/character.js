@@ -345,6 +345,26 @@ export default async function (req, res) {
     remainingGold = Math.min(startingAllowance, Number(existing.remaining_starting_gold_gp));
   }
 
+  const resForValidation = {
+    ...(existing?.class_resources_json && typeof existing.class_resources_json === "object" ? existing.class_resources_json : {}),
+    ...(body.class_resources_json && typeof body.class_resources_json === "object" ? body.class_resources_json : {})
+  };
+  const cantripsIn = Array.isArray(resForValidation.cantrips) ? resForValidation.cantrips.filter(Boolean) : [];
+  const knownIn = Array.isArray(resForValidation.known_spells) ? resForValidation.known_spells.filter(Boolean) : [];
+  const subLowerVal = String(subclassName || "").toLowerCase();
+  const cantripsMax = Number.isFinite(Number(resForValidation.cantrips_max)) && Number(resForValidation.cantrips_max) >= 0
+    ? Number(resForValidation.cantrips_max)
+    : (subLowerVal.includes("eldritch knight") ? (nextLevel >= 10 ? 3 : (nextLevel >= 3 ? 2 : 0)) : 0);
+  const knownMax = Number.isFinite(Number(resForValidation.known_spells_max)) && Number(resForValidation.known_spells_max) > 0
+    ? Number(resForValidation.known_spells_max)
+    : (subLowerVal.includes("eldritch knight") ? (nextLevel >= 19 ? 13 : (nextLevel >= 16 ? 11 : (nextLevel >= 13 ? 10 : (nextLevel >= 10 ? 7 : (nextLevel >= 7 ? 5 : (nextLevel >= 3 ? 3 : 0)))))) : 0);
+  if (cantripsMax > 0 && cantripsIn.length > cantripsMax) {
+    return res.status(400).json({ error: `Cantrips known (${cantripsIn.length}) exceeds cap (${cantripsMax}).` });
+  }
+  if (knownMax > 0 && knownIn.length > knownMax) {
+    return res.status(400).json({ error: `Known spells (${knownIn.length}) exceeds cap (${knownMax}).` });
+  }
+
   const leveledUp = Boolean(existing) && Number(nextLevel) > Number(existing.level || 1);
   if (leveledUp && existingResources && typeof existingResources === "object") {
     const prevBook = Array.isArray(existing?.class_resources_json?.spellbook_spells)
