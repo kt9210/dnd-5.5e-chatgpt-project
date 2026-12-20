@@ -5966,33 +5966,71 @@ function renderSpellPickerWindow() {
     if (m) return `Level ${m[1]}`;
     return "Spell";
   };
+  const cantripNameSet = new Set([
+    "ray of frost", "prestidigitation", "mage hand", "minor illusion", "fire bolt", "shocking grasp",
+    "booming blade", "green-flame blade", "sacred flame", "guidance", "resistance", "mending",
+    "druidcraft", "vicious mockery", "eldritch blast", ...cantrips.map((c) => String(c).toLowerCase())
+  ]);
+  const resolvePickerLevelNum = (nm) => {
+    const low = String(nm || "").trim().toLowerCase();
+    if (pickerLevelMap[low] === "Cantrip" || cantripNameSet.has(low)) return 0;
+    const tag = presetSpellMap.get(low) || "";
+    if (/cantrip/i.test(tag)) return 0;
+    const m = (pickerLevelMap[low] || tag).match(/(\d+)/);
+    return m ? Number(m[1]) : 1;
+  };
+  const groupSpellsByLevel = (names) => {
+    const map = new Map();
+    for (const nm of names) {
+      const lvlNum = resolvePickerLevelNum(nm);
+      if (!map.has(lvlNum)) {
+        map.set(lvlNum, { levelNum: lvlNum, label: lvlNum === 0 ? "Cantrips (At-Will)" : `Level ${lvlNum} (Spell Slots)`, items: [] });
+      }
+      map.get(lvlNum).items.push(nm);
+    }
+    return Array.from(map.values()).sort((a, b) => a.levelNum - b.levelNum);
+  };
+  const recordedCantripCount = recorded.filter((nm) => resolvePickerLevelNum(nm) === 0).length;
+  const recordedLeveledCount = recorded.length - recordedCantripCount;
+  const recordedGroups = groupSpellsByLevel(recorded);
+  const eligibleGroups = groupSpellsByLevel(eligibleToAdd);
   return `
     <div style="position:fixed; inset:0; z-index:999; background:rgba(7,9,14,0.84); backdrop-filter:blur(6px); overflow-y:auto; padding:24px 16px;" onclick="state.spellPickerOpen=false; render();">
-      <div class="card" style="max-width:740px; margin:24px auto; border:1px solid rgba(56,189,248,0.45); background:#111622;" onclick="event.stopPropagation();">
+      <div class="card" style="max-width:780px; margin:24px auto; border:1px solid rgba(56,189,248,0.45); background:#111622;" onclick="event.stopPropagation();">
         <div class="row" style="align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px;">
           <div>
             <h3 style="margin:0;">Add Spells — ${esc(ch.character_name || "Adventurer")}</h3>
-            <div class="tile-sub" style="margin-top:3px;">${knownMax ? `Known: ${knownCount}/${knownMax}` : `Recorded: ${recorded.length}`} · Prepared: ${prepared.length}/${prepLimit}</div>
+            <div class="tile-sub" style="margin-top:3px;">Cantrips: ${recordedCantripCount} · ${knownMax ? `Leveled Known: ${recordedLeveledCount}/${knownMax}` : `Leveled Recorded: ${recordedLeveledCount}`} · Prepared: ${prepared.length}/${prepLimit}</div>
           </div>
           <button type="button" class="btn" style="cursor:pointer;" onclick="state.spellPickerOpen=false; render();">Close</button>
         </div>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:12px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(310px, 1fr)); gap:12px;">
           <div style="padding:10px 12px; border-radius:8px; border:1px solid rgba(148,163,184,0.25); background:rgba(15,23,42,0.55);">
-            <div style="font-weight:700; font-size:0.85rem; margin-bottom:8px;">Known / Recorded (${recorded.length})</div>
-            ${recorded.length ? recorded.map((nm) => {
-              const safeNm = JSON.stringify(nm).replace(/"/g, "&quot;");
-              const ok = isAllowed(nm);
-              const lvl = resolvePickerSpellLevel(nm);
-              return `<div class="row" style="align-items:center; justify-content:space-between; gap:8px; padding:4px 0; border-bottom:1px solid rgba(148,163,184,0.12);"><div class="row" style="gap:6px; align-items:center; flex-wrap:wrap;"><span style="font-size:0.84rem; color:${ok ? "#e2e8f0" : "#fca5a5"};">${esc(nm)}${!ok ? " (Ineligible)" : ""}</span><span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);">${esc(lvl)}</span></div><button type="button" class="btn" style="cursor:pointer; font-size:0.74rem; padding:3px 8px;" onclick="window.__removeClassSpell(${safeNm});">Remove</button></div>`;
-            }).join("") : `<div class="empty">No spells recorded</div>`}
+            <div style="font-weight:700; font-size:0.85rem; margin-bottom:8px;">Known / Recorded by Level (${recorded.length})</div>
+            ${recordedGroups.length ? recordedGroups.map((grp) => `
+              <div style="margin-bottom:10px;">
+                <div class="tile-sub" style="font-weight:700; font-size:0.74rem; text-transform:uppercase; letter-spacing:0.06em; color:${grp.levelNum === 0 ? "#86efac" : "#c4b5fd"}; margin-bottom:4px; padding-bottom:2px; border-bottom:1px solid rgba(148,163,184,0.18);">${esc(grp.label)} · ${grp.items.length}</div>
+                ${grp.items.map((nm) => {
+                  const safeNm = JSON.stringify(nm).replace(/"/g, "&quot;");
+                  const ok = isAllowed(nm);
+                  const lvl = resolvePickerSpellLevel(nm);
+                  return `<div class="row" style="align-items:center; justify-content:space-between; gap:8px; padding:4px 0; border-bottom:1px solid rgba(148,163,184,0.12);"><div class="row" style="gap:6px; align-items:center; flex-wrap:wrap;"><span style="font-size:0.84rem; color:${ok ? "#e2e8f0" : "#fca5a5"};">${esc(nm)}${!ok ? " (Ineligible)" : ""}</span><span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);">${esc(lvl)}</span></div><button type="button" class="btn" style="cursor:pointer; font-size:0.74rem; padding:3px 8px;" onclick="window.__removeClassSpell(${safeNm});">Remove</button></div>`;
+                }).join("")}
+              </div>
+            `).join("") : `<div class="empty">No spells recorded</div>`}
           </div>
           <div style="padding:10px 12px; border-radius:8px; border:1px solid rgba(56,189,248,0.3); background:rgba(15,23,42,0.55);">
-            <div style="font-weight:700; font-size:0.85rem; color:#7dd3fc; margin-bottom:8px;">Eligible to Add (${eligibleToAdd.length})</div>
-            ${eligibleToAdd.length ? eligibleToAdd.map((nm) => {
-              const safeNm = JSON.stringify(nm).replace(/"/g, "&quot;");
-              const lvl = resolvePickerSpellLevel(nm);
-              return `<div class="row" style="align-items:center; justify-content:space-between; gap:8px; padding:4px 0; border-bottom:1px solid rgba(148,163,184,0.12);"><div class="row" style="gap:6px; align-items:center; flex-wrap:wrap;"><span style="font-size:0.84rem;">${esc(nm)}</span><span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);">${esc(lvl)}</span></div><button type="button" class="btn" style="cursor:pointer; font-size:0.74rem; padding:3px 9px; background:rgba(16,185,129,0.18); color:#6ee7b7; border:1px solid rgba(52,211,153,0.5);" onclick="window.__addClassSpell(${safeNm});">Add</button></div>`;
-            }).join("") : `<div class="empty">No additional eligible spells in pool</div>`}
+            <div style="font-weight:700; font-size:0.85rem; color:#7dd3fc; margin-bottom:8px;">Eligible to Add by Level (${eligibleToAdd.length})</div>
+            ${eligibleGroups.length ? eligibleGroups.map((grp) => `
+              <div style="margin-bottom:10px;">
+                <div class="tile-sub" style="font-weight:700; font-size:0.74rem; text-transform:uppercase; letter-spacing:0.06em; color:${grp.levelNum === 0 ? "#86efac" : "#7dd3fc"}; margin-bottom:4px; padding-bottom:2px; border-bottom:1px solid rgba(56,189,248,0.22);">${esc(grp.label)} · ${grp.items.length}</div>
+                ${grp.items.map((nm) => {
+                  const safeNm = JSON.stringify(nm).replace(/"/g, "&quot;");
+                  const lvl = resolvePickerSpellLevel(nm);
+                  return `<div class="row" style="align-items:center; justify-content:space-between; gap:8px; padding:4px 0; border-bottom:1px solid rgba(148,163,184,0.12);"><div class="row" style="gap:6px; align-items:center; flex-wrap:wrap;"><span style="font-size:0.84rem;">${esc(nm)}</span><span class="badge" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border:1px solid rgba(168,85,247,0.4);">${esc(lvl)}</span></div><button type="button" class="btn" style="cursor:pointer; font-size:0.74rem; padding:3px 9px; background:rgba(16,185,129,0.18); color:#6ee7b7; border:1px solid rgba(52,211,153,0.5);" onclick="window.__addClassSpell(${safeNm});">Add</button></div>`;
+                }).join("")}
+              </div>
+            `).join("") : `<div class="empty">No additional eligible spells in pool</div>`}
           </div>
         </div>
       </div>
