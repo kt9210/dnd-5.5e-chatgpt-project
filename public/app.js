@@ -4270,9 +4270,12 @@ function renderDashboard() {
                 det.in_game_day ? `Day ${det.in_game_day}` : "",
                 det.location_name || ""
               ].filter(Boolean);
+          const diaryLevel = det.level ?? det.to_level ?? "";
           const badgeText = isLevelUp
             ? `Milestone · Lv.${det.to_level || det.level || ""}`
-            : (det.title || l.event_type || m.label);
+            : (isHighlightsTab
+              ? `${det.title || "Diary Entry"}${diaryLevel ? ` · Lv.${diaryLevel}` : ""}`
+              : (det.title || l.event_type || m.label));
           const paragraphs = String(l.summary || "")
             .split(/\n{2,}/)
             .map((p) => p.trim())
@@ -6218,7 +6221,9 @@ function renderDiaryEntryWindow() {
   const entry = logs.find((l) => String(l?.id || "") === logId);
   if (!entry) return "";
   const det = (entry.details_json && typeof entry.details_json === "object") ? entry.details_json : {};
-  const title = det.title || "Story Diary Entry";
+  const baseTitle = det.title || "Story Diary Entry";
+  const diaryLevel = det.level ?? det.to_level ?? "";
+  const title = diaryLevel ? `${baseTitle} · Lv.${diaryLevel}` : baseTitle;
   const metaBits = [
     det.session ? `Session ${det.session}` : "",
     det.in_game_day ? `Day ${det.in_game_day}` : "",
