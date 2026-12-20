@@ -4277,13 +4277,22 @@ function renderDashboard() {
             .split(/\n{2,}/)
             .map((p) => p.trim())
             .filter(Boolean);
+          const excerptText = (() => {
+            const first = paragraphs[0] || String(l.summary || "").trim();
+            if (first.length <= 165) return first;
+            const cut = first.slice(0, 162);
+            const sp = cut.lastIndexOf(" ");
+            return `${(sp > 80 ? cut.slice(0, sp) : cut)}…`;
+          })();
+          const safeLogId = JSON.stringify(String(l.id || "")).replace(/"/g, "&quot;");
           const bodyTextHtml = isHighlightsTab
-            ? paragraphs.map((p) => `<p style="margin:8px 0 0; color:#e2e8f0; line-height:1.68; font-size:0.94rem;">${esc(p)}</p>`).join("")
+            ? `<div style="margin-top:6px; color:#cbd5e1; font-size:0.9rem; line-height:1.5;">${esc(excerptText)}</div><div class="tile-sub" style="margin-top:6px; font-size:0.78rem; color:#fbbf24;">Click to open full diary entry →</div>`
             : `<div style="margin-top:6px; color:${m.text}; font-weight:500; line-height:1.55;">${esc(l.summary)}</div>`;
           const cardStyle = isHighlightsTab
-            ? "margin-bottom:14px; padding:14px 16px; border-radius:10px; background:rgba(15,23,42,0.72); border:1px solid rgba(245,158,11,0.28); border-left:4px solid #f59e0b;"
+            ? "margin-bottom:12px; padding:12px 15px; border-radius:10px; background:rgba(15,23,42,0.72); border:1px solid rgba(245,158,11,0.28); border-left:4px solid #f59e0b; cursor:pointer;"
             : `margin-bottom:10px; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.45); border-bottom:1px solid rgba(148,163,184,0.16); border-left:3px solid ${m.dot};`;
-          return `<div style="${cardStyle}"><div class="row" style="align-items:center; gap:8px; flex-wrap:wrap;"><span class="badge" style="border:1px solid ${m.border}; background:${m.bg}; color:${m.text};">${esc(badgeText)}</span>${metaBits.length ? `<span class="tile-sub" style="font-size:0.78rem;">${esc(metaBits.join(" · "))}</span>` : ""}<span class="tile-sub" style="font-size:0.75rem; margin-left:auto;">${esc(l.created_at || "")}</span></div>${bodyTextHtml}</div>`;
+          const clickAttr = isHighlightsTab ? ` role="button" tabindex="0" onclick="state.diaryModalLogId=${safeLogId}; render();"` : "";
+          return `<div style="${cardStyle}"${clickAttr}><div class="row" style="align-items:center; gap:8px; flex-wrap:wrap;"><span class="badge" style="border:1px solid ${m.border}; background:${m.bg}; color:${m.text};">${esc(badgeText)}</span>${metaBits.length ? `<span class="tile-sub" style="font-size:0.78rem;">${esc(metaBits.join(" · "))}</span>` : ""}<span class="tile-sub" style="font-size:0.75rem; margin-left:auto;">${esc(l.created_at || "")}</span></div>${bodyTextHtml}</div>`;
         }).join("") || `<div class="empty">${isHighlightsTab ? "No story diary entries recorded yet" : "No session logs in this filter yet"}</div>`}
       </div>
     `;
@@ -6202,6 +6211,41 @@ function renderSpellPickerWindow() {
   `;
 }
 
+function renderDiaryEntryWindow() {
+  const logId = String(state.diaryModalLogId || "").trim();
+  if (!logId || !state.detail || typeof state.detail !== "object") return "";
+  const logs = Array.isArray(state.detail.session_logs) ? state.detail.session_logs : [];
+  const entry = logs.find((l) => String(l?.id || "") === logId);
+  if (!entry) return "";
+  const det = (entry.details_json && typeof entry.details_json === "object") ? entry.details_json : {};
+  const title = det.title || "Story Diary Entry";
+  const metaBits = [
+    det.session ? `Session ${det.session}` : "",
+    det.in_game_day ? `Day ${det.in_game_day}` : "",
+    det.location_name || ""
+  ].filter(Boolean);
+  const paragraphs = String(entry.summary || "")
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return `
+    <div style="position:fixed; inset:0; z-index:999; background:rgba(7,9,14,0.84); backdrop-filter:blur(6px); overflow-y:auto; padding:24px 16px;" onclick="state.diaryModalLogId=''; render();">
+      <div class="card" style="max-width:740px; margin:28px auto; border:1px solid rgba(245,158,11,0.45); background:#111622;" onclick="event.stopPropagation();">
+        <div class="row" style="align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;">${esc(title)}</h3>
+            <div class="tile-sub" style="margin-top:3px;">${esc(metaBits.join(" · "))}${entry.created_at ? `${metaBits.length ? " · " : ""}${esc(entry.created_at)}` : ""}</div>
+          </div>
+          <button type="button" class="btn" style="cursor:pointer;" onclick="state.diaryModalLogId=''; render();">Close</button>
+        </div>
+        <div>
+          ${(paragraphs.length ? paragraphs : [String(entry.summary || "")]).map((p) => `<p style="margin:10px 0 0; color:#e2e8f0; line-height:1.72; font-size:0.96rem;">${esc(p)}</p>`).join("")}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function render() {
   if (!state.apDetailKey && typeof window !== "undefined" && window.location.hash.startsWith("#ap=")) {
     const hashKey = decodeURIComponent(window.location.hash.slice(4)).trim();
@@ -6230,7 +6274,9 @@ function render() {
     const entityPopup = renderEntityPopup();
     if (entityPopup) host.insertAdjacentHTML("beforeend", entityPopup);
     const spellPicker = renderSpellPickerWindow();
+    const diaryModal = renderDiaryEntryWindow();
     if (spellPicker) host.insertAdjacentHTML("beforeend", spellPicker);
+    if (diaryModal) host.insertAdjacentHTML("beforeend", diaryModal);
   }
 }
 
