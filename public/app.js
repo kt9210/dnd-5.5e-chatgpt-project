@@ -4905,7 +4905,7 @@ function renderDashboard() {
                     : `<button type="button" class="link-btn" style="color:${pal.text}; font-weight:600;" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`}
                   ${questKindBadge}
                   ${clockKindBadge}
-                  ${statusBadge}
+                  ${typeof statusBadge !== "undefined" ? statusBadge : `<span class="badge">${esc(String(q.status || "active"))}</span>`}
                   ${isFactionQuest ? `<span class="badge" style="border:1px solid ${questKindColors.faction.border}; background:${questKindColors.faction.bg}; color:${questKindColors.faction.text};">Faction Quest · ${esc(resolveFactionTag(q, factions))}</span>` : ""}
                 </div>
               </div>
