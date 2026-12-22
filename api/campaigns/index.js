@@ -285,7 +285,7 @@ export default async function (req, res) {
 
   const rawChatId = body.chat_id !== undefined && body.chat_id !== null ? String(body.chat_id).trim() : "";
   const chatId = rawChatId ? rawChatId : null;
-  if (chatId && body.allow_duplicate_chat !== true) {
+  if (chatId && ["active", "paused"].includes(status) && body.allow_duplicate_chat !== true) {
     const { rows: chatDupRows } = await db.query(
       "SELECT campaign_id, campaign_name FROM campaigns WHERE chat_id = $1 AND status IN ('active', 'paused') LIMIT 1",
       [chatId]

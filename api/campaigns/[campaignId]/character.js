@@ -72,20 +72,23 @@ function compute55eSpellSlots(level, className, subclassName = "") {
     if (lvl >= 20) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 3, level_6: 2, level_7: 2, level_8: 1, level_9: 1 };
     if (lvl >= 19) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 3, level_6: 2, level_7: 1, level_8: 1, level_9: 1 };
     if (lvl >= 18) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 3, level_6: 1, level_7: 1, level_8: 1, level_9: 1 };
-    if (lvl >= 17) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 3, level_6: 1, level_7: 1, level_8: 1, level_9: 1 };
+    if (lvl >= 17) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 2, level_6: 1, level_7: 1, level_8: 1, level_9: 1 };
     if (lvl >= 16) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 2, level_6: 1, level_7: 1, level_8: 1 };
     if (lvl >= 15) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 2, level_6: 1, level_7: 1, level_8: 1 };
     if (lvl >= 13) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 2, level_6: 1, level_7: 1 };
     if (lvl >= 11) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 2, level_6: 1 };
-    if (lvl >= 9) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 1 };
+    if (lvl >= 10) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 2 };
+    if (lvl >= 9) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 1 }
+    if (lvl >= 8) return { level_1: 4, level_2: 3, level_3: 3, level_4: 2 };
     if (lvl >= 7) return { level_1: 4, level_2: 3, level_3: 3, level_4: 1 };
+    if (lvl >= 6) return { level_1: 4, level_2: 3, level_3: 3 };
     if (lvl >= 5) return { level_1: 4, level_2: 3, level_3: 2 };
     if (lvl >= 4) return { level_1: 4, level_2: 3 };
     if (lvl >= 3) return { level_1: 4, level_2: 2 };
     if (lvl === 2) return { level_1: 3 };
     return { level_1: 2 };
   }
-  if (isHalfCaster && lvl >= 2) {
+  if (isHalfCaster) {
     if (lvl >= 17) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: lvl >= 19 ? 2 : 1 };
     if (lvl >= 13) return { level_1: 4, level_2: 3, level_3: 3, level_4: lvl >= 15 ? 2 : 1 };
     if (lvl >= 9) return { level_1: 4, level_2: 3, level_3: lvl >= 11 ? 3 : 2 };
@@ -366,13 +369,31 @@ export default async function (req, res) {
     );
     existingResources.spellbook_spells = mergedBook;
   }
+  // Recalculate when an unlocked builder changes class/subclass/level; don't refill spent slots during active play.
+  const draftBuildChanged = !isLocked && Boolean(existing) && (
+    className !== existing.class_name || subclassName !== existing.subclass_name ||
+    nextLevel !== Number(existing.level) || startingLevel !== Number(existing.starting_level)
+  );
+  const slotMaxima = compute55eSpellSlots(nextLevel, className, subclassName);
   const computedSpellSlots = body.spell_slots_json !== undefined
     ? body.spell_slots_json
-    : (leveledUp
-      ? compute55eSpellSlots(nextLevel, className, subclassName)
-      : (existing?.spell_slots_json && Object.keys(existing.spell_slots_json).length
-        ? existing.spell_slots_json
-        : compute55eSpellSlots(nextLevel, className, subclassName)));
+    : (!existing || leveledUp || draftBuildChanged || (!isLocked && !Object.keys(existing.spell_slots_json || {}).length)
+      ? slotMaxima
+      : (existing.spell_slots_json || {}));
+  if (body.spell_slots_json === undefined && (!existing || leveledUp || draftBuildChanged || !isLocked)) {
+    existingResources.spell_slot_maxima = slotMaxima;
+  }
+
+  // Persist the corrected core species speed for new drafts, including selected lineage labels.
+  // Preserve explicit speed overrides and all previously locked characters.
+  const speciesKey = species.toLowerCase().replace(/[^a-z]+/g, " ").trim();
+  const isCoreGnome = ["gnome", "gnome forest rock", "forest gnome", "rock gnome", "gnome forest gnome", "gnome rock gnome"].includes(speciesKey);
+  const isCoreHalfling = speciesKey === "halfling";
+  if (!isLocked && (isCoreGnome || isCoreHalfling) &&
+      (existingResources.speed_ft === undefined || existingResources.speed_ft === null ||
+       (Number(existingResources.speed_ft) === 25 && body.class_resources_json?.speed_ft === undefined))) {
+    existingResources.speed_ft = 30;
+  }
 
   const { rows: savedRows } = await db.query(
     `INSERT INTO characters (

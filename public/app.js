@@ -24,9 +24,9 @@ const FALLBACK_SPECIES = [
   { species_key: "human", display_name: "Human", category: "core_55e", size_category: "Medium", speed_ft: 30, summary: "Versatile pioneers with origin feat flexibility and adaptable mastery.", traits_json: ["Versatile", "Origin Feat"] },
   { species_key: "elf", display_name: "Elf", category: "core_55e", size_category: "Medium", speed_ft: 30, summary: "Keen-sensed travelers with darkvision, trance, and lineage magic.", traits_json: ["Darkvision", "Trance"] },
   { species_key: "dwarf", display_name: "Dwarf", category: "core_55e", size_category: "Medium", speed_ft: 30, summary: "Resilient stone-kin with darkvision, poison toughness, and stonework sense.", traits_json: ["Darkvision", "Poison Resilience"] },
-  { species_key: "halfling", display_name: "Halfling", category: "core_55e", size_category: "Small", speed_ft: 25, summary: "Nimble and lucky adventurers who reroll natural 1s on d20 tests.", traits_json: ["Lucky", "Nimble"] },
+  { species_key: "halfling", display_name: "Halfling", category: "core_55e", size_category: "Small", speed_ft: 30, summary: "Nimble and lucky adventurers who reroll natural 1s on d20 tests.", traits_json: ["Lucky", "Nimble"] },
   { species_key: "dragonborn", display_name: "Dragonborn", category: "core_55e", size_category: "Medium", speed_ft: 30, summary: "Draconic champions with elemental breath, resistance, and darkvision.", traits_json: ["Breath Weapon", "Resistance"] },
-  { species_key: "gnome", display_name: "Gnome", category: "core_55e", size_category: "Small", speed_ft: 25, summary: "Curious minds with mental-magic resistance and arcane or tinker tricks.", traits_json: ["Gnome Cunning", "Darkvision"] },
+  { species_key: "gnome", display_name: "Gnome", category: "core_55e", size_category: "Small", speed_ft: 30, summary: "Curious minds with mental-magic resistance and arcane or tinker tricks.", traits_json: ["Gnome Cunning", "Darkvision"] },
   { species_key: "orc", display_name: "Orc", category: "core_55e", size_category: "Medium", speed_ft: 30, summary: "Relentless strikers combining dash bursts with endurance.", traits_json: ["Adrenaline Rush", "Relentless"] },
   { species_key: "goliath", display_name: "Goliath", category: "core_55e", size_category: "Medium", speed_ft: 35, summary: "Giant-blooded athletes with extra speed and giant ancestry boons.", traits_json: ["Giant Ancestry", "35 ft Speed"] },
   { species_key: "tiefling", display_name: "Tiefling", category: "core_55e", size_category: "Medium", speed_ft: 30, summary: "Lower-plane-touched lineages with darkvision, resistance, and innate spells.", traits_json: ["Darkvision", "Legacy Spells"] },
@@ -2160,8 +2160,8 @@ function getSpellTierInfo(f) {
     maxSpellLevel = lvl >= 3 ? 2 : 1;
     slotSummary = lvl >= 3 ? "Cantrips + Level 1–2 Pact Magic" : "Cantrips + Level 1 Pact Magic";
   } else if (isHalfCaster) {
-    maxSpellLevel = lvl >= 3 ? 1 : 0;
-    slotSummary = lvl >= 3 ? "Level 1 spells available" : "Level 1 half-caster (no spell slots yet at Lv. 1)";
+    maxSpellLevel = 1;
+    slotSummary = lvl >= 3 ? "3 Level 1 spell slots" : "2 Level 1 spell slots";
   } else if ((sub.includes("eldritch knight") || sub.includes("arcane trickster")) && lvl >= 3) {
     maxSpellLevel = 1;
     slotSummary = "Cantrips + Level 1 subclass spells";
@@ -7093,23 +7093,58 @@ function renderLevelUpPopup() {
     const isHalfCaster = ["paladin", "ranger", "artificer"].some((k) => clsLower.includes(k));
     const isWarlock = clsLower.includes("warlock");
 
-    const computeNextSlots = (lvl) => {
-      if (isWarlock) {
-        return { pact_slots: lvl >= 2 ? 2 : 1, pact_slot_level: lvl >= 5 ? 3 : (lvl >= 3 ? 2 : 1) };
+    function compute55eSpellSlots(level, className, subclassName = "") {
+      const lvl = Math.max(1, Number(level) || 1);
+      const cls = (className || "").toLowerCase();
+      const sub = (subclassName || "").toLowerCase();
+      const isFullCaster = ["bard", "cleric", "druid", "sorcerer", "wizard"].some((k) => cls.includes(k));
+      const isHalfCaster = ["paladin", "ranger", "artificer"].some((k) => cls.includes(k));
+      const isThirdCaster =
+        (cls.includes("fighter") && sub.includes("eldritch knight")) ||
+        (cls.includes("rogue") && sub.includes("arcane trickster"));
+      if (cls.includes("warlock")) {
+        const slots = lvl >= 17 ? 4 : (lvl >= 11 ? 3 : (lvl >= 2 ? 2 : 1));
+        const slotLevel = lvl >= 9 ? 5 : (lvl >= 7 ? 4 : (lvl >= 5 ? 3 : (lvl >= 3 ? 2 : 1)));
+        return { pact_slots: slots, pact_slot_level: slotLevel };
       }
       if (isFullCaster) {
+        if (lvl >= 20) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 3, level_6: 2, level_7: 2, level_8: 1, level_9: 1 };
+        if (lvl >= 19) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 3, level_6: 2, level_7: 1, level_8: 1, level_9: 1 };
+        if (lvl >= 18) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 3, level_6: 1, level_7: 1, level_8: 1, level_9: 1 };
+        if (lvl >= 17) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 2, level_6: 1, level_7: 1, level_8: 1, level_9: 1 };
+        if (lvl >= 16) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 2, level_6: 1, level_7: 1, level_8: 1 };
+        if (lvl >= 15) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 2, level_6: 1, level_7: 1, level_8: 1 };
+        if (lvl >= 13) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 2, level_6: 1, level_7: 1 };
+        if (lvl >= 11) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 2, level_6: 1 };
+        if (lvl >= 10) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 2 };
+        if (lvl >= 9) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: 1 }
+        if (lvl >= 8) return { level_1: 4, level_2: 3, level_3: 3, level_4: 2 };
         if (lvl >= 7) return { level_1: 4, level_2: 3, level_3: 3, level_4: 1 };
+        if (lvl >= 6) return { level_1: 4, level_2: 3, level_3: 3 };
         if (lvl >= 5) return { level_1: 4, level_2: 3, level_3: 2 };
         if (lvl >= 4) return { level_1: 4, level_2: 3 };
         if (lvl >= 3) return { level_1: 4, level_2: 2 };
         if (lvl === 2) return { level_1: 3 };
         return { level_1: 2 };
       }
-      if (isHalfCaster && lvl >= 2) {
+      if (isHalfCaster) {
+        if (lvl >= 17) return { level_1: 4, level_2: 3, level_3: 3, level_4: 3, level_5: lvl >= 19 ? 2 : 1 };
+        if (lvl >= 13) return { level_1: 4, level_2: 3, level_3: 3, level_4: lvl >= 15 ? 2 : 1 };
+        if (lvl >= 9) return { level_1: 4, level_2: 3, level_3: lvl >= 11 ? 3 : 2 };
+        if (lvl >= 5) return { level_1: 4, level_2: lvl >= 7 ? 3 : 2 };
         return { level_1: lvl >= 3 ? 3 : 2 };
       }
+      if (isThirdCaster && lvl >= 3) {
+        if (lvl >= 19) return { level_1: 4, level_2: 3, level_3: 3, level_4: 1 };
+        if (lvl >= 16) return { level_1: 4, level_2: 3, level_3: 3 };
+        if (lvl >= 13) return { level_1: 4, level_2: 3, level_3: 2 };
+        if (lvl >= 10) return { level_1: 4, level_2: 3 };
+        if (lvl >= 7) return { level_1: 4, level_2: 2 };
+        return { level_1: lvl >= 4 ? 3 : 2 };
+      }
       return {};
-    };
+    }
+    const computeNextSlots = (lvl) => compute55eSpellSlots(lvl, ch.class_name, ch.subclass_name);
 
     const nextSlotsObj = computeNextSlots(nextLevel);
     const slotLevels = [1, 2, 3, 4, 5, 6, 7, 8, 9];

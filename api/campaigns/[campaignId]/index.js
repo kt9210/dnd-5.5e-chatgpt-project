@@ -174,6 +174,23 @@ export default async function (req, res) {
     ? body.status
     : current.status;
 
+  // Validate linking and reactivation as well as creation. Renaming a campaign never changes its chat link.
+  if (nextChatId && ["active", "paused"].includes(nextStatus) &&
+      (nextChatId !== current.chat_id || !["active", "paused"].includes(current.status)) &&
+      body.allow_duplicate_chat !== true) {
+    const { rows: chatDupRows } = await db.query(
+      "SELECT campaign_id FROM campaigns WHERE chat_id = $1 AND campaign_id <> $2 AND status IN ('active', 'paused') LIMIT 1",
+      [nextChatId, campaignId]
+    );
+    if (chatDupRows.length) {
+      return res.status(409).json({
+        error: "Chat is already linked to an active or paused campaign",
+        campaign_id: chatDupRows[0].campaign_id,
+        chat_id: nextChatId
+      });
+    }
+  }
+
   const lockRequested = Boolean(body.is_locked) || Boolean(body.scene_1_launched);
   const nextLocked = Boolean(current.is_locked) || lockRequested;
   const nextScene1 = Boolean(current.scene_1_launched) || lockRequested;
