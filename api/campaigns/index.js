@@ -180,12 +180,12 @@ export default async function (req, res) {
           "grim hollow": "ghostfire_grim_hollow",
           "dungeons of drakkenheim": "drakkenheim"
         };
-        const rawSetting = (settingName || "").toLowerCase().trim();
+        const rawSetting = (rawSettingName || "").toLowerCase().trim();
         const expectedWorldKey = aliasMap[rawSetting] || rawSetting.replace(/[^a-z0-9]+/g, "_");
         const apWorldKey = String(matchedAp.world_key || "").toLowerCase().trim();
         if (!apWorldKey || (expectedWorldKey && apWorldKey !== expectedWorldKey)) {
           return res.status(400).json({
-            error: `Adventure path ${matchedAp.ap_title} does not belong to setting ${settingName || "unspecified"}`
+            error: `Adventure path ${matchedAp.ap_title} does not belong to setting ${rawSettingName || "unspecified"}`
           });
         }
         if (!apTitle) {
