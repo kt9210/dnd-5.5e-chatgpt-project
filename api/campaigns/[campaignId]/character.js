@@ -3,30 +3,12 @@ import { db, storage, ai } from "hatchable";
 export const access = "public";
 export const methods = ["GET", "PUT"];
 
-function buildDefaultCampaignName(level, characterName, subclassName, className, settingName, apTitle) {
-  const seedText = `${settingName || ""} ${apTitle || ""} ${characterName || ""} ${subclassName || ""} ${className || ""} ${level || 1}`;
-  let hash = 0;
-  for (let i = 0; i < seedText.length; i++) {
-    hash = (hash * 31 + seedText.charCodeAt(i)) >>> 0;
-  }
-
-  const settingTitles = {
-    "aetheris spires": ["Skyshard Crown", "Spires of Ash", "Gilded Tempest", "Cloudward Veil"],
-    "eberron": ["Lightning & Rust", "Sharn After Dark", "Brass Cipher", "Cipherfall"],
-    "ravenloft": ["Lanterns in the Fog", "Raven's Vow", "Bleak Nocturne", "Midnight Bell"],
-    "forgotten realms": ["Sword Coast Echoes", "High Road Omen", "Whispering Ports", "Sunless Crown"],
-    "exandria": ["Titan's Wake", "Starfall Accord", "Ashen Horizon", "Marrow Tide"],
-    "greyhawk": ["Cairnwood Crown", "Iron Watch", "Flanaess Ember", "Ruined Keep"],
-    "drakkenheim": ["Delerium Ash", "Crater Vow", "Violet Ruin", "Cathedral Dusk"]
-  };
-
-  const lowerSetting = String(settingName || "").toLowerCase();
-  const pool = settingTitles[lowerSetting] || ["Ashen Crown", "Iron Omen", "Starfall Vow", "Gilded Rift"];
-  const baseTitle = pool[hash % pool.length];
-  if (apTitle && String(apTitle).trim()) {
-    return `${baseTitle}: ${String(apTitle).trim()}`;
-  }
-  return baseTitle;
+function buildDefaultCampaignName(level, characterName, subclassName, className) {
+  const rawLevel = Number(level);
+  const displayLevel = Number.isFinite(rawLevel) ? Math.max(1, Math.trunc(rawLevel)) : 1;
+  const name = String(characterName || "").trim() || "Unnamed Character";
+  const classLabel = [subclassName, className].map(value => String(value || "").trim()).filter(Boolean).join(" ");
+  return [`Level ${displayLevel}`, name, classLabel].filter(Boolean).join(" — ");
 }
 
 function computeDynamicStartingGoldGp({ startingLevel, className, backgroundName, gearMode, explicitAllowance }) {
@@ -510,9 +492,7 @@ export default async function (req, res) {
       nextLevel,
       charName,
       subclassName,
-      className,
-      campaign.setting_name,
-      campaign.adventure_path_title
+      className
     );
     await db.query(
       "UPDATE campaigns SET campaign_name = $1, updated_at = NOW() WHERE campaign_id = $2",

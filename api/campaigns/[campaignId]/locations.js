@@ -1,7 +1,7 @@
 import { db, storage } from "hatchable";
 
 export const access = "public";
-export const methods = ["GET", "POST", "PATCH"];
+export const methods = ["GET", "POST", "PATCH", "PUT"];
 
 export default async function (req, res) {
   const campaignId = req.params?.campaignId;
@@ -33,7 +33,7 @@ export default async function (req, res) {
     });
   }
 
-  if (req.method === "PATCH") {
+  if (req.method === "PATCH" || req.method === "PUT") {
     const locationId = String(body.location_id || body.id || "").trim();
     const locationName = String(body.name || body.location_name || "").trim();
     if (!locationId && !locationName) {

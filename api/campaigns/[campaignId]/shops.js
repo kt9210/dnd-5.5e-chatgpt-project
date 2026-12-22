@@ -1,7 +1,7 @@
 import { db, storage } from "hatchable";
 
 export const access = "public";
-export const methods = ["GET", "POST", "PATCH"];
+export const methods = ["GET", "POST", "PATCH", "PUT"];
 
 async function resolveOwnerNpc(campaignId, body, cur = null) {
   let ownerNpcId = body.owner_npc_id !== undefined
@@ -81,7 +81,7 @@ export default async function (req, res) {
     });
   }
 
-  if (req.method === "PATCH") {
+  if (req.method === "PATCH" || req.method === "PUT") {
     const shopId = String(body.shop_id || body.id || "").trim();
     const shopName = String(body.shop_name || body.name || "").trim();
     if (!shopId && !shopName) {

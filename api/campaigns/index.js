@@ -3,50 +3,12 @@ import { db, storage } from "hatchable";
 export const access = "public";
 export const methods = ["GET", "POST"];
 
-function buildDefaultCampaignName(level, characterName, subclassName, className, settingName, apTitle) {
-  const seedText = `${settingName || ""} ${apTitle || ""} ${characterName || ""} ${subclassName || ""} ${className || ""} ${level || 1}`;
-  let hash = 0;
-  for (let i = 0; i < seedText.length; i++) {
-    hash = (hash * 31 + seedText.charCodeAt(i)) >>> 0;
-  }
-
-  const apShortMap = {
-    "phandelver and below": "Obelisk",
-    "curse of strahd": "Mistbound",
-    "dragon of icespire peak": "Frostwyrm",
-    "ghosts of saltmarsh": "Saltmarsh",
-    "rime of the frostmaiden": "Frostmaiden",
-    "tomb of annihilation": "Chult",
-    "waterdeep: dragon heist": "Dragon Heist",
-    "dungeon of the mad mage": "Undermountain",
-    "descent into avernus": "Avernus",
-    "wild beyond the witchlight": "Witchlight",
-    "tyranny of dragons": "Dragonfall",
-    "vecna: eve of ruin": "Eve of Ruin",
-    "shadow of the dragon queen": "Dragonlance"
-  };
-
-  const lowerAp = (apTitle || "").toLowerCase();
-  const matchedApTag = Object.entries(apShortMap).find(([k]) => lowerAp.includes(k))?.[1] || "";
-
-  const settingTitles = {
-    "aetheris spires": ["Skyshard Crown", "Spires of Ash", "Gilded Tempest", "Cloudward Veil"],
-    "eberron": ["Lightning & Rust", "Sharn After Dark", "Brass Cipher", "Cipherfall"],
-    "ravenloft": ["Lanterns in the Fog", "Raven's Vow", "Bleak Nocturne", "Midnight Bell"],
-    "forgotten realms": ["Sword Coast Echoes", "High Road Omen", "Whispering Ports", "Sunless Crown"],
-    "exandria": ["Titan's Wake", "Starfall Accord", "Ashen Horizon", "Marrow Tide"],
-    "greyhawk": ["Cairnwood Crown", "Iron Watch", "Flanaess Ember", "Ruined Keep"],
-    "drakkenheim": ["Delerium Ash", "Crater Vow", "Violet Ruin", "Cathedral Dusk"]
-  };
-
-  const lowerSetting = (settingName || "").toLowerCase();
-  const pool = settingTitles[lowerSetting] || ["Ashen Crown", "Iron Omen", "Starfall Vow", "Gilded Rift"];
-  const baseTitle = pool[hash % pool.length];
-
-  if (matchedApTag && !baseTitle.toLowerCase().includes(matchedApTag.toLowerCase())) {
-    return `${baseTitle}: ${matchedApTag}`;
-  }
-  return baseTitle;
+function buildDefaultCampaignName(level, characterName, subclassName, className) {
+  const rawLevel = Number(level);
+  const displayLevel = Number.isFinite(rawLevel) ? Math.max(1, Math.trunc(rawLevel)) : 1;
+  const name = String(characterName || "").trim() || "Unnamed Character";
+  const classLabel = [subclassName, className].map(value => String(value || "").trim()).filter(Boolean).join(" ");
+  return [`Level ${displayLevel}`, name, classLabel].filter(Boolean).join(" — ");
 }
 
 function normalizeStringArray(val) {
@@ -127,7 +89,7 @@ export default async function (req, res) {
     });
   }
 
-  const isCustomName = Boolean(body.is_custom_name);
+  const isCustomName = Boolean(body.is_custom_name && String(body.campaign_name || "").trim());
   const startingLevel = Number(body.starting_level) === 3 ? 3 : 1;
   const charName = (body.character_name || "").trim();
   const className = (body.class_name || "").trim();

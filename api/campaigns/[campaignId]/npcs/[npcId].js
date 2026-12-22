@@ -1,7 +1,7 @@
 import { db } from "hatchable";
 
 export const access = "public";
-export const methods = ["PATCH", "DELETE"];
+export const methods = ["PATCH", "PUT", "DELETE"];
 
 export default async function (req, res) {
   if (req.body?.source !== "dm") {

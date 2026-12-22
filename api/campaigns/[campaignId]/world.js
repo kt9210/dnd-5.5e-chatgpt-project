@@ -1,7 +1,7 @@
 import { db } from "hatchable";
 
 export const access = "public";
-export const methods = ["PATCH"];
+export const methods = ["PATCH", "PUT"];
 
 export default async function (req, res) {
   const campaignId = req.params?.campaignId;

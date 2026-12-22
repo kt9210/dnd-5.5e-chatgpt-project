@@ -1,7 +1,7 @@
 import { db, storage } from "hatchable";
 
 export const access = "public";
-export const methods = ["GET", "POST", "PATCH"];
+export const methods = ["GET", "POST", "PATCH", "PUT"];
 
 function normalizeLearnedDetails(existing, incoming, appendMode = true) {
   const base = Array.isArray(existing) ? existing.map((x) => String(x).trim()).filter(Boolean) : [];
@@ -41,7 +41,7 @@ export default async function (req, res) {
     });
   }
 
-  if (req.method === "PATCH") {
+  if (req.method === "PATCH" || req.method === "PUT") {
     const npcId = String(body.npc_id || body.id || "").trim();
     const npcName = String(body.name || "").trim();
     if (!npcId && !npcName) {
