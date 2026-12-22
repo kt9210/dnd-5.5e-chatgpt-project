@@ -5341,6 +5341,7 @@ function renderDashboard() {
         `<button class="${state.activeTab === k ? "active" : ""}" onclick="state.activeTab='${k}'; render();">${esc(label)}</button>`
       ).join("")}
     </div>
+    ${renderPendingArtQueue(d, c, ws)}
     ${bodyHtml}
   `;
 }
@@ -5367,6 +5368,40 @@ function openApReader(apKey, returnWorldKey = null, returnWorldTitle = "") {
     }
   } catch (_err) {}
   render();
+}
+
+function renderPendingArtQueue(d, c, ws) {
+  const campaignId = c?.campaign_id || state.activeCampaignId || "";
+  if (!campaignId || !d) return "";
+  const items = [];
+  const ch = d.character;
+  if (ch && String(ch.image_status || "pending").toLowerCase() !== "attached") {
+    items.push({ scope: "character", entity_id: ch.id || campaignId, name: ch.character_name || "Player Character", subtitle: [ch.species_or_lineage, ch.class_name].filter(Boolean).join(" "), ratio: "1:1" });
+  }
+  if (ws && String(ws.image_status || "pending").toLowerCase() !== "attached") {
+    items.push({ scope: "world", entity_id: ws.id || campaignId, name: ws.current_location_name || c.setting_name || "World Scene", subtitle: ws.weather || c.setting_name || "Forgotten Realms", ratio: "16:9" });
+  }
+  for (const n of (d.npcs || [])) {
+    if (String(n.image_status || "pending").toLowerCase() !== "attached") items.push({ scope: "npc", entity_id: n.id, name: n.name, subtitle: n.role_or_title || "", ratio: "1:1" });
+  }
+  for (const l of (d.locations || [])) {
+    if (String(l.image_status || "pending").toLowerCase() !== "attached") items.push({ scope: "location", entity_id: l.id, name: l.name, subtitle: l.location_type || "", ratio: "16:9" });
+  }
+  for (const s of (d.shops || [])) {
+    if (String(s.image_status || "pending").toLowerCase() !== "attached") items.push({ scope: "shop", entity_id: s.id, name: s.shop_name, subtitle: s.owner_role || "", ratio: "1:1" });
+  }
+  if (!items.length) return "";
+  const isOpen = Boolean(state.showPendingArtQueue);
+  const setting = c?.setting_name || "Forgotten Realms";
+  const rowsHtml = items.map((it) => {
+    const keyHint = `campaigns/${campaignId}/${it.scope}/${it.entity_id}.png`;
+    const prompt = it.scope === "location" || it.scope === "world"
+      ? `Fantasy RPG location concept art of ${it.name}${it.subtitle ? `, ${it.subtitle}` : ""}, ${setting}, wide painted D&D 5.5e scene, no text or watermarks.`
+      : `Fantasy RPG portrait/scene for ${it.name}${it.subtitle ? `, ${it.subtitle}` : ""}, ${setting}, painted D&D 5.5e art, no text or watermarks.`;
+    const payload = JSON.stringify({ campaign_id: campaignId, scope: it.scope, entity_id: it.entity_id, image_url: "https://..." });
+    return `<div class="card" style="padding:10px 12px; margin:0 0 8px 0; background:rgba(15,23,42,0.55);"><div class="row" style="justify-content:space-between; gap:8px; flex-wrap:wrap;"><div><strong>${esc(it.name)}</strong> <span class="badge">${esc(it.scope)}</span> <span class="badge">${esc(it.ratio)}</span><div class="tile-sub" style="font-size:0.75rem;">ID: <code>${esc(it.entity_id)}</code> · Key: <code>${esc(keyHint)}</code></div></div><button type="button" class="btn secondary" onclick="navigator.clipboard?.writeText(${JSON.stringify(esc(prompt))}); state.notice='Copied art prompt'; render();">Copy Prompt</button></div><div class="tile-sub" style="margin-top:6px; font-size:0.8rem;">${esc(prompt)}</div><div class="tile-sub" style="margin-top:4px; font-size:0.74rem;">POST /api/uploads/image: <code>${esc(payload)}</code></div></div>`;
+  }).join("");
+  return `<div class="card" style="margin-bottom:12px; border:1px solid rgba(201,155,78,0.45); background:rgba(17,22,34,0.85);"><div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;"><div><strong>End-of-Session Art Queue</strong> <span class="badge">${items.length} pending</span> <span class="tile-sub" style="font-size:0.8rem;">Generate in Gemini App, then upload via UI or POST /api/uploads/image.</span></div><button type="button" class="btn secondary" onclick="state.showPendingArtQueue=!state.showPendingArtQueue; render();">${isOpen ? "Hide Queue" : "Open Queue"}</button></div>${isOpen ? `<div style="margin-top:10px;">${rowsHtml}</div>` : ""}</div>`;
 }
 
 function closeApReader() {
