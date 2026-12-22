@@ -28,6 +28,12 @@ export default async function (req, res) {
     return res.status(400).json({ error: "summary is required" });
   }
 
+  const eventType = String(body.event_type || "note").trim().toLowerCase();
+  if (["diary", "recap", "session_recap", "chapter_recap", "session_end", "campaign_recap", "batch_recap"].includes(eventType)) {
+    const paragraphCount = String(body.summary).trim().replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/).map(p => p.trim()).filter(Boolean).length;
+    if (paragraphCount < 2) return res.status(422).json({ error: "Detailed campaign recaps require at least two substantive paragraphs separated by a blank line", minimum_paragraphs: 2, paragraphs_received: paragraphCount });
+  }
+
   const { rows } = await db.query(
     `INSERT INTO session_logs (campaign_id, event_type, summary, details_json)
      VALUES ($1, $2, $3, $4::jsonb)

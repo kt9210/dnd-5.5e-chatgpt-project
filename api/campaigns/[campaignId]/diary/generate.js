@@ -76,6 +76,10 @@ export default async function (req, res) {
     return res.status(422).json({ error: "A ChatGPT DM-authored diary narrative is required", session: inferredSession });
   }
   if (narrative.length > 12000) return res.status(400).json({ error: "Diary narrative too long" });
+  const paragraphCount = narrative.replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/).map(p => p.trim()).filter(Boolean).length;
+  if (paragraphCount < 2) {
+    return res.status(422).json({ error: "Story Diary requires at least two substantive paragraphs separated by a blank line", minimum_paragraphs: 2, paragraphs_received: paragraphCount });
+  }
 
   const title =
     String(body.title || "").trim() ||

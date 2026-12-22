@@ -5189,7 +5189,7 @@ function renderDashboard() {
           const safeLogId = JSON.stringify(String(l.id || "")).replace(/"/g, "&quot;");
           const bodyTextHtml = isHighlightsTab
             ? `<div style="margin-top:6px; color:#cbd5e1; font-size:0.9rem; line-height:1.5;">${esc(excerptText)}</div><div class="tile-sub" style="margin-top:6px; font-size:0.78rem; color:#fbbf24;">Click to open full diary entry →</div>`
-            : `<div style="margin-top:6px; color:${m.text}; font-weight:500; line-height:1.55;">${esc(l.summary)}</div>`;
+            : `<div style="margin-top:6px; color:${m.text}; font-weight:500; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere;">${esc(l.summary)}</div>`;
           const cardStyle = isHighlightsTab
             ? "margin-bottom:12px; padding:12px 15px; border-radius:10px; background:rgba(15,23,42,0.72); border:1px solid rgba(245,158,11,0.28); border-left:4px solid #f59e0b; cursor:pointer;"
             : `margin-bottom:10px; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.45); border-bottom:1px solid rgba(148,163,184,0.16); border-left:3px solid ${m.dot};`;
