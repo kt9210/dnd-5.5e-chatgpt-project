@@ -5370,6 +5370,47 @@ function openApReader(apKey, returnWorldKey = null, returnWorldTitle = "") {
   render();
 }
 
+window.uploadPendingArtFile = async function (campaignId, scope, entityId, inputEl) {
+  const file = inputEl?.files?.[0];
+  if (!file) return;
+  try {
+    const fd = new FormData();
+    fd.append("campaign_id", campaignId);
+    fd.append("scope", scope);
+    if (entityId) fd.append("entity_id", entityId);
+    fd.append("file", file);
+    const res = await fetch("/api/uploads/image", { method: "POST", body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Upload failed (${res.status})`);
+    state.notice = `Attached image for ${scope} (${file.name}).`;
+    if (typeof loadCampaignDetail === "function") await loadCampaignDetail(campaignId);
+    render();
+  } catch (err) {
+    state.notice = `Upload error: ${err?.message || err}`;
+    render();
+  }
+};
+
+window.uploadPendingArtUrl = async function (campaignId, scope, entityId) {
+  const url = window.prompt("Paste a public image URL to attach to this record:");
+  if (!url || !url.trim()) return;
+  try {
+    const res = await fetch("/api/uploads/image", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ campaign_id: campaignId, scope, entity_id: entityId, image_url: url.trim() }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Upload failed (${res.status})`);
+    state.notice = `Attached image URL for ${scope}.`;
+    if (typeof loadCampaignDetail === "function") await loadCampaignDetail(campaignId);
+    render();
+  } catch (err) {
+    state.notice = `Upload error: ${err?.message || err}`;
+    render();
+  }
+};
+
 function renderPendingArtQueue(d, c, ws) {
   const campaignId = c?.campaign_id || state.activeCampaignId || "";
   if (!campaignId || !d) return "";
@@ -5393,15 +5434,16 @@ function renderPendingArtQueue(d, c, ws) {
   if (!items.length) return "";
   const isOpen = Boolean(state.showPendingArtQueue);
   const setting = c?.setting_name || "Forgotten Realms";
-  const rowsHtml = items.map((it) => {
+  const rowsHtml = items.map((it, idx) => {
     const keyHint = `campaigns/${campaignId}/${it.scope}/${it.entity_id}.png`;
     const prompt = it.scope === "location" || it.scope === "world"
       ? `Fantasy RPG location concept art of ${it.name}${it.subtitle ? `, ${it.subtitle}` : ""}, ${setting}, wide painted D&D 5.5e scene, no text or watermarks.`
       : `Fantasy RPG portrait/scene for ${it.name}${it.subtitle ? `, ${it.subtitle}` : ""}, ${setting}, painted D&D 5.5e art, no text or watermarks.`;
     const payload = JSON.stringify({ campaign_id: campaignId, scope: it.scope, entity_id: it.entity_id, image_url: "https://..." });
-    return `<div class="card" style="padding:10px 12px; margin:0 0 8px 0; background:rgba(15,23,42,0.55);"><div class="row" style="justify-content:space-between; gap:8px; flex-wrap:wrap;"><div><strong>${esc(it.name)}</strong> <span class="badge">${esc(it.scope)}</span> <span class="badge">${esc(it.ratio)}</span><div class="tile-sub" style="font-size:0.75rem;">ID: <code>${esc(it.entity_id)}</code> · Key: <code>${esc(keyHint)}</code></div></div><button type="button" class="btn secondary" onclick="navigator.clipboard?.writeText(${JSON.stringify(esc(prompt))}); state.notice='Copied art prompt'; render();">Copy Prompt</button></div><div class="tile-sub" style="margin-top:6px; font-size:0.8rem;">${esc(prompt)}</div><div class="tile-sub" style="margin-top:4px; font-size:0.74rem;">POST /api/uploads/image: <code>${esc(payload)}</code></div></div>`;
+    const inputId = `art-file-${idx}`;
+    return `<div class="card" style="padding:10px 12px; margin:0 0 8px 0; background:rgba(15,23,42,0.55);"><div class="row" style="justify-content:space-between; gap:8px; flex-wrap:wrap;"><div><strong>${esc(it.name)}</strong> <span class="badge">${esc(it.scope)}</span> <span class="badge">${esc(it.ratio)}</span><div class="tile-sub" style="font-size:0.75rem;">ID: <code>${esc(it.entity_id)}</code> · Key: <code>${esc(keyHint)}</code></div></div><div class="row" style="gap:6px; flex-wrap:wrap;"><button type="button" class="btn secondary" onclick="navigator.clipboard?.writeText(${JSON.stringify(esc(prompt))}); state.notice='Copied art prompt'; render();">Copy Prompt</button><label class="btn secondary" style="cursor:pointer; margin:0;">Upload File<input id="${inputId}" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none;" onchange="window.uploadPendingArtFile('${esc(campaignId)}','${esc(it.scope)}','${esc(it.entity_id)}',this)"></label><button type="button" class="btn secondary" onclick="window.uploadPendingArtUrl('${esc(campaignId)}','${esc(it.scope)}','${esc(it.entity_id)}')">Attach URL</button></div></div><div class="tile-sub" style="margin-top:6px; font-size:0.8rem;">${esc(prompt)}</div><div class="tile-sub" style="margin-top:4px; font-size:0.74rem;">POST /api/uploads/image: <code>${esc(payload)}</code></div></div>`;
   }).join("");
-  return `<div class="card" style="margin-bottom:12px; border:1px solid rgba(201,155,78,0.45); background:rgba(17,22,34,0.85);"><div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;"><div><strong>End-of-Session Art Queue</strong> <span class="badge">${items.length} pending</span> <span class="tile-sub" style="font-size:0.8rem;">Generate in Gemini App, then upload via UI or POST /api/uploads/image.</span></div><button type="button" class="btn secondary" onclick="state.showPendingArtQueue=!state.showPendingArtQueue; render();">${isOpen ? "Hide Queue" : "Open Queue"}</button></div>${isOpen ? `<div style="margin-top:10px;">${rowsHtml}</div>` : ""}</div>`;
+  return `<div class="card" style="margin-bottom:12px; border:1px solid rgba(201,155,78,0.45); background:rgba(17,22,34,0.85);"><div class="row" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;"><div><strong>End-of-Session Art Queue</strong> <span class="badge">${items.length} pending</span> <span class="tile-sub" style="font-size:0.8rem;">Generate in Gemini App, then upload via file/URL or POST /api/uploads/image.</span></div><button type="button" class="btn secondary" onclick="state.showPendingArtQueue=!state.showPendingArtQueue; render();">${isOpen ? "Hide Queue" : "Open Queue"}</button></div>${isOpen ? `<div style="margin-top:10px;">${rowsHtml}</div>` : ""}</div>`;
 }
 
 function closeApReader() {
