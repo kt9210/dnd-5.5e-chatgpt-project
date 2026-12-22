@@ -142,7 +142,8 @@ export default async function (req, res) {
     : "active";
 
   const adventureTier = normalizeAdventureTier(body.adventure_tier);
-  const rawSettingName = body.setting_name ? String(body.setting_name).trim() : null;
+  const rawSettingName = typeof body.setting_name === "string" ? body.setting_name.trim() : "";
+  if (!rawSettingName) return res.status(400).json({ error: "Select or create a campaign world before creating a campaign." });
   let isSavedHomebrewWorld = false;
   if (rawSettingName) {
     try {
