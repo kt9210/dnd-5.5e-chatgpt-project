@@ -4633,6 +4633,21 @@ function renderDashboard() {
         const tokens = String(npc.name || "").toLowerCase().split(/\s+/).filter((t) => t.length >= 4);
         return tokens.some((tok) => hay.includes(tok));
       });
+      const storyLogs = (d.session_logs || []).filter((sl) => {
+        const hay = `${focusedQuest.title || ""} ${notesText}`.toLowerCase();
+        const sum = String(sl.summary || "").toLowerCase();
+        const titleTokens = String(focusedQuest.title || "").toLowerCase().split(/\s+/).filter((t) => t.length >= 4);
+        return titleTokens.some((tok) => sum.includes(tok)) || (hay.includes("rift") && sum.includes("rift")) || (hay.includes("anvil") && sum.includes("anvil"));
+      });
+      const fallbackLogs = storyLogs.length ? storyLogs : (d.session_logs || []).slice(0, 3);
+      const storyNarrative = String(
+        focusedQuest.story ||
+        focusedQuest.consequence ||
+        focusedQuest.outcome ||
+        notesText ||
+        c.adventure_hook ||
+        `Unfolding in ${c.setting_name || "the campaign world"} under ${c.adventure_path_title || "the active Adventure Path"}.`
+      ).trim();
       const accent = isFactionFocused ? "#7dd3fc" : "var(--accent, #c99b4e)";
       bodyHtml = `
         <div class="row" style="align-items:center; justify-content:space-between; margin-bottom:12px;">
@@ -4672,6 +4687,17 @@ function renderDashboard() {
           <div style="margin-top:14px;">
             <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent); font-weight:700;">Briefing &amp; Objectives</div>
             <div style="margin-top:4px; line-height:1.65; color:var(--text);">${notesText ? esc(notesText) : "No quest notes recorded yet."}</div>
+          </div>
+
+          <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.18);">
+            <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:#7dd3fc; font-weight:700;">Attached Story Context</div>
+            <div style="margin-top:6px; line-height:1.65; color:var(--text);">${esc(storyNarrative)}</div>
+            ${c.adventure_hook ? `<div class="tile-sub" style="margin-top:8px;"><strong>Opening Hook:</strong> ${esc(c.adventure_hook)}</div>` : ""}
+            ${fallbackLogs.length ? `
+              <div style="margin-top:10px; display:flex; flex-direction:column; gap:6px;">
+                ${fallbackLogs.map((sl) => `<div style="padding:7px 10px; border-radius:6px; background:rgba(15,23,42,0.5); border:1px solid rgba(148,163,184,0.16); font-size:0.84rem;">${esc(sl.summary || "")}</div>`).join("")}
+              </div>
+            ` : ""}
           </div>
 
           ${cadenceMatch ? `
