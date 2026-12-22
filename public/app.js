@@ -6158,8 +6158,9 @@ function renderEntityPopup() {
     const homeLoc = (d.locations || []).find((l) => l.id === npc.location_id || (l.name && npc.current_location_name && l.name.toLowerCase() === npc.current_location_name.toLowerCase()));
     const npcReturn = JSON.stringify({ type: "npc", id: npc.id, label: npc.name }).replace(/"/g, "&quot;");
     const trustScore = Number(npc.trust_score ?? 0);
-    const trustPct = Math.max(8, Math.min(96, 50 + trustScore * 18));
-    const trustColor = trustScore <= -2 ? "#ef4444" : (trustScore < 0 ? "#f97316" : (trustScore >= 2 ? "#22c55e" : (trustScore > 0 ? "#4ade80" : "#eab308")));
+    const clampedTrust = Math.max(-100, Math.min(100, trustScore));
+    const trustPct = Math.max(4, Math.min(98, ((clampedTrust + 100) / 200) * 100));
+    const trustColor = clampedTrust <= -50 ? "#ef4444" : (clampedTrust < 0 ? "#f97316" : (clampedTrust >= 50 ? "#22c55e" : (clampedTrust > 0 ? "#4ade80" : "#eab308")));
     const controlLabel = npc.control_type === "organic_npc" || !npc.control_type ? "Organic NPC" : String(npc.control_type).replace(/_/g, " ");
     return `
       <div style="position:fixed; inset:0; z-index:997; background:rgba(7,9,14,0.82); backdrop-filter:blur(6px); overflow-y:auto; padding:24px 16px;" onclick="${closeFn}">
