@@ -4465,23 +4465,28 @@ function renderDashboard() {
     };
     const getTrustStyle = (scoreRaw, statusRaw) => {
       const hasScore = scoreRaw !== null && scoreRaw !== undefined && scoreRaw !== "" && Number.isFinite(Number(scoreRaw));
-      let clampedScore = hasScore ? Math.max(-5, Math.min(5, Math.round(Number(scoreRaw)))) : 0;
-      const st = String(statusRaw || "").toLowerCase();
-      if (!hasScore) {
-        if (st.includes("nemesis")) clampedScore = -5;
-        else if (st.includes("hostil") || st.includes("enemy")) clampedScore = -4;
-        else if (st.includes("antagon")) clampedScore = -3;
-        else if (st.includes("suspic")) clampedScore = -2;
-        else if (st.includes("wary") || st.includes("cautio")) clampedScore = -1;
-        else if (st.includes("cordial")) clampedScore = 1;
-        else if (st.includes("friend")) clampedScore = 2;
-        else if (st.includes("support")) clampedScore = 3;
-        else if (st.includes("trust") || st.includes("allied")) clampedScore = 4;
-        else if (st.includes("devot")) clampedScore = 5;
+      let tickScore = 0;
+      if (hasScore) {
+        const raw = Number(scoreRaw);
+        tickScore = Math.abs(raw) > 5
+          ? Math.max(-5, Math.min(5, Math.round(raw / 20)))
+          : Math.max(-5, Math.min(5, Math.round(raw)));
+      } else {
+        const st = String(statusRaw || "").toLowerCase();
+        if (st.includes("nemesis")) tickScore = -5;
+        else if (st.includes("hostil") || st.includes("enemy")) tickScore = -4;
+        else if (st.includes("antagon")) tickScore = -3;
+        else if (st.includes("suspic")) tickScore = -2;
+        else if (st.includes("wary") || st.includes("cautio")) tickScore = -1;
+        else if (st.includes("cordial")) tickScore = 1;
+        else if (st.includes("friend")) tickScore = 2;
+        else if (st.includes("support")) tickScore = 3;
+        else if (st.includes("trust") || st.includes("allied")) tickScore = 4;
+        else if (st.includes("devot")) tickScore = 5;
       }
-      const meta = trustTickMeta[clampedScore] || trustTickMeta[0];
-      const pos = Math.round(((clampedScore + 5) / 10) * 100);
-      return { ...meta, score: clampedScore, pos };
+      const meta = trustTickMeta[tickScore] || trustTickMeta[0];
+      const pos = Math.round(((tickScore + 5) / 10) * 100);
+      return { ...meta, score: tickScore, pos };
     };
     const renderTrustBar = (scoreRaw, statusRaw) => {
       const tStyle = getTrustStyle(scoreRaw, statusRaw);
