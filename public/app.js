@@ -4639,7 +4639,19 @@ function renderDashboard() {
         const titleTokens = String(focusedQuest.title || "").toLowerCase().split(/\s+/).filter((t) => t.length >= 4);
         return titleTokens.some((tok) => sum.includes(tok)) || (hay.includes("rift") && sum.includes("rift")) || (hay.includes("anvil") && sum.includes("anvil"));
       });
-      const fallbackLogs = storyLogs.length ? storyLogs : (d.session_logs || []).slice(0, 3);
+      const narrativeScenes = (d.session_logs || [])
+        .filter((sl) => sl.event_type !== "session_arc" && !/session\s+\d+/i.test(String(sl.summary || "")))
+        .filter((sl) => {
+          if (!storyLogs.length) return true;
+          const sum = String(sl.summary || "").toLowerCase();
+          const titleTokens = String(focusedQuest.title || "").toLowerCase().split(/\s+/).filter((t) => t.length >= 4);
+          return titleTokens.some((tok) => sum.includes(tok)) || (notesText.includes("rift") && sum.includes("rift")) || (notesText.includes("anvil") && sum.includes("anvil"));
+        });
+      const fallbackScenes = narrativeScenes.length
+        ? narrativeScenes.slice(0, 3)
+        : (d.locations || []).slice(0, 2).map((loc) => ({
+            summary: `${loc.name} — ${loc.summary || "Active story setting."}`
+          }));
       const storyNarrative = String(
         focusedQuest.story ||
         focusedQuest.consequence ||
@@ -4693,9 +4705,9 @@ function renderDashboard() {
             <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:#7dd3fc; font-weight:700;">Attached Story Context</div>
             <div style="margin-top:6px; line-height:1.65; color:var(--text);">${esc(storyNarrative)}</div>
             ${c.adventure_hook ? `<div class="tile-sub" style="margin-top:8px;"><strong>Opening Hook:</strong> ${esc(c.adventure_hook)}</div>` : ""}
-            ${fallbackLogs.length ? `
+            ${fallbackScenes.length ? `
               <div style="margin-top:10px; display:flex; flex-direction:column; gap:6px;">
-                ${fallbackLogs.map((sl) => `<div style="padding:7px 10px; border-radius:6px; background:rgba(15,23,42,0.5); border:1px solid rgba(148,163,184,0.16); font-size:0.84rem;">${esc(sl.summary || "")}</div>`).join("")}
+                ${fallbackScenes.map((sl) => `<div style="padding:7px 10px; border-radius:6px; background:rgba(15,23,42,0.5); border:1px solid rgba(148,163,184,0.16); font-size:0.84rem;">${esc(sl.summary || "")}</div>`).join("")}
               </div>
             ` : ""}
           </div>
