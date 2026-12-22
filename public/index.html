@@ -683,6 +683,40 @@
       font-size: 0.88rem;
     }
     .empty { color: var(--muted); font-style: italic; font-size: 0.9rem; }
+    @media (max-width: 768px) {
+      main { padding: 12px; min-width: 0; }
+      header { padding: 12px; align-items: stretch; }
+      header > .row { width: 100%; }
+      header > .row > button { flex: 1 1 130px; }
+      button, .link-btn, .pill-option, .filter-chip, .check-chip { min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
+      input, textarea, select { max-width: 100%; min-width: 0; font-size: 16px; }
+      input:not([type=checkbox]):not([type=radio]), select { min-height: 44px; }
+      .field { min-width: 0; flex: 1 1 180px; }
+      .card, .stage-band, .descriptor-box { padding: 12px; min-width: 0; }
+      .grid, .visual-card-grid, .world-card-grid, .choice-grid { grid-template-columns: minmax(0, 1fr); }
+      .stat-slot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .row > *, .visual-card, .world-card-h, .choice-card, .tile, .entity-card { min-width: 0; max-width: 100%; }
+      .world-card-h-title, .world-card-h-sub { white-space: normal; overflow-wrap: anywhere; }
+      .world-card-h { flex-wrap: wrap; }
+      .world-card-h-body { flex: 1 1 120px; }
+      .world-card-h-meta { flex-direction: row; flex-wrap: wrap; max-width: 100%; }
+      .visual-card-sub, .choice-summary, .tile-sub { font-size: .88rem; overflow-wrap: anywhere; }
+      .sticky-hud { position: static; padding: 10px; }
+      .tabs, .subtabs { flex-wrap: wrap; overflow: visible; gap: 6px; }
+      .tabs button, .subtabs button { flex: 1 1 120px; }
+      .section-divider { text-align: center; overflow-wrap: anywhere; }
+      .section-divider span { min-width: 0; }
+      #app [style*="grid-template-columns:repeat(auto-fit"] { grid-template-columns: minmax(0, 1fr) !important; }
+      #app [style*="position:fixed"][style*="inset:0"] { padding: 12px !important; overflow-y: auto; overscroll-behavior: contain; }
+      #app [style*="position:fixed"][style*="inset:0"] > div { min-width: 0; max-width: 100% !important; }
+      .gear-table-wrap { max-width: 100%; }
+      img { max-width: 100%; }
+    }
+    @media (max-width: 380px) {
+      main { padding: 8px; }
+      .card, .stage-band { padding: 10px; }
+      .stat-slot-grid { grid-template-columns: minmax(0, 1fr); }
+    }
   </style>
 </head>
 <body>
