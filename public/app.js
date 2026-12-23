@@ -98,6 +98,8 @@ let state = {
   popupEntity: null,
   questReturnTab: "quests",
   invCategoryTab: "all",
+  inventoryEquipPending: new Map(),
+  inventoryEquipNotices: new Map(),
   npcDirectoryFilters: { category:"all", search:"", location:"all", faction:"all" },
   validationError: "",
   notice: "",
@@ -1070,26 +1072,74 @@ function toggleArrayItem(arr, item) {
   render();
 }
 
-async function toggleInventoryEquipped(itemId, nextEquipped) {
-  const cid = state.activeCampaignId;
-  if (!cid || !itemId) return;
-  const detail = state.campaignDetail;
-  const items = Array.isArray(detail?.inventory_items) ? detail.inventory_items : [];
-  const target = items.find((it) => String(it.id) === String(itemId));
-  const prevEquipped = target ? Boolean(target.is_equipped) : !nextEquipped;
-  if (target) target.is_equipped = Boolean(nextEquipped);
-  render();
-  try {
-    await apiFetch(`/api/campaigns/${encodeURIComponent(cid)}/inventory/${encodeURIComponent(itemId)}`, {
-      method: "PUT",
-      body: JSON.stringify({ is_equipped: Boolean(nextEquipped) })
-    });
-    await selectCampaign(cid);
-  } catch (err) {
-    if (target) target.is_equipped = prevEquipped;
-    state.error = err?.message || "Failed to update equipped status";
+function inventoryEquipNotice(campaignId, kind, message) {
+  state.inventoryEquipNotices.set(String(campaignId), { kind, message });
+}
+
+async function toggleInventoryEquipped(itemId,nextEquipped) {
+  const cid=String(state.campaignId || "");
+  const id=String(itemId || "");
+  const detail=state.detail;
+  if (!cid || !id || String(detail?.campaign?.campaign_id || "") !== cid) return;
+  if (state.inventoryEquipPending.has(cid)) return;
+  const target=(Array.isArray(detail.inventory_items)?detail.inventory_items:[]).find(it=>String(it.id)===id && String(it.campaign_id)===cid);
+  if (!target) {
+    inventoryEquipNotice(cid,"warn","That item is no longer in this campaign's inventory. Refresh and try again.");
     render();
+    return;
   }
+  const desired=Boolean(nextEquipped);
+  if (Boolean(target.is_equipped)===desired) return;
+  if (desired && Number(target.quantity) <= 0) {
+    inventoryEquipNotice(cid,"warn","You cannot equip an item you no longer carry.");
+    render();
+    return;
+  }
+  state.inventoryEquipPending.set(cid,id);
+  state.inventoryEquipNotices.delete(cid);
+  render();
+  const route=`${API}/campaigns/${encodeURIComponent(cid)}/inventory`;
+  let savedItem=null;
+  let saveError="";
+  let verifiedRows=null;
+  let verificationError="";
+  try {
+    const resp=await fetch(`${route}/${encodeURIComponent(id)}`, {method:"PUT", headers:{"Content-Type":"application/json"},body:JSON.stringify({is_equipped:desired})});
+    const data=await resp.json().catch(()=>({}));
+    if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+    const item=data.item;
+    if (!item || String(item.id)!==id || String(item.campaign_id)!==cid || item.is_equipped!==desired) throw new Error("The inventory API did not confirm the requested status.");
+    savedItem=item;
+  } catch (err) { saveError=err?.message || "Inventory update failed."; }
+  // Re-read the authoritative inventory even when the write response was lost.
+  // A successful PUT alone is not enough to claim it was persisted to the correct item.
+  try {
+    const resp=await fetch(route,{cache:"no-store"});
+    const data=await resp.json().catch(()=>({}));
+    if (!resp.ok || !Array.isArray(data.inventory_items)) throw new Error(data.error || `Inventory refresh failed (HTTP ${resp.status}).`);
+    if (data.inventory_items.some(it=>String(it.campaign_id)!==cid)) throw new Error("Inventory refresh returned another campaign's item.");
+    verifiedRows=data.inventory_items;
+  } catch(err) { verificationError=err?.message || "Could not verify the inventory."; }
+  const isCurrent=String(state.campaignId || "")===cid && String(state.detail?.campaign?.campaign_id || "")===cid;
+  if (isCurrent && verifiedRows) {
+    state.detail.inventory_items=verifiedRows;
+  } else if (isCurrent && savedItem) {
+    state.detail.inventory_items=(state.detail.inventory_items || []).map(it=>String(it.id)===id ? savedItem : it);
+  }
+  if (verifiedRows) {
+    const confirmed=verifiedRows.find(it=>String(it.id)===id);
+    if (confirmed && confirmed.is_equipped===desired) {
+      inventoryEquipNotice(cid,"ok",`${confirmed.item_name || target.item_name} ${desired ? "equipped" : "unequipped"}.`);
+    } else {
+      inventoryEquipNotice(cid,"warn",`Couldn't ${desired ? "equip" : "unequip"} ${target.item_name}. ${saveError || "The saved inventory does not match the requested status."}`);
+    }
+  } else if (savedItem) {
+    inventoryEquipNotice(cid,"warn",`${target.item_name}: update acknowledged, but inventory readback could not be verified. Refresh to confirm.`);
+  } else {
+    inventoryEquipNotice(cid,"warn",`Couldn't confirm ${desired ? "equipping" : "unequipping"} ${target.item_name}. ${saveError || verificationError || "Refresh and try again."}`);
+  }
+  state.inventoryEquipPending.delete(cid);
+  if (isCurrent) render();
 }
 
 function setNewDiceMode(mode) {
@@ -4401,6 +4451,10 @@ function renderDashboard() {
       ${charSubTab !== "gear" ? "" : `
       <div class="card">
         <h3>Inventory</h3>
+        ${(() => {
+          const notice = state.inventoryEquipNotices.get(String(c.campaign_id || ""));
+          return notice ? `<div role="${notice.kind === "ok" ? "status" : "alert"}" class="badge ${notice.kind}" style="display:block; margin-bottom:10px; padding:8px 10px; white-space:normal; overflow-wrap:anywhere;">${esc(notice.message)}</div>` : "";
+        })()}
         <div class="tile-sub" style="margin-bottom:12px;">
           <strong style="color:#d4a017;">${esc(totalGp.toFixed(0))} GP</strong> · <strong style="color:#94a3b8;">${esc(totalSp)} SP</strong> · <strong style="color:#b45309;">${esc(totalCp)} CP</strong>
         </div>
@@ -4487,7 +4541,8 @@ function renderDashboard() {
               const seenMap = new Map();
               for (const it of invItems) {
                 const normName = String(it?.item_name || "").trim().toLowerCase();
-                const key = normName;
+                // Equipment controls must address the exact database record, even for identical names.
+                const key = isEquippableItem(it) ? `item:${it.id}` : `name:${normName}`;
                 const qty = Math.max(0, Number(it?.quantity ?? 1));
                 if (!seenMap.has(key)) {
                   const copy = { ...it, quantity: qty };
@@ -4537,8 +4592,11 @@ function renderDashboard() {
                 const equipBtnStyle = isEquipped
                   ? "background:rgba(239,68,68,0.16); color:#fca5a5; border:1px solid rgba(248,113,113,0.55);"
                   : "background:rgba(16,185,129,0.18); color:#6ee7b7; border:1px solid rgba(52,211,153,0.55);";
+                const pendingId = state.inventoryEquipPending.get(String(c.campaign_id || ""));
+                const isSaving = pendingId === String(it.id);
+                const blocked = Boolean(pendingId) || (!isEquipped && Number(it.quantity) <= 0);
                 const equipControl = equippable
-                  ? `<button type="button" class="btn" style="cursor:pointer; font-size:0.78rem; padding:5px 11px; font-weight:600; border-radius:6px; flex-shrink:0; ${equipBtnStyle}" aria-pressed="${isEquipped ? "true" : "false"}" onclick="toggleInventoryEquipped('${esc(it.id)}', ${!isEquipped});">${isEquipped ? "Unequip" : "Equip"}</button>`
+                  ? `<button type="button" class="btn inventory-equip-btn" data-equip-id="${esc(it.id)}" style="cursor:${blocked ? "wait" : "pointer"}; font-size:0.78rem; padding:5px 11px; font-weight:600; border-radius:6px; flex-shrink:0; ${equipBtnStyle}" aria-pressed="${isEquipped ? "true" : "false"}" aria-busy="${isSaving}" ${blocked ? "disabled" : ""} onclick="toggleInventoryEquipped('${esc(it.id)}', ${!isEquipped});">${isSaving ? "Saving…" : (isEquipped ? "Unequip" : "Equip")}</button>`
                   : "";
                 return `<div style="margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid rgba(148,163,184,0.12);"><div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;"><div><strong>${esc(it.item_name)}</strong> ×${esc(it.quantity ?? 1)}${weaponMetaBadges} ${statusBadge}${attuneBadge ? ` ${attuneBadge}` : ""}${parts.length ? ` · ${parts.join(", ")}` : ""}</div>${equipControl}</div><div class="tile-sub" style="margin-top:3px;">${esc(desc)}</div></div>`;
               };
