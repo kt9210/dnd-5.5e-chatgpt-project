@@ -3071,6 +3071,23 @@ async function saveSetup(launchScene1) {
   render();
 }
 
+function coinPurse(items) {
+  return (items || []).filter(it => String(it.item_category || "").trim().toLowerCase() === "currency")
+    .reduce((sum, it) => {
+      const quantity = Math.max(0, Number(it.quantity ?? 1) || 0);
+      for (const denomination of ["gp", "sp", "cp"]) {
+        sum[denomination] += (Number(it["value_" + denomination]) || 0) * quantity;
+      }
+      return sum;
+    }, { gp: 0, sp: 0, cp: 0 });
+}
+function spellcastingScore(character, resources = {}) {
+  const raw = String(resources.spellcasting_ability || "").trim().toLowerCase();
+  const aliases = {intelligence:"int",wisdom:"wis",charisma:"cha",int:"int",wis:"wis",cha:"cha"};
+  const cls = String(character.class_name || "").toLowerCase();
+  const ability = aliases[raw] || (/(ranger|cleric|druid)/.test(cls) ? "wis" : /(bard|paladin|sorcerer|warlock)/.test(cls) ? "cha" : "int");
+  return Number(character[ability + "_score"] ?? character["base_" + ability] ?? 10);
+}
 function renderDashboard() {
   const d = state.detail || {};
   const c = d.campaign || {};
@@ -3097,9 +3114,7 @@ function renderDashboard() {
     const latestSave = saves[0] || null;
     const unresolvedSaves = saves.filter((s) => s.resolved === false);
     const invItems = d.inventory_items || [];
-    const totalGp = invItems.reduce((sum, it) => sum + (Number(it.value_gp) || 0) * (Number(it.quantity) || 1), 0);
-    const totalSp = invItems.reduce((sum, it) => sum + (Number(it.value_sp) || 0) * (Number(it.quantity) || 1), 0);
-    const totalCp = invItems.reduce((sum, it) => sum + (Number(it.value_cp) || 0) * (Number(it.quantity) || 1), 0);
+    const { gp: totalGp, sp: totalSp, cp: totalCp } = coinPurse(invItems);
     const companions = (d.npcs || []).filter((n) => n.is_companion);
     const npcById = new Map((d.npcs || []).map((n) => [n.id, n]));
     const locList = d.locations || [];
@@ -3229,7 +3244,7 @@ function renderDashboard() {
               const attunedMain = invItems.filter((it) => Boolean(it.is_attuned)).length;
               const passivePercMain = 10 + wisModMain + (Array.isArray(resMain.skill_proficiencies) && resMain.skill_proficiencies.some((s) => /perception/i.test(s)) ? profMain : 0);
               const passiveInvMain = 10 + intModMain + (Array.isArray(resMain.skill_proficiencies) && resMain.skill_proficiencies.some((s) => /investigation/i.test(s)) ? profMain : 0);
-              const spellDcMain = 8 + profMain + intModMain;
+              const spellDcMain = 8 + profMain + Math.floor((spellcastingScore(ch, resMain) - 10) / 2);
               return `
                 <div class="row" style="gap:6px; flex-wrap:wrap; margin-top:8px;">
                   <span class="badge info" title="${esc(acSourceMain)}">AC <strong>${computedAcMain}</strong></span>
@@ -3349,9 +3364,7 @@ function renderDashboard() {
       const mod = Math.floor((Number(score || 10) - 10) / 2);
       return mod >= 0 ? `+${mod}` : `${mod}`;
     };
-    const totalGp = invItems.reduce((sum, it) => sum + (Number(it.value_gp) || 0) * (Number(it.quantity) || 1), 0);
-    const totalSp = invItems.reduce((sum, it) => sum + (Number(it.value_sp) || 0) * (Number(it.quantity) || 1), 0);
-    const totalCp = invItems.reduce((sum, it) => sum + (Number(it.value_cp) || 0) * (Number(it.quantity) || 1), 0);
+    const { gp: totalGp, sp: totalSp, cp: totalCp } = coinPurse(invItems);
     const activeInvTab = state.invCategoryTab || "all";
     const invCategoryTabs = [
       ["all", "All"],
@@ -3473,7 +3486,7 @@ function renderDashboard() {
               const attunedCount = invItems.filter((it) => Boolean(it.is_attuned)).length;
               const passivePerc = 10 + wisMod + (Array.isArray(res.skill_proficiencies) && res.skill_proficiencies.some((s) => /perception/i.test(s)) ? prof : 0);
               const passiveInv = 10 + intMod + (Array.isArray(res.skill_proficiencies) && res.skill_proficiencies.some((s) => /investigation/i.test(s)) ? prof : 0);
-              const spellDc = 8 + prof + intMod;
+              const spellDc = 8 + prof + Math.floor((spellcastingScore(ch, res) - 10) / 2);
               return `
                 <div class="row" style="gap:8px; flex-wrap:wrap; margin-top:8px;">
                   <span class="badge info" title="${esc(acSource)}">AC <strong>${computedAc}</strong></span>
@@ -3883,9 +3896,11 @@ function renderDashboard() {
           ])
         ];
         const intModNum = Math.floor((Number(ch.int_score ?? ch.base_int ?? 10) - 10) / 2);
-        const spellMod = fmtMod(ch.int_score ?? ch.base_int ?? 10);
-        const spellSaveDc = 8 + Number(ch.proficiency_bonus || 2) + intModNum;
-        const spellAttack = Number(ch.proficiency_bonus || 2) + intModNum;
+        const castingScore = spellcastingScore(ch, res);
+        const castingMod = Math.floor((castingScore - 10) / 2);
+        const spellMod = fmtMod(castingScore);
+        const spellSaveDc = 8 + Number(ch.proficiency_bonus || 2) + castingMod;
+        const spellAttack = Number(ch.proficiency_bonus || 2) + castingMod;
         const defaultPrepLimit = clsLower.includes("wizard")
           ? Math.max(1, charLevel + intModNum)
           : Math.max(2, charLevel + Math.max(0, intModNum));
@@ -3982,7 +3997,7 @@ function renderDashboard() {
                 <span class="badge ${overPrepLimit ? "warn" : "ok"}">Prepped ${preparedSpellsList.length}/${prepLimit}</span>
                 <span class="badge info">Spell DC ${esc(spellSaveDc)}</span>
                 <span class="badge info">Spell Atk +${esc(spellAttack)}</span>
-                <span class="badge">INT Mod ${esc(spellMod)}</span>
+                <span class="badge">Casting Mod ${esc(spellMod)}</span>
               </div>
             </div>
             <div class="row" style="justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
