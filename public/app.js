@@ -961,6 +961,7 @@ async function loadInitial() {
 }
 
 async function loadCampaign(campaignId, targetView = "dashboard") {
+  if (state.campaignId !== campaignId || state.view === "overview") resetDashboardNavigation();
   state.campaignId = campaignId;
   state.view = targetView;
   state.validationError = "";
@@ -1806,10 +1807,38 @@ function openSetup() {
   render();
 }
 
+// Return to the selected campaign's home screen, not the last dashboard tab.
+function resetDashboardNavigation() {
+  state.activeTab = "main";
+  state.popupEntity = null;
+  state.focusQuestId = "";
+  state.focusNpcId = "";
+  state.focusLocationId = "";
+  state.focusShopId = "";
+  state.questReturnTab = "quests";
+  state.questReturnFaction = "";
+  state.diaryModalLogId = "";
+  state.spellPickerOpen = false;
+  state.worldDetailKey = null;
+  state.worldDetailTitle = "";
+  state.apDetailKey = null;
+  state.apReturnWorldKey = null;
+  state.apReturnWorldTitle = "";
+  state.speciesDetailKey = null;
+  state.speciesDetailTitle = "";
+  try {
+    if (/^#(?:world|ap)=/.test(window.location.hash)) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+  } catch (_) {}
+}
+
 function openDashboard() {
   if (!state.campaignId) return;
+  resetDashboardNavigation();
   state.view = "dashboard";
   render();
+  window.scrollTo({top:0, behavior:"auto"});
 }
 
 function renderTileGroup(title, list) {
@@ -3204,6 +3233,28 @@ function factionDescription(faction) {
   if (!faction || typeof faction !== "object") return "";
   return String(faction.description || faction.notes || "").trim();
 }
+// A status descriptor reflects recorded DM knowledge, not a trust-bar inference.
+// A defeated NPC is not automatically dead; missing status stays unknown.
+function npcStatusDescriptor(npc) {
+  const clean = value => String(value ?? "").trim().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
+  const relationship = clean(npc?.relationship_status);
+  const activity = clean(npc?.companion_status);
+  const known = v => Boolean(v) && !/^(none|unknown|n\/a|not recorded)$/i.test(v);
+  const parts = [];
+  if (known(relationship)) parts.push(relationship);
+  if (known(activity) && !parts.some(value => value.toLowerCase() === activity.toLowerCase())) {
+    parts.push(activity.toLowerCase() === "traveling" && npc?.is_companion ? "traveling companion" : activity);
+  } else if (npc?.is_companion && !known(activity)) {
+    parts.push("companion");
+  }
+  if (!parts.length) return "Unknown";
+  return parts.map(v => v.charAt(0).toUpperCase() + v.slice(1)).join(" · ");
+}
+
+function renderNpcStatus(npc) {
+  return '<div class="tile-sub npc-status-descriptor" style="margin-top:4px; overflow-wrap:anywhere;"><strong style="color:var(--text);">Status:</strong> ' + esc(npcStatusDescriptor(npc)) + '</div>';
+}
+
 function renderDashboard() {
   const d = state.detail || {};
   const c = d.campaign || {};
@@ -4645,10 +4696,6 @@ function renderDashboard() {
       const details = Array.isArray(npc.learned_details_json) ? npc.learned_details_json : [];
       const blurb = npc.notes || details[0] || "";
       const tStyle = getTrustStyle(npc.trust_score, npc.relationship_status);
-      const isDeceased = String(npc.companion_status || "").toLowerCase() === "deceased" || String(npc.relationship_status || "").toLowerCase() === "fallen";
-      const deceasedBadge = isDeceased
-        ? '<span class="badge" style="border:1px solid rgba(148,163,184,0.45); background:rgba(15,23,42,0.55); color:#cbd5e1;">Fallen · Deceased</span>'
-        : "";
       return `
       <div class="card" style="cursor:pointer; border-left:4px solid ${tStyle.color}; ${isFocused ? `border:1px solid ${tStyle.color};` : ""}" onclick="state.popupEntity={type:'npc',id:'${esc(npc.id)}',returnTo:null}; render();">
         <div class="row" style="align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;">
@@ -4656,10 +4703,11 @@ function renderDashboard() {
             ${renderArtThumb(npc.image_url, npc.name, "pc", "", npc.image_key || "")}
             <div style="min-width:0; flex:1;">
               <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-                <div style="font-weight:700;">${esc(npc.name)} ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""} ${deceasedBadge}<span class="badge" style="border:1px solid ${tStyle.border}; background:${tStyle.bg}; color:${tStyle.text};">${esc(tStyle.label)}</span></div>
+                <div style="font-weight:700;">${esc(npc.name)} ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""} <span class="badge" style="border:1px solid ${tStyle.border}; background:${tStyle.bg}; color:${tStyle.text};">Trust: ${esc(tStyle.label)}</span></div>
                 ${renderTrustBar(npc.trust_score, npc.relationship_status)}
               </div>
-              <div class="tile-sub" style="margin-top:3px;">${esc(npc.current_location_name || "Unknown")}${npc.is_companion ? ` · Companion (${esc(npc.companion_status || "traveling")})` : ""}</div>
+              <div class="tile-sub" style="margin-top:3px;">${esc(npc.current_location_name || "Unknown")}</div>
+              ${renderNpcStatus(npc)}
               ${renderDescriptionPreview(blurb)}
             </div>
           </div>
@@ -4896,6 +4944,7 @@ function renderDashboard() {
                   <div class="card" style="padding:8px 12px; cursor:pointer; margin:0; flex:1; min-width:200px;" onclick="state.popupEntity={type:'npc',id:'${esc(npc.id)}',returnTo:null}; render();">
                     <div style="font-weight:700; font-size:0.9rem;">${esc(npc.name)}</div>
                     <div class="tile-sub" style="font-size:0.78rem;">${esc(npc.role_or_title || npc.relationship_status || "NPC")} · Trust ${esc(npc.trust_score ?? 0)}</div>
+                    ${renderNpcStatus(npc)}
                   </div>
                 `).join("")}
               </div>
@@ -6305,6 +6354,7 @@ function renderEntityPopup() {
                   <div class="card" style="padding:8px 12px; cursor:pointer; margin:0; flex:1; min-width:200px;" onclick="state.popupEntity={type:'npc',id:'${esc(n.id)}',returnTo:${locReturn}}; render();">
                     <div style="font-weight:700; font-size:0.9rem;">${esc(n.name)}</div>
                     <div class="tile-sub" style="font-size:0.78rem;">${esc(n.role_or_title || n.relationship_status || "NPC")} · Trust ${esc(n.trust_score ?? 0)}</div>
+                    ${renderNpcStatus(n)}
                   </div>
                 `).join("")}
               </div>
@@ -6574,6 +6624,7 @@ function renderEntityPopup() {
                   <div class="card" role="button" style="padding:8px 12px; cursor:pointer; margin:0;" onclick="state.popupEntity={type:'npc',id:'${esc(npc.id)}',returnTo:${facReturn}}; render();">
                     <div style="font-weight:700; font-size:0.9rem;">${esc(npc.name)}</div>
                     <div class="tile-sub" style="font-size:0.78rem;">${esc(relationship)}</div>
+                    ${renderNpcStatus(npc)}
                     <div class="tile-sub" style="margin-top:4px; line-height:1.5;">${esc(evidence)}</div>
                   </div>
                 `).join("")}
