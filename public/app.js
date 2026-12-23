@@ -97,6 +97,10 @@ let state = {
   worldDetailKey: null,
   popupEntity: null,
   questReturnTab: "quests",
+  questArchiveView: "active",
+  questFilterTab: "all",
+  questArchiveSearch: "",
+  questArchivePage: 1,
   invCategoryTab: "all",
   inventoryEquipPending: new Map(),
   inventoryEquipNotices: new Map(),
@@ -1859,6 +1863,26 @@ function openSetup() {
 }
 
 // Return to the selected campaign's home screen, not the last dashboard tab.
+function questArchiveBucket(q) {
+  const st = String(q?.status || "active").trim().toLowerCase();
+  if (["completed","done","resolved"].includes(st)) return "completed";
+  if (["failed","abandoned","cancelled","canceled"].includes(st)) return "failed";
+  if (["archived","closed"].includes(st)) return "archived";
+  return "active";
+}
+function openQuestList(view = "active", filter = "all") {
+  state.activeTab = "quests";
+  state.focusQuestId = "";
+  state.questReturnTab = "quests";
+  state.questReturnFaction = "";
+  state.popupEntity = null;
+  state.questArchiveView = view === "archive" ? "archive" : "active";
+  state.questFilterTab = filter;
+  state.questArchiveSearch = "";
+  state.questArchivePage = 1;
+  render();
+}
+
 function resetDashboardNavigation() {
   state.activeTab = "main";
   state.npcDirectoryFilters = npcDirectoryDefaults();
@@ -1869,6 +1893,10 @@ function resetDashboardNavigation() {
   state.focusShopId = "";
   state.questReturnTab = "quests";
   state.questReturnFaction = "";
+  state.questArchiveView = "active";
+  state.questFilterTab = "all";
+  state.questArchiveSearch = "";
+  state.questArchivePage = 1;
   state.diaryModalLogId = "";
   state.spellPickerOpen = false;
   state.worldDetailKey = null;
@@ -3672,28 +3700,10 @@ function renderDashboard() {
             if (!q?.isFactionQuest) return true;
             return Boolean(q?.quest_id || q?.linked_quest_id || q?.parent_quest_id);
           });
-          if (!visibleQuests.length) return '<div class="empty">No active quest yet</div>';
-          const statusOf = (q) => {
-            const st = String(q.status || "active").toLowerCase();
-            if (st === "completed" || st === "done" || st === "resolved") return "completed";
-            if (st === "failed" || st === "abandoned") return "failed";
-            return "active";
-          };
-          const sessionTagOf = (q) => {
-            const direct = q.session_completed ?? q.completed_session ?? q.session_failed ?? q.failed_session ?? q.session;
-            if (direct !== undefined && direct !== null && String(direct).trim() !== "") {
-              return `Session ${String(direct).replace(/^session\s*/i, "").trim()}`;
-            }
-            const m = String(q.notes || "").match(/\bSession\s+(\d+)\b/i);
-            return m ? `Session ${m[1]}` : "";
-          };
-          const consequenceOf = (q) => {
-            const raw = q.consequence || q.outcome || q.aftermath || q.consequences || q.notes || "";
-            return String(raw).replace(/^Session\s+\d+\s*[—-]\s*/i, "").trim();
-          };
-          const activeQuests = visibleQuests.filter((q) => statusOf(q) === "active");
-          const failedQuests = visibleQuests.filter((q) => statusOf(q) === "failed");
-          const completedQuests = visibleQuests.filter((q) => statusOf(q) === "completed");
+          const activeQuests = visibleQuests.filter(q => questArchiveBucket(q) === "active");
+          const archivedCount = (d.quests_or_clocks || []).filter(q => questArchiveBucket(q) !== "active").length;
+          const consequenceOf = q => String(q.consequence || q.outcome || q.aftermath || q.consequences || q.notes || "").trim();
+          const sessionTagOf = () => "";
           const renderMiniQuest = (q, bucket) => {
             const titleHtml = `<button type="button" class="link-btn" style="color:#e2e8f0; font-size:0.86rem;" onclick="state.questReturnTab='main'; state.focusQuestId='${esc(q.id)}'; state.activeTab='quests'; render();"><strong>${esc(q.title)}</strong></button>`;
             if (bucket === "active") {
@@ -3712,19 +3722,7 @@ function renderDashboard() {
               ${activeQuests.length ? activeQuests.map((q) => renderMiniQuest(q, "active")).join("") : '<div class="tile-sub" style="font-size:0.78rem;">No active quests</div>'}
             </div>
           `;
-          const failedCard = `
-            <div style="padding:8px 10px; border-radius:8px; border:1px solid rgba(248,113,113,0.35); border-left:3px solid #f87171; background:rgba(239,68,68,0.07); min-width:0;">
-              <div style="font-weight:700; font-size:0.82rem; color:#f87171; margin-bottom:4px;">Failed (${failedQuests.length})</div>
-              ${failedQuests.length ? failedQuests.map((q) => renderMiniQuest(q, "failed")).join("") : '<div class="tile-sub" style="font-size:0.78rem;">No failed quests</div>'}
-            </div>
-          `;
-          const completedCard = `
-            <div style="padding:8px 10px; border-radius:8px; border:1px solid rgba(52,211,153,0.35); border-left:3px solid #6ee7b7; background:rgba(16,185,129,0.07); min-width:0;">
-              <div style="font-weight:700; font-size:0.82rem; color:#6ee7b7; margin-bottom:4px;">Completed (${completedQuests.length})</div>
-              ${completedQuests.length ? completedQuests.map((q) => renderMiniQuest(q, "completed")).join("") : '<div class="tile-sub" style="font-size:0.78rem;">No completed quests</div>'}
-            </div>
-          `;
-          return `${activeCard}<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:8px; align-items:start;">${completedCard}${failedCard}</div>`;
+          return `${activeCard}${archivedCount ? `<button type="button" class="link-btn" onclick="openQuestList('archive');">View archived quests &amp; clocks (${archivedCount}) →</button>` : ""}`;
         })()}
       </div>
       <button type="button" class="card" style="display:block; width:100%; text-align:left; cursor:pointer; border-left:4px solid ${unresolvedSaves.length ? "var(--warn, #d97706)" : "var(--ok, #16a34a)"};" onclick="state.activeTab='logs'; render();">
@@ -4630,7 +4628,7 @@ function renderDashboard() {
       `}
     `;
   } else if (state.activeTab === "world") {
-    const worldClocks = (d.quests_or_clocks || []).filter((q) => q.scope === "world");
+    const worldClocks = (d.quests_or_clocks || []).filter(q => q.scope === "world" && questArchiveBucket(q) === "active");
     const factions = Array.isArray(ws.faction_state_json) ? ws.faction_state_json : [];
     const worldArt = (ws.image_status === "attached" && ws.image_url)
       ? renderArtThumb(ws.image_url, c.setting_name || "World", "pc", "lg", ws.image_key || "")
@@ -4679,7 +4677,8 @@ function renderDashboard() {
     const allQuestsForTags = d.quests_or_clocks || [];
     const factions = Array.isArray(ws.faction_state_json) ? ws.faction_state_json : [];
     const isFactionClock = (q) => q?.entry_type === "clock" && (q?.scope === "faction" || q?.scope === "world");
-    const factionClocks = allQuestsForTags.filter(isFactionClock);
+    const factionClocks = allQuestsForTags.filter(q => isFactionClock(q) && questArchiveBucket(q) === "active");
+    const archivedFactionClocks = allQuestsForTags.filter(q => isFactionClock(q) && questArchiveBucket(q) !== "active");
     const renderClockDialSvg = (curRaw, maxRaw, accentColor = "#c99b4e") => {
       const max = Math.max(1, Number(maxRaw ?? 1));
       const cur = Math.max(0, Math.min(max, Number(curRaw ?? 0)));
@@ -4797,8 +4796,9 @@ function renderDashboard() {
     };
     bodyHtml = `
       <div class="card">
-        <h3>Faction Clocks (${factionClocks.length})</h3>
+        <h3>Active Faction Clocks (${factionClocks.length})</h3>
         ${renderFactionClockRows(factionClocks, "No faction clocks active")}
+        ${archivedFactionClocks.length ? `<button type="button" class="link-btn" style="margin-top:8px;" onclick="openQuestList('archive','clocks');">View archived clocks (${archivedFactionClocks.length}) →</button>` : ""}
       </div>
       <div class="card">
         <h3>Factions &amp; Standings (${factions.length})</h3>
@@ -4979,15 +4979,7 @@ function renderDashboard() {
     const factions = Array.isArray(ws.faction_state_json) ? ws.faction_state_json : [];
     const resolveFactionTag = knownFactionQuestTag;
     const allQuests = d.quests_or_clocks || [];
-    const factionEntries = allQuests.filter((q) => q.scope === "faction" || (q.scope === "world" && q.entry_type === "quest"));
-    const campaignQuests = allQuests.filter((q) => q.scope !== "world" && q.scope !== "faction" && q.entry_type !== "clock");
-    const questListItems = [
-      ...campaignQuests.map((q) => ({ ...q, isFactionQuest: false })),
-      ...factionEntries.map((q) => ({ ...q, isFactionQuest: true }))
-    ];
-    const isFactionScopedClock = (q) => q?.entry_type === "clock" && (q?.scope === "faction" || q?.scope === "world");
-    const campaignClocks = allQuests.filter((q) => !isFactionScopedClock(q) && q.entry_type === "clock");
-    const factionClocks = allQuests.filter(isFactionScopedClock);
+    const questListItems = allQuests.map(q => ({ ...q, isFactionQuest: q.scope === "faction" || q.scope === "world" }));
     const renderClockDialSvg = (curRaw, maxRaw, accentColor = "#c99b4e") => {
       const max = Math.max(1, Number(maxRaw) || 4);
       const cur = Math.max(0, Math.min(max, Number(curRaw) || 0));
@@ -5027,7 +5019,7 @@ function renderDashboard() {
         ? `← Back to ${returnFaction}`
         : (returnTab === "factions"
           ? "← Back to Factions & Standings"
-          : (returnTab === "main" ? "← Back to Main Campaign" : "← All Quests"));
+          : (returnTab === "main" ? "← Back to Main Campaign" : (state.questArchiveView === "archive" ? "← Back to Archived Quests" : "← Back to Active Quests")));
       const safeReturnFaction = esc(returnFaction).replace(/'/g, "\\'");
       const backOnClick = returnFaction
         ? `state.focusQuestId=''; state.questReturnFaction=''; state.questReturnTab='quests'; state.activeTab='${esc(returnTab)}'; state.popupEntity={type:'faction',name:'${safeReturnFaction}',returnTo:null,returnTab:'${esc(returnTab)}'}; render();`
@@ -5039,6 +5031,7 @@ function renderDashboard() {
       const cur = Number(focusedQuest.progress_current ?? 0);
       const max = Math.max(1, Number(focusedQuest.progress_max ?? 1));
       const remaining = Math.max(0, max - cur);
+      const isArchived = questArchiveBucket(focusedQuest) !== "active";
       const pct = Math.round((cur / max) * 100);
       const factionTag = isFactionFocused ? resolveFactionTag(focusedQuest, factions) : "";
       const c = d.campaign || {};
@@ -5095,7 +5088,7 @@ function renderDashboard() {
       bodyHtml = `
         <div class="row" style="align-items:center; justify-content:space-between; margin-bottom:12px;">
           <button type="button" class="link-btn" onclick="${backOnClick}">${backLabel}</button>
-          <span class="tile-sub">${isFactionFocused ? (isClock ? "Faction Clock Dossier" : "Faction Quest Dossier") : (isClock ? "Quest Clock Dossier" : "Quest Dossier")}</span>
+          <span class="tile-sub">${isArchived ? "Archived · " : ""}${isFactionFocused ? (isClock ? "Faction Clock Dossier" : "Faction Quest Dossier") : (isClock ? "Quest Clock Dossier" : "Quest Dossier")}</span>
         </div>
         <div class="card" style="border:1px solid ${accent};">
           <div class="row" style="align-items:flex-start; justify-content:space-between; gap:14px; flex-wrap:wrap;">
@@ -5112,9 +5105,8 @@ function renderDashboard() {
           </div>
 
           <div class="row" style="gap:10px; flex-wrap:wrap; margin-top:14px; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.55); border:1px solid rgba(148,163,184,0.16); font-size:0.84rem;">
-            <span><strong>Progress:</strong> ${cur} / ${max} (${pct}%)</span>
-            <span>·</span>
-            <span><strong>${isClock ? "Remaining" : "Steps Left"}:</strong> ${remaining}</span>
+            <span><strong>${isArchived ? "Final recorded progress" : "Progress"}:</strong> ${cur} / ${max} (${pct}%)</span>
+            ${isArchived ? "" : `<span>·</span><span><strong>${isClock ? "Remaining" : "Steps Left"}:</strong> ${remaining}</span>`}
             <span>·</span>
             <span><strong>Campaign:</strong> ${esc(c.campaign_name || "Active")}</span>
             <span>·</span>
@@ -5246,7 +5238,11 @@ function renderDashboard() {
         const paletteKey = q.isFactionQuest ? "faction" : (kind || "other");
         return { ...q, questKind: kind, palette: questKindColors[paletteKey], hasClock: hasQuestClock(q) };
       });
-      const filteredQuests = enrichedQuests.filter((q) => {
+      const archiveView = state.questArchiveView === "archive";
+      const archivedQuests = enrichedQuests.filter(q => questArchiveBucket(q) !== "active");
+      const liveQuests = enrichedQuests.filter(q => questArchiveBucket(q) === "active");
+      const listQuests = archiveView ? archivedQuests : liveQuests;
+      const filteredQuests = listQuests.filter((q) => {
         if (activeQuestFilter === "main") return q.questKind === "main";
         if (activeQuestFilter === "side") return q.questKind === "side";
         if (activeQuestFilter === "faction") return Boolean(q.isFactionQuest);
@@ -5254,20 +5250,21 @@ function renderDashboard() {
         return true;
       });
       const questTabs = [
-        ["all", "All", enrichedQuests.length],
-        ["main", "Main", enrichedQuests.filter((q) => q.questKind === "main").length],
-        ["side", "Side", enrichedQuests.filter((q) => q.questKind === "side").length],
-        ["faction", "Faction", enrichedQuests.filter((q) => q.isFactionQuest).length],
-        ["clocks", "Clocks", enrichedQuests.filter((q) => q.hasClock).length]
+        ["all", "All", listQuests.length],
+        ["main", "Main", listQuests.filter((q) => q.questKind === "main").length],
+        ["side", "Side", listQuests.filter((q) => q.questKind === "side").length],
+        ["faction", "Faction", listQuests.filter((q) => q.isFactionQuest).length],
+        ["clocks", "Clocks", listQuests.filter((q) => q.hasClock).length]
       ];
       const renderQuestRow = (q, sectionMode = "active") => {
         const cur = Number(q.progress_current ?? 0);
         const max = Math.max(1, Number(q.progress_max ?? 1));
         const isFactionQuest = Boolean(q.isFactionQuest);
         const statusLower = String(q.status || "").toLowerCase();
-        const isCompleted = sectionMode === "completed" || statusLower === "completed" || statusLower === "done" || statusLower === "resolved";
-        const isFailed = sectionMode === "failed" || statusLower === "failed" || statusLower === "abandoned";
-        const isTerminal = isCompleted || isFailed;
+        const bucket = questArchiveBucket(q);
+        const isCompleted = bucket === "completed";
+        const isFailed = bucket === "failed";
+        const isTerminal = bucket !== "active";
         const completedPalette = {
           border: "rgba(52,211,153,0.45)",
           bg: "rgba(16,185,129,0.12)",
@@ -5322,7 +5319,7 @@ function renderDashboard() {
         const rawConsequence = q.consequence || q.outcome || q.aftermath || q.consequences || "";
         const notesText = q.notes || "";
         if (isTerminal) {
-          const consLabel = isFailed ? "Failure Consequence" : "Completion Consequence";
+          const consLabel = isFailed ? "Failure Consequence" : isCompleted ? "Completion Consequence" : "Recorded Outcome";
           const cleanedNotes = String(q.notes || "").replace(/^Session\s+\d+\s*[—-]\s*/i, "").trim();
           const fallbackCons = isFailed ? "Failed and recorded in the archive ledger." : "Resolved and archived in the campaign ledger.";
           return `
@@ -5330,6 +5327,9 @@ function renderDashboard() {
               <div class="row" style="align-items:center; gap:8px; flex-wrap:wrap;">
                 <button type="button" class="link-btn" style="color:${pal.text}; font-weight:600; font-size:0.9rem;" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>
                 ${sessionTag ? `<span class="badge" style="border:1px solid ${pal.border}; background:${pal.bg}; color:${pal.text};">${esc(sessionTag)}</span>` : ""}
+                <span class="badge" style="border-color:${pal.border}; color:${pal.text};">${esc(q.status || bucket)}</span>
+                ${q.entry_type === "clock" ? `<span class="badge">${q.isFactionQuest ? "Faction / World Clock" : "Campaign Clock"}</span>` : ""}
+                ${q.isFactionQuest ? `<span class="badge">${esc(resolveFactionTag(q,factions))}</span>` : ""}
                 ${questKindBadge}
               </div>
               <div class="entity-preview" style="margin-top:4px; font-size:0.82rem; color:${pal.text};"><strong>${consLabel}:</strong> ${esc(descriptionPreview(rawConsequence || cleanedNotes || fallbackCons))}</div>
@@ -5354,53 +5354,41 @@ function renderDashboard() {
           </div>
         `;
       };
-      const isCompletedQuest = (q) => {
-        const st = String(q.status || "").toLowerCase();
-        return st === "completed" || st === "done" || st === "resolved";
-      };
-      const isFailedQuest = (q) => {
-        const st = String(q.status || "").toLowerCase();
-        return st === "failed" || st === "abandoned";
-      };
-      const activeOrOtherQuests = filteredQuests.filter((q) => !isCompletedQuest(q) && !isFailedQuest(q));
-      const failedQuests = filteredQuests.filter(isFailedQuest);
-      const completedQuests = filteredQuests.filter(isCompletedQuest);
-      bodyHtml = `
+      const term = String(state.questArchiveSearch || "").trim().toLowerCase();
+      const matchingQuests = archiveView
+        ? filteredQuests.filter(q => !term || [q.title,q.notes,q.status,q.questKind,q.isFactionQuest ? resolveFactionTag(q,factions) : "",q.entry_type].some(v => String(v || "").toLowerCase().includes(term)))
+            .sort((a,b) => String(b.updated_at || b.created_at || "").localeCompare(String(a.updated_at || a.created_at || "")))
+        : filteredQuests;
+      const pageSize = 15;
+      const totalPages = Math.max(1, Math.ceil(matchingQuests.length / pageSize));
+      const page = Math.min(totalPages, Math.max(1, Number(state.questArchivePage) || 1));
+      const visibleRows = archiveView ? matchingQuests.slice((page - 1) * pageSize, page * pageSize) : matchingQuests;
+      bodyHtml = ` 
         <div class="card">
-          <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
-            <h3 style="margin:0;">Quests (${activeOrOtherQuests.length})</h3>
-            <div class="row" style="gap:6px; flex-wrap:wrap;">
-              ${questTabs.map(([k, lbl, cnt]) => {
-                const active = activeQuestFilter === k;
-                return `<button type="button" class="subtab-btn ${active ? "active" : ""}" style="cursor:pointer;" onclick="state.questFilterTab='${k}'; render();">${esc(lbl)} <span class="badge" style="margin-left:4px;">${cnt}</span></button>`;
-              }).join("")}
+          <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+            <h3 style="margin:0;">${archiveView ? "Archived Quests &amp; Clocks" : "Active Quests &amp; Clocks"}</h3>
+            <div class="row" style="gap:6px; flex-wrap:wrap;" aria-label="Quest list">
+              <button type="button" class="subtab-btn ${!archiveView ? "active" : ""}" aria-pressed="${!archiveView}" onclick="openQuestList('active');">Active <span class="badge">${liveQuests.length}</span></button>
+              <button type="button" class="subtab-btn ${archiveView ? "active" : ""}" aria-pressed="${archiveView}" onclick="openQuestList('archive');">Archive <span class="badge">${archivedQuests.length}</span></button>
             </div>
           </div>
-          ${activeOrOtherQuests.length
-            ? activeOrOtherQuests.map((q) => renderQuestRow(q, "active")).join("")
-            : '<div class="empty">No active quests in this filter yet</div>'}
-        </div>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:14px; margin-top:14px; align-items:start;">
-          <div class="card" style="margin:0; border-top:3px solid #10b981; min-width:0;">
-            <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
-              <h3 style="margin:0; color:#6ee7b7;">Completed Quests (${completedQuests.length})</h3>
-              <span class="badge" style="border:1px solid rgba(52,211,153,0.45); background:rgba(16,185,129,0.12); color:#6ee7b7;">Archive Ledger</span>
-            </div>
-            ${completedQuests.length
-              ? completedQuests.map((q) => renderQuestRow(q, "completed")).join("")
-              : '<div class="empty">No completed quests in this filter yet</div>'}
+          <div class="row" style="gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+            ${questTabs.map(([k,lbl,cnt]) => `<button type="button" class="subtab-btn ${activeQuestFilter === k ? "active" : ""}" aria-pressed="${activeQuestFilter === k}" onclick="state.questFilterTab='${k}'; state.questArchivePage=1; render();">${esc(lbl)} <span class="badge">${cnt}</span></button>`).join("")}
           </div>
-          <div class="card" style="margin:0; border-top:3px solid #ef4444; min-width:0;">
-            <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
-              <h3 style="margin:0; color:#fca5a5;">Failed Quests (${failedQuests.length})</h3>
-              <span class="badge" style="border:1px solid rgba(248,113,113,0.5); background:rgba(239,68,68,0.14); color:#fca5a5;">Fallout Ledger</span>
-            </div>
-            ${failedQuests.length
-              ? failedQuests.map((q) => renderQuestRow(q, "failed")).join("")
-              : '<div class="empty">No failed quests in this filter yet</div>'}
-          </div>
+          ${archiveView ? `<form style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px;" onsubmit="event.preventDefault(); state.questArchiveSearch=this.elements.query.value; state.questArchivePage=1; render();">
+            <input name="query" aria-label="Search archived quests and clocks" placeholder="Search archive…" value="${esc(state.questArchiveSearch || "")}" style="flex:1; min-width:160px;">
+            <button type="submit">Search</button>
+            ${term ? '<button type="button" onclick="state.questArchiveSearch=\'\'; state.questArchivePage=1; render();">Clear</button>' : ""}
+          </form><div class="tile-sub" style="margin-bottom:8px;">${matchingQuests.length} archived ${matchingQuests.length === 1 ? "entry" : "entries"}</div>` : ""}
+          ${visibleRows.length ? visibleRows.map(q => renderQuestRow(q, questArchiveBucket(q))).join("") : `<div class="empty">${archiveView ? "No archived entries match this filter" : "No active quests or clocks in this filter"}</div>`}
+          ${archiveView && totalPages > 1 ? `<div class="row" style="justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:12px;">
+            <button type="button" ${page <= 1 ? "disabled" : ""} onclick="state.questArchivePage=${page - 1}; render();">Previous</button>
+            <span class="tile-sub">Page ${page} of ${totalPages}</span>
+            <button type="button" ${page >= totalPages ? "disabled" : ""} onclick="state.questArchivePage=${page + 1}; render();">Next</button>
+          </div>` : ""}
         </div>
       `;
+
     }
   } else if (state.activeTab === "logs" || state.activeTab === "highlights") {
     const logs = d.session_logs || [];
@@ -5712,7 +5700,7 @@ function renderDashboard() {
     ${state.notice ? `<div class="ok-box">${esc(state.notice)}</div>` : ""}
     <div class="tabs">
       ${tabList.map(([k, label]) =>
-        `<button class="${state.activeTab === k ? "active" : ""}" onclick="state.activeTab='${k}'; render();">${esc(label)}</button>`
+        `<button class="${state.activeTab === k ? "active" : ""}" onclick="${k === "quests" ? "openQuestList('active');" : `state.activeTab='${k}'; state.focusQuestId=''; render();`}">${esc(label)}</button>`
       ).join("")}
     </div>
     ${state.activeTab === "main" ? renderPendingArtQueue(d, c, ws) : ""}
@@ -6805,7 +6793,8 @@ function renderEntityPopup() {
       pos = 32; color = "#f97316";
     }
     const questIds = new Set(Array.isArray(factionObj?.known_quest_ids) ? factionObj.known_quest_ids.map(String) : []);
-    const relatedClocks = (d.quests_or_clocks || []).filter(q => questIds.has(String(q.id)));
+    const relatedClocks = (d.quests_or_clocks || []).filter(q => questIds.has(String(q.id)) && questArchiveBucket(q) === "active");
+    const archivedRelated = (d.quests_or_clocks || []).filter(q => questIds.has(String(q.id)) && questArchiveBucket(q) !== "active");
     const relatedNpcs = knownFactionContacts(factionObj, d.npcs);
     const facReturn = esc(JSON.stringify({ type: "faction", name: fName, label: fName, returnTab: pop.returnTab || "factions" }));
     return `
@@ -6847,7 +6836,7 @@ function renderEntityPopup() {
 
           ${relatedClocks.length ? `
             <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.18);">
-              <div class="tile-sub" style="font-weight:700; margin-bottom:6px; color:#7dd3fc;">Related Quests &amp; Clocks (${relatedClocks.length})</div>
+              <div class="tile-sub" style="font-weight:700; margin-bottom:6px; color:#7dd3fc;">Active Related Quests &amp; Clocks (${relatedClocks.length})</div>
               ${relatedClocks.map((q) => {
                 const retTab = pop.returnTab || "factions";
                 const retPayload = JSON.stringify({ type: "faction", name: fName, label: fName, returnTo: null, returnTab: retTab }).replace(/"/g, "&quot;");
@@ -6861,6 +6850,7 @@ function renderEntityPopup() {
             </div>
           ` : ""}
 
+          ${archivedRelated.length ? `<button type="button" class="link-btn" style="margin-top:10px;" onclick="openQuestList('archive');">View archived entries (${archivedRelated.length}) →</button>` : ""}
           <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.18);">
               <div class="tile-sub" style="font-weight:700; margin-bottom:6px; color:var(--accent);">Known Contacts (${relatedNpcs.length})</div>
               ${relatedNpcs.length ? `<div style="display:flex; flex-direction:column; gap:8px;">
