@@ -4638,25 +4638,15 @@ function renderDashboard() {
         const tokens = String(npc.name || "").toLowerCase().split(/\s+/).filter((t) => t.length >= 4);
         return tokens.some((tok) => hay.includes(tok));
       });
+      // Link only explicitly associated narrative events, never guess from common words.
+      const questId = String(focusedQuest.id);
       const storyLogs = (d.session_logs || []).filter((sl) => {
-        const hay = `${focusedQuest.title || ""} ${notesText}`.toLowerCase();
-        const sum = String(sl.summary || "").toLowerCase();
-        const titleTokens = String(focusedQuest.title || "").toLowerCase().split(/\s+/).filter((t) => t.length >= 4);
-        return titleTokens.some((tok) => sum.includes(tok)) || (hay.includes("rift") && sum.includes("rift")) || (hay.includes("anvil") && sum.includes("anvil"));
+        const det = sl.details_json && typeof sl.details_json === "object" ? sl.details_json : {};
+        const related = [det.quest_id, det.entry_id, ...(Array.isArray(det.quest_ids) ? det.quest_ids : [])];
+        return related.some((id) => String(id || "") === questId) &&
+          ["scene", "story_beat", "quest_update", "quest_complete", "quest_completed", "quest_failed", "quest_resolution"].includes(String(sl.event_type || "").toLowerCase());
       });
-      const narrativeScenes = (d.session_logs || [])
-        .filter((sl) => sl.event_type !== "session_arc" && !/session\s+\d+/i.test(String(sl.summary || "")))
-        .filter((sl) => {
-          if (!storyLogs.length) return true;
-          const sum = String(sl.summary || "").toLowerCase();
-          const titleTokens = String(focusedQuest.title || "").toLowerCase().split(/\s+/).filter((t) => t.length >= 4);
-          return titleTokens.some((tok) => sum.includes(tok)) || (notesText.includes("rift") && sum.includes("rift")) || (notesText.includes("anvil") && sum.includes("anvil"));
-        });
-      const fallbackScenes = narrativeScenes.length
-        ? narrativeScenes.slice(0, 3)
-        : (d.locations || []).slice(0, 2).map((loc) => ({
-            summary: `${loc.name} — ${loc.summary || "Active story setting."}`
-          }));
+      const normalizeQuestText = (value) => String(value || "").trim().replace(/\s+/g, " ").toLowerCase();
       const parsedNotes = (() => {
         const raw = String(focusedQuest.notes || "").trim();
         const hookMatch = raw.match(/\[Hook Scene\]\s*([\s\S]*?)(?=\s*\[Story Beat\]|$)/i);
@@ -4668,21 +4658,18 @@ function renderDashboard() {
           storyBeat: beatMatch ? beatMatch[1].trim() : ""
         };
       })();
-      const storyNarrative = String(
-        focusedQuest.story ||
-        focusedQuest.consequence ||
-        focusedQuest.outcome ||
-        parsedNotes.storyBeat ||
-        parsedNotes.brief ||
-        c.adventure_hook ||
-        `Unfolding in ${c.setting_name || "the campaign world"} under ${c.adventure_path_title || "the active Adventure Path"}.`
-      ).trim();
-      const hookSceneText = String(
-        focusedQuest.hook_scene ||
-        parsedNotes.hookScene ||
-        c.adventure_hook ||
-        ""
-      ).trim();
+      const briefText = parsedNotes.brief || (!parsedNotes.hookScene && !parsedNotes.storyBeat ? notesText : "");
+      const seenQuestText = new Set([normalizeQuestText(briefText)]);
+      const distinctQuestText = (value) => {
+        const content = String(value || "").trim();
+        const key = normalizeQuestText(content);
+        if (!key || seenQuestText.has(key)) return "";
+        seenQuestText.add(key);
+        return content;
+      };
+      const hookSceneText = distinctQuestText(focusedQuest.hook_scene || parsedNotes.hookScene);
+      const storyNarrative = distinctQuestText(focusedQuest.story || focusedQuest.consequence || focusedQuest.outcome || parsedNotes.storyBeat);
+      const fallbackScenes = storyLogs.map(sl => distinctQuestText(sl.summary)).filter(Boolean).slice(0, 3);
       const accent = isFactionFocused ? "#7dd3fc" : "var(--accent, #c99b4e)";
       bodyHtml = `
         <div class="row" style="align-items:center; justify-content:space-between; margin-bottom:12px;">
@@ -4721,24 +4708,24 @@ function renderDashboard() {
 
           <div style="margin-top:14px;">
             <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent); font-weight:700;">Briefing &amp; Objectives</div>
-            <div style="margin-top:4px; line-height:1.65; color:var(--text);">${parsedNotes.brief ? esc(parsedNotes.brief) : (notesText ? esc(notesText) : "No quest notes recorded yet.")}</div>
+            <div style="margin-top:4px; line-height:1.65; color:var(--text); white-space:pre-wrap; overflow-wrap:anywhere;">${esc(briefText || "No additional briefing recorded.")}</div>
           </div>
 
-          <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.18);">
+          ${(hookSceneText || storyNarrative || fallbackScenes.length) ? `<div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.18);">
             <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:#7dd3fc; font-weight:700;">Attached Story Context</div>
             ${hookSceneText ? `
               <div style="margin-top:8px; padding:10px 12px; border-radius:8px; background:rgba(56,189,248,0.08); border-left:3px solid #38bdf8; line-height:1.65; color:var(--text);">
                 <div style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.07em; color:#7dd3fc; font-weight:700; margin-bottom:4px;">Hook Scene</div>
-                ${esc(hookSceneText)}
+                <div style="white-space:pre-wrap; overflow-wrap:anywhere;">${esc(hookSceneText)}</div>
               </div>
             ` : ""}
-            <div style="margin-top:8px; line-height:1.65; color:var(--text);">${esc(storyNarrative)}</div>
+            ${storyNarrative ? `<div style="margin-top:8px; line-height:1.65; color:var(--text); white-space:pre-wrap; overflow-wrap:anywhere;">${esc(storyNarrative)}</div>` : ""}
             ${fallbackScenes.length ? `
               <div style="margin-top:10px; display:flex; flex-direction:column; gap:6px;">
-                ${fallbackScenes.map((sl) => `<div style="padding:7px 10px; border-radius:6px; background:rgba(15,23,42,0.5); border:1px solid rgba(148,163,184,0.16); font-size:0.84rem;">${esc(sl.summary || "")}</div>`).join("")}
+                ${fallbackScenes.map((summary) => `<div style="padding:7px 10px; border-radius:6px; background:rgba(15,23,42,0.5); border:1px solid rgba(148,163,184,0.16); font-size:0.84rem; white-space:pre-wrap; overflow-wrap:anywhere;">${esc(summary)}</div>`).join("")}
               </div>
             ` : ""}
-          </div>
+          </div>` : ""}
 
           ${cadenceMatch ? `
             <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.14);">
@@ -4956,7 +4943,7 @@ function renderDashboard() {
                 ${sessionTag ? `<span class="badge" style="border:1px solid ${pal.border}; background:${pal.bg}; color:${pal.text};">${esc(sessionTag)}</span>` : ""}
                 ${questKindBadge}
               </div>
-              <div style="margin-top:4px; font-size:0.82rem; color:${pal.text};"><strong>${consLabel}:</strong> ${esc(rawConsequence || cleanedNotes || fallbackCons)}</div>
+              <div style="margin-top:4px; font-size:0.82rem; color:${pal.text}; white-space:pre-wrap; overflow-wrap:anywhere;"><strong>${consLabel}:</strong> ${esc(rawConsequence || cleanedNotes || fallbackCons)}</div>
             </div>
           `;
         }
@@ -4975,7 +4962,7 @@ function renderDashboard() {
                   ${isFactionQuest ? `<span class="badge" style="border:1px solid ${questKindColors.faction.border}; background:${questKindColors.faction.bg}; color:${questKindColors.faction.text};">Faction Quest · ${esc(resolveFactionTag(q, factions))}</span>` : ""}
                 </div>
               </div>
-              ${notesText ? `<div class="tile-sub" style="margin-top:3px;">${notesText}</div>` : ""}
+              ${notesText ? `<div class="tile-sub" style="margin-top:3px; white-space:pre-wrap; overflow-wrap:anywhere;">${notesText}</div>` : ""}
             </div>
           </div>
         `;

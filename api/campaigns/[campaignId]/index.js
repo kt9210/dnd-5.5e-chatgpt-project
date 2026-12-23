@@ -62,7 +62,7 @@ export default async function (req, res) {
       db.query("SELECT * FROM locations WHERE campaign_id = $1 ORDER BY created_at ASC", [campaignId]),
       db.query("SELECT * FROM shops WHERE campaign_id = $1 ORDER BY created_at ASC", [campaignId]),
       db.query("SELECT * FROM quests_or_clocks WHERE campaign_id = $1 ORDER BY created_at ASC", [campaignId]),
-      db.query("SELECT * FROM session_logs WHERE campaign_id = $1 ORDER BY created_at DESC LIMIT 250", [campaignId]),
+      db.query("SELECT * FROM (SELECT * FROM session_logs WHERE campaign_id = $1 AND LOWER(event_type) = 'diary' UNION ALL (SELECT * FROM session_logs WHERE campaign_id = $1 AND LOWER(event_type) <> 'diary' ORDER BY created_at DESC LIMIT 250)) AS history ORDER BY created_at DESC", [campaignId]),
       db.query("SELECT * FROM save_logs WHERE campaign_id = $1 ORDER BY created_at DESC LIMIT 25", [campaignId])
     ]);
 
