@@ -4077,6 +4077,18 @@ function renderDashboard() {
           "healing word": { level: "Level 1", school: "Abjuration", summary: "Bonus action (60 ft) healing 2d4 + spellcasting modifier HP (5.5e base)." },
           "shield of faith": { level: "Level 1", school: "Abjuration", summary: "Bonus action (60 ft) granting +2 AC for 10 minutes (Concentration)." },
           "hunter's mark": { level: "Level 1", school: "Divination", summary: "Bonus action mark (90 ft) dealing +1d6 force damage on weapon hits (Concentration)." },
+          "ensnaring strike": { level: "Level 1", school: "Conjuration", summary: "After a weapon hit, magical vines may restrain the target and deal piercing damage. Concentration." },
+          "fog cloud": { level: "Level 1", school: "Conjuration", summary: "Creates an obscuring cloud of fog. Concentration." },
+          "longstrider": { level: "Level 1", school: "Transmutation", summary: "Increases the speed of a touched creature for the duration." },
+          "jump": { level: "Level 1", school: "Transmutation", summary: "Enhances a creature's jumping ability." },
+          "goodberry": { level: "Level 1", school: "Conjuration", summary: "Creates magical berries that restore a small amount of health and nourish the eater." },
+          "speak with animals": { level: "Level 1", school: "Divination", summary: "Enables communication with beasts for a limited time. Ritual." },
+          "alarm": { level: "Level 1", school: "Abjuration", summary: "Wards an area and alerts the caster to intrusions. Ritual." },
+          "animal friendship": { level: "Level 1", school: "Enchantment", summary: "Attempts to charm a beast." },
+          "detect magic": { level: "Level 1", school: "Divination", summary: "Senses the presence of nearby magic. Concentration; ritual." },
+          "detect poison and disease": { level: "Level 1", school: "Divination", summary: "Senses poisons, poisonous creatures, and diseases. Concentration; ritual." },
+          "entangle": { level: "Level 1", school: "Conjuration", summary: "Creates grasping vegetation that can restrain creatures. Concentration." },
+          "hail of thorns": { level: "Level 1", school: "Conjuration", summary: "Creates a burst of thorns after a ranged weapon hit." },
           "hex": { level: "Level 1", school: "Enchantment", summary: "Bonus action curse (90 ft) adding +1d6 necrotic damage on attacks and disadvantage on one check." },
           "misty step": { level: "Level 2", school: "Conjuration", summary: "Bonus action teleport up to 30 ft to an unoccupied space you can see." },
           "mirror image": { level: "Level 2", school: "Illusion", summary: "Three illusory duplicates distract attacks (d20 roll 6+/8+/11+ redirects hit to a duplicate)." },
@@ -4095,18 +4107,38 @@ function renderDashboard() {
           "steel wind strike": { level: "Level 5", school: "Conjuration", summary: "Melee spell attacks against up to 5 creatures (500 ft) for 6d10 force damage each, then teleport." },
           "greater restoration": { level: "Level 5", school: "Abjuration", summary: "End charm, petrification, curse, max-HP reduction, or 1 level of exhaustion (100 gp diamond dust)." }
         };
-        const catalogSpells = Array.isArray(state.presets?.preset_spells_and_gear)
-          ? state.presets.preset_spells_and_gear.filter((p) => String(p?.entry_type || "").toLowerCase() === "spell")
-          : [];
-        const alwaysPrepared = new Set(
-          [
-            ...(Array.isArray(res.always_prepared_spells) ? res.always_prepared_spells : []),
-            ...(Array.isArray(res.permanently_prepared_spells) ? res.permanently_prepared_spells : []),
-            ...(Array.isArray(res.innate_spells) ? res.innate_spells : [])
-          ].map((s) => String(s || "").trim().toLowerCase()).filter(Boolean)
-        );
-        const allNames = Array.from(new Set([...cantrips, ...prepared, ...spellbook, ...knownSpells, ...Array.from(alwaysPrepared)].map((s) => String(s || "").trim()).filter(Boolean)));
-        const activeSpellFilter = state.spellFilterTab || "all";
+        const spellKey = name => String(name ?? "").trim().toLowerCase().replace(/[’‘]/g, "'")
+          .replace(/\s*\((?:cantrip|level\s*[0-9]|[0-9](?:st|nd|rd|th)?\s*level)\)\s*$/i, "").replace(/\s+/g, " ");
+        const parseLevel = value => {
+          const raw = String(value ?? "").trim();
+          if (!raw) return null;
+          if (/\bcantrip\b/i.test(raw)) return 0;
+          const m = raw.match(/\blevel[\s_-]*(\d+)\b/i) || raw.match(/\b(\d+)(?:st|nd|rd|th)?\s*level\b/i) || raw.match(/^(\d+)$/);
+          if (!m) return null;
+          const level = Number(m[1]);
+          return Number.isInteger(level) && level >= 0 && level <= 9 ? level : null;
+        };
+        const catalogSpells = getSpellsAndGearList().filter(p => String(p?.entry_type || "").toLowerCase() === "spell");
+        const catalogByKey = new Map();
+        for (const p of catalogSpells) {
+          const key = spellKey(p.display_name);
+          if (key && !catalogByKey.has(key)) catalogByKey.set(key,p);
+        }
+        const alwaysNames = [
+          ...(Array.isArray(res.always_prepared_spells) ? res.always_prepared_spells : []),
+          ...(Array.isArray(res.permanently_prepared_spells) ? res.permanently_prepared_spells : []),
+          ...(Array.isArray(res.innate_spells) ? res.innate_spells : [])
+        ];
+        const alwaysPrepared = new Set(alwaysNames.map(spellKey).filter(Boolean));
+        const preparedKeys = new Set(prepared.map(spellKey).filter(Boolean));
+        const cantripKeys = new Set(cantrips.map(spellKey).filter(Boolean));
+        const spellbookKeys = new Set(spellbook.map(spellKey).filter(Boolean));
+        const byName = new Map();
+        for (const name of [...cantrips, ...prepared, ...spellbook, ...knownSpells, ...alwaysNames]) {
+          const key = spellKey(name);
+          if (key && !byName.has(key)) byName.set(key,String(name).trim());
+        }
+        const allNames = [...byName.values()];
         const slotsByLevel = new Map();
         for (const sl of slotRows) {
           const m = String(sl.label || "").match(/(\d+)/);
@@ -4149,87 +4181,52 @@ function renderDashboard() {
           "shapechange": 9
         };
         const getSpellRecord = (name) => {
-          const key = name.toLowerCase();
+          const key = spellKey(name);
           const meta = spellMeta[key];
-          const presetHit = catalogSpells.find((p) => String(p?.display_name || "").toLowerCase().startsWith(key));
-          const isCantrip = cantrips.some((c) => String(c).toLowerCase() === key) || (meta?.level === "Cantrip") || /cantrip/i.test(presetHit?.tag_label || "");
+          const presetHit = catalogByKey.get(key);
+          const candidates = [meta?.level, presetHit?.spell_level, presetHit?.level, presetHit?.display_name, presetHit?.tag_label, spellLevelsByName[key], name];
+          const resolvedLevel = candidates.map(parseLevel).find(level => level !== null);
+          const levelNum = cantripKeys.has(key) ? 0 : (resolvedLevel ?? null);
+          const isCantrip = levelNum === 0;
           const isAlwaysPrepared = alwaysPrepared.has(key);
-          const isPrepared = isAlwaysPrepared || prepared.some((p) => String(p).toLowerCase() === key);
-          const inBook = spellbook.some((b) => String(b).toLowerCase() === key);
-          const lvlMatch = (presetHit?.tag_label || "").match(/level\s*(\d+)/i);
-          const knownLevelNum = spellLevelsByName[key];
-          const levelLabel = meta?.level
-            || (isCantrip ? "Cantrip" : (lvlMatch ? `Level ${lvlMatch[1]}` : (knownLevelNum ? `Level ${knownLevelNum}` : "Spell")));
-          const levelNum = isCantrip
-            ? 0
-            : (levelLabel.match(/(\d+)/) ? Number(levelLabel.match(/(\d+)/)[1]) : (knownLevelNum || 99));
-          const schoolLabel = meta?.school || (presetHit?.tag_label ? String(presetHit.tag_label).split("·")[0].trim() : "Arcane");
-          const summary = meta?.summary || presetHit?.summary || `${name} (${levelLabel} ${schoolLabel} spell — check rulebook/GM ruling for exact casting & dice effects).`;
+          const isPrepared = isAlwaysPrepared || preparedKeys.has(key);
+          const inBook = spellbookKeys.has(key);
+          const levelLabel = levelNum === null ? "Level unverified" : (isCantrip ? "Cantrip" : `Level ${levelNum}`);
+          const schoolLabel = meta?.school || (presetHit?.tag_label ? String(presetHit.tag_label).split("·")[0].trim() : "School unverified");
+          const summary = meta?.summary || presetHit?.summary || "No verified spell description in the current catalog; consult the DM or rules reference.";
           let hasSlotsRemaining = true;
-          if (!isCantrip && levelNum >= 1 && levelNum < 99 && slotsByLevel.size) {
-            const directSlot = slotsByLevel.get(levelNum);
-            if (directSlot) {
-              hasSlotsRemaining = directSlot.cur > 0;
-            } else {
-              const higherAvailable = Array.from(slotsByLevel.entries()).some(([l, s]) => l >= levelNum && s.cur > 0);
-              hasSlotsRemaining = higherAvailable;
-            }
+          if (Number.isInteger(levelNum) && levelNum >= 1 && slotsByLevel.size) {
+            hasSlotsRemaining = Array.from(slotsByLevel.entries()).some(([l,s]) => l >= levelNum && s.cur > 0);
           }
           const isOutOfSlots = isPrepared && !isCantrip && !hasSlotsRemaining;
           return { name, isCantrip, isAlwaysPrepared, isPrepared, inBook, levelLabel, levelNum, schoolLabel, summary, isOutOfSlots };
         };
-        const spellRecords = allNames.map(getSpellRecord).sort((a, b) => a.levelNum - b.levelNum || a.name.localeCompare(b.name));
-        const distinctLevels = Array.from(new Set(spellRecords.map((s) => s.levelNum))).sort((a, b) => a - b);
+        const sortLevel = level => Number.isInteger(level) && level >= 0 && level <= 9 ? level : Infinity;
+        const spellRecords = allNames.map(getSpellRecord).sort((a,b) => sortLevel(a.levelNum) - sortLevel(b.levelNum) || a.name.localeCompare(b.name));
         const clsLower = String(ch.class_name || "").toLowerCase();
         const subLower = String(ch.subclass_name || "").toLowerCase();
         const charLevel = Math.max(1, Number(ch.level || 1));
-        const slotMaxLevel = Math.max(0, ...slotRows.map((sl) => Number((String(sl.label || "").match(/(\d+)/) || [0, 0])[1] || 0)));
-        const maxSpellLevel = slotMaxLevel > 0
-          ? slotMaxLevel
-          : ((subLower.includes("eldritch knight") || subLower.includes("arcane trickster")) ? 4 : 9);
-        const classSpellPool = {
-          wizard: /\b(ray of frost|prestidigitation|mage hand|minor illusion|fire bolt|chill touch|shocking grasp|booming blade|green-flame blade|shield|absorb elements|magic missile|find familiar|detect magic|identify|feather fall|expeditious retreat|silvery barbs|misty step|mirror image|hold person|web|shatter|knock|arcane lock|flaming sphere|scorching ray|see invisibility|counterspell|dispel magic|fireball|haste|fly|hypnotic pattern|blink|glyph of warding|slow|dimension door|banishment|fire shield|greater invisibility|stoneskin|polymorph|wall of fire|wall of force|synaptic static|telekinesis|scrying|chain lightning|disintegrate|contingency|globe of invulnerability|forcecage|teleport|simulacrum|reverse gravity|maze|mind blank|clone|demiplane|wish|meteor swarm|true polymorph|foresight|astral projection|imprisonment|gate|shapechange)\b/i,
-          cleric: /\b(sacred flame|thaumaturgy|guidance|resistance|mending|bless|cure wounds|healing word|shield of faith|spiritual weapon|revivify|greater restoration|divination)\b/i,
-          druid: /\b(druidcraft|guidance|resistance|thorn whip|entangle|healing word|pass without trace|polymorph)\b/i,
-          bard: /\b(vicious mockery|mage hand|prestidigitation|healing word|faerie fire|hypnotic pattern|dimension door)\b/i,
-          paladin: /\b(bless|shield of faith|cure wounds|command|wrathful smite|find steed|revivify)\b/i,
-          ranger: /\b(hunter's mark|goodberry|cure wounds|pass without trace|spike growth)\b/i,
-          sorcerer: /\b(fire bolt|ray of frost|prestidigitation|mage hand|shield|magic missile|misty step|fireball|counterspell|haste|polymorph|wish)\b/i,
-          warlock: /\b(eldritch blast|mage hand|prestidigitation|hex|armor of agathys|hunger of hadar|dimension door|forcecage)\b/i
-        };
-        const poolKey = subLower.includes("eldritch knight") || subLower.includes("arcane trickster")
-          ? "wizard"
-          : (Object.keys(classSpellPool).find((k) => clsLower.includes(k)) || "");
-        const featOverrides = (res.feature_spells && typeof res.feature_spells === "object") ? res.feature_spells : {};
-        const eligibleSpellRecords = spellRecords.filter((sp) => {
-          const key = String(sp.name || "").trim().toLowerCase();
-          if (sp.isAlwaysPrepared || Boolean(featOverrides[key])) return true;
-          if (poolKey && !classSpellPool[poolKey].test(key)) return false;
-          if (sp.levelNum > 0 && sp.levelNum > maxSpellLevel) return false;
-          if (subLower.includes("eldritch knight") && sp.levelNum > 0) {
-            const isFreePick = /\b(find familiar|misty step|counterspell|dimension door|haste|fly|greater invisibility|see invisibility|mirror image)\b/i.test(key);
-            const isAbjOrEvo = /\b(shield|absorb elements|mage armor|alarm|protection from evil and good|snare|counterspell|dispel magic|glyph of warding|fire shield|stoneskin|globe of invulnerability|fire bolt|ray of frost|shocking grasp|magic missile|burning hands|chromatic orb|thunderwave|witch bolt|shatter|scorching ray|flaming sphere|fireball|lightning bolt|wall of fire|contingency)\b/i.test(key);
-            return isFreePick || isAbjOrEvo;
-          }
-          return true;
-        });
-        const filteredSpells = eligibleSpellRecords.filter((sp) => {
-          if (activeSpellFilter === "cantrips") return sp.levelNum === 0;
-          if (activeSpellFilter.startsWith("level_")) return sp.levelNum === Number(activeSpellFilter.slice(6));
-          if (activeSpellFilter === "prepared") return sp.isPrepared;
-          return true;
-        });
-        const preparedCount = eligibleSpellRecords.filter((s) => s.isPrepared).length;
-        const distinctEligibleLevels = Array.from(new Set(eligibleSpellRecords.map((s) => s.levelNum))).sort((a, b) => a - b);
+        // This is the saved character's repertoire, not a spell-selection catalog.
+        // A partial class list must not hide recorded class, ancestry, feat, or subclass spells.
+        const eligibleSpellRecords = spellRecords;
+        const preparedCount = eligibleSpellRecords.filter(s => s.isPrepared && !s.isCantrip).length;
+        const distinctEligibleLevels = [...new Set(eligibleSpellRecords.map(s => s.levelNum))].sort((a,b) => sortLevel(a) - sortLevel(b));
+        const filterKeyForLevel = lvl => lvl === null ? "unverified" : (lvl === 0 ? "cantrips" : `level_${lvl}`);
         const spellTabs = [
-          ["all", "All", eligibleSpellRecords.length],
-          ["prepared", "Prepared", preparedCount],
-          ...distinctEligibleLevels.map((lvl) => [
-            lvl === 0 ? "cantrips" : `level_${lvl}`,
-            lvl === 0 ? "Cantrips" : `Level ${lvl}`,
-            eligibleSpellRecords.filter((s) => s.levelNum === lvl).length
+          ["all","All",eligibleSpellRecords.length],
+          ["prepared","Prepared",preparedCount],
+          ...distinctEligibleLevels.map(lvl => [
+            filterKeyForLevel(lvl),
+            lvl === null ? "Level unverified" : (lvl === 0 ? "Cantrips" : `Level ${lvl}`),
+            eligibleSpellRecords.filter(s => s.levelNum === lvl).length
           ])
         ];
+        const activeSpellFilter = spellTabs.some(([k]) => k === state.spellFilterTab) ? state.spellFilterTab : "all";
+        const filteredSpells = eligibleSpellRecords.filter(sp => {
+          if (activeSpellFilter === "all") return true;
+          if (activeSpellFilter === "prepared") return sp.isPrepared && !sp.isCantrip;
+          return filterKeyForLevel(sp.levelNum) === activeSpellFilter;
+        });
         const intModNum = Math.floor((Number(ch.int_score ?? ch.base_int ?? 10) - 10) / 2);
         const castingScore = spellcastingScore(ch, res);
         const castingMod = Math.floor((castingScore - 10) / 2);
@@ -4252,7 +4249,9 @@ function renderDashboard() {
         const prepLimit = (isKnownCasterTab && knownCapTab > 0) ? Math.min(rawPrepLimit, knownCapTab) : rawPrepLimit;
         const allowPrepSwaps = res.allow_prep_swaps !== false;
         const preparedSpellsList = eligibleSpellRecords.filter((sp) => sp.isPrepared && !sp.isCantrip);
-        const overPrepLimit = preparedSpellsList.length > prepLimit;
+        const countedPreparedSpells = preparedSpellsList.filter(sp => !sp.isAlwaysPrepared);
+        const alwaysPreparedCount = preparedSpellsList.filter(sp => sp.isAlwaysPrepared).length;
+        const overPrepLimit = countedPreparedSpells.length > prepLimit;
         const groupedSpells = Array.from(
           filteredSpells.reduce((acc, sp) => {
             const key = sp.levelNum;
@@ -4269,17 +4268,19 @@ function renderDashboard() {
               ? state.detail.character.class_resources_json
               : {};
             const curPrep = Array.isArray(curRes.prepared_spells) ? [...curRes.prepared_spells] : [];
-            const lowerTarget = String(spellName || "").toLowerCase();
-            const isCurrentlyPrep = curPrep.some((s) => String(s || "").toLowerCase() === lowerTarget);
+            const lowerTarget = spellKey(spellName);
+            const isCurrentlyPrep = curPrep.some((s) => spellKey(s) === lowerTarget);
+            const currentCount = new Set(curPrep.map(spellKey).filter(key => key && !alwaysPrepared.has(key) && !cantripKeys.has(key))).size;
+            if (alwaysPrepared.has(lowerTarget) || cantripKeys.has(lowerTarget)) return;
             if (nextChecked && !isCurrentlyPrep) {
-              if (curPrep.length >= prepLimit) {
-                state.spellPrepNotice = `Prepared spells limit reached (${curPrep.length}/${prepLimit}). Uncheck a spell first to swap it out.`;
+              if (currentCount >= prepLimit) {
+                state.spellPrepNotice = `Prepared spells limit reached (${currentCount}/${prepLimit}). Uncheck a spell first to swap it out.`;
                 render();
                 return;
               }
               curPrep.push(spellName);
             } else if (!nextChecked && isCurrentlyPrep) {
-              const idx = curPrep.findIndex((s) => String(s || "").toLowerCase() === lowerTarget);
+              const idx = curPrep.findIndex((s) => spellKey(s) === lowerTarget);
               if (idx >= 0) curPrep.splice(idx, 1);
             }
             const nextRes = { ...curRes, prepared_spells: curPrep };
@@ -4329,7 +4330,7 @@ function renderDashboard() {
             <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
               <h3 style="margin:0; font-size:0.95rem;">Spells</h3>
               <div class="row" style="gap:6px; flex-wrap:wrap; align-items:center;">
-                <span class="badge ${overPrepLimit ? "warn" : "ok"}">Prepped ${preparedSpellsList.length}/${prepLimit}</span>
+                <span class="badge ${overPrepLimit ? "warn" : "ok"}">Prepped ${countedPreparedSpells.length}/${prepLimit}</span>${alwaysPreparedCount ? `<span class="badge info">Always prepared +${alwaysPreparedCount}</span>` : ""}
                 <span class="badge info">Spell DC ${esc(spellSaveDc)}</span>
                 <span class="badge info">Spell Atk +${esc(spellAttack)}</span>
                 <span class="badge">Casting Mod ${esc(spellMod)}</span>
@@ -4355,8 +4356,8 @@ function renderDashboard() {
               const displayGroups = activeSpellFilter === "prepared"
                 ? (preparedSpellsList.length
                   ? [{
-                      levelNum: 99,
-                      label: `Prepared Spells (${preparedSpellsList.length}/${prepLimit})`,
+                      levelNum: null,
+                      label: `Prepared Spells (${countedPreparedSpells.length}/${prepLimit}${alwaysPreparedCount ? ` + ${alwaysPreparedCount} always prepared` : ""})`,
                       items: preparedSpellsList
                     }]
                   : [])
