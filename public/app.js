@@ -98,6 +98,7 @@ let state = {
   popupEntity: null,
   questReturnTab: "quests",
   invCategoryTab: "all",
+  npcDirectoryFilters: { category:"all", search:"", location:"all", faction:"all" },
   validationError: "",
   notice: "",
   newCampaignOpen: false,
@@ -1810,6 +1811,7 @@ function openSetup() {
 // Return to the selected campaign's home screen, not the last dashboard tab.
 function resetDashboardNavigation() {
   state.activeTab = "main";
+  state.npcDirectoryFilters = npcDirectoryDefaults();
   state.popupEntity = null;
   state.focusQuestId = "";
   state.focusNpcId = "";
@@ -3255,6 +3257,188 @@ function renderNpcStatus(npc) {
   return '<div class="tile-sub npc-status-descriptor" style="margin-top:4px; overflow-wrap:anywhere;"><strong style="color:var(--text);">Status:</strong> ' + esc(npcStatusDescriptor(npc)) + '</div>';
 }
 
+function npcDirectoryCategories() {
+  return [
+    ["all", "All NPCs"], ["companions", "Companions"], ["allies", "Allies"],
+    ["merchants", "Merchants & Services"], ["notable", "Notable NPCs"],
+    ["neutral", "Neutral & Unintroduced"], ["adversaries", "Adversaries"],
+    ["creatures", "Creatures & Animals"], ["archived", "Archived"]
+  ];
+}
+
+function npcDirectoryDefaults() {
+  return { category: "all", search: "", location: "all", faction: "all" };
+}
+
+function npcDirectoryText(value) {
+  return String(value ?? "").trim().replace(/[_-]+/g, " ").replace(/\s+/g, " ").toLowerCase();
+}
+
+function npcDirectoryCategoryKeys(npc, ownsShop, hasKnownFaction) {
+  const role = npcDirectoryText(npc.role_or_title);
+  const relationship = npcDirectoryText(npc.relationship_status);
+  const activity = npcDirectoryText(npc.companion_status);
+  const status = npcDirectoryText(npc.current_status || npc.npc_status || "");
+  const states = [relationship, activity, status].flatMap(v => v.split(/[·;|]/).map(w => w.trim())).filter(Boolean);
+  const archived = states.some(v => /^(defeated|deceased|dead|slain|destroyed|disabled|archived|inactive|permanently departed|banished|retired from the campaign)\b/.test(v));
+  const unintroduced = states.some(v => /\b(unintroduced|not personally introduced|not yet introduced|not met|unknown relationship|public contact)\b/.test(v));
+  const hostile = states.some(v => /^(hostile|enemy|nemesis|antagonistic|adversary|opposed)\b/.test(v)) ||
+    /\b(antagonist|roadside attacker|attacker|gang enforcer|hostile raider|adversary|enemy combatant)\b/.test(role) ||
+    (archived && states.some(v => /^defeated\b/.test(v)) && /\b(guard|raider|scout|enforcer|opponent)\b/.test(role));
+  const trust = Number(npc.trust_score);
+  const companion = npc.is_companion === true && !archived &&
+    !/^(former|dismissed|departed|inactive|none|deceased|dead)\b/.test(activity);
+  const ally = !unintroduced && !hostile && !archived && (companion || (Number.isFinite(trust) && trust >= 2) ||
+    states.some(v => /\b(steadfast ally|ally|allied|friendly|trusted|grateful patron|supportive|devoted)\b/.test(v) && !/\b(not|formerly|former|no longer)\b/.test(v)));
+  const merchant = ownsShop || /\b(merchant|shopkeeper|trader|trading post proprietor|proprietor|innkeeper|tavernkeeper|barkeep|blacksmith|armorer|weaponsmith|apothecary|healer|librarian|service provider|ferryman|stablemaster|craftsperson|quartermaster|guide for hire)\b/.test(role);
+  const notable = hasKnownFaction || /\b(patron|townmaster|mayor|magistrate|official|leader|governor|representative|adventurer|shrine caretaker|priest|priestess|surveyor|quest giver|captain of the guard|diplomat|scholar|noble|chief|elder|ruler|royal|councilor|councillor)\b/.test(role);
+  const creature = /\b(animal|creature|beast|monster|construct|animated stone guardian|animated guardian|familiar|wildlife|wild animal|undead|elemental)\b/.test(role);
+  const keys = [];
+  if (companion) keys.push("companions");
+  if (ally) keys.push("allies");
+  if (merchant) keys.push("merchants");
+  if (notable) keys.push("notable");
+  if (!archived && !hostile && !ally && !companion) keys.push("neutral");
+  if (hostile) keys.push("adversaries");
+  if (creature) keys.push("creatures");
+  if (archived) keys.push("archived");
+  return keys.length ? keys : ["neutral"];
+}
+
+function getNpcDirectoryModel(detail) {
+  const d = detail || {};
+  const cid = String(d.campaign?.campaign_id || "");
+  const byId = new Map();
+  for (const npc of (Array.isArray(d.npcs) ? d.npcs : [])) {
+    if (!npc?.id || (cid && npc.campaign_id && String(npc.campaign_id) !== cid)) continue;
+    const id = String(npc.id);
+    if (!byId.has(id)) byId.set(id, npc);
+  }
+  const npcs = [...byId.values()];
+  const shopOwners = new Set((Array.isArray(d.shops) ? d.shops : [])
+    .filter(sh => !cid || !sh.campaign_id || String(sh.campaign_id) === cid).map(sh => String(sh.owner_npc_id || "")).filter(Boolean));
+  const locations = new Map((Array.isArray(d.locations) ? d.locations : [])
+    .filter(loc => !cid || !loc.campaign_id || String(loc.campaign_id) === cid).map(loc => [String(loc.id), loc]));
+  const factionChoices = new Map();
+  const npcFactions = new Map();
+  for (const faction of (Array.isArray(d.world_state?.faction_state_json) ? d.world_state.faction_state_json : [])) {
+    if (!faction || typeof faction !== "object" || !String(faction.name || faction.faction || "").trim()) continue;
+    const name = String(faction.name || faction.faction).trim();
+    const key = "faction:" + npcDirectoryText(name);
+    if (!factionChoices.has(key)) factionChoices.set(key, name);
+    // Only explicit, evidenced, player-known contacts; never infer faction membership from names/roles.
+    for (const contact of knownFactionContacts(faction, npcs)) {
+      const npcId = String(contact.npc.id);
+      if (!npcFactions.has(npcId)) npcFactions.set(npcId, new Map());
+      npcFactions.get(npcId).set(key, name);
+    }
+  }
+  const locationChoices = new Map();
+  const rows = npcs.map(npc => {
+    const id = String(npc.id);
+    const recorded = locations.get(String(npc.location_id || ""));
+    const rawPlace = String(npc.current_location_name || recorded?.name || "").trim();
+    const locationName = !rawPlace || /^(unknown|whereabouts unknown|unconfirmed|not recorded|none)$/i.test(rawPlace) ? "Unknown / unconfirmed" : rawPlace;
+    const locationKey = locationName === "Unknown / unconfirmed" ? "unknown" :
+      (recorded ? "id:" + String(recorded.id) : "name:" + npcDirectoryText(locationName));
+    if (!locationChoices.has(locationKey)) locationChoices.set(locationKey, locationName);
+    const knownFactions = [...(npcFactions.get(id) || new Map()).entries()].map(([key, label]) => ({ key, label }));
+    const categories = npcDirectoryCategoryKeys(npc, shopOwners.has(id), knownFactions.length > 0);
+    const search = npcDirectoryText([npc.name, npc.role_or_title, npc.relationship_status, npc.current_status, npc.companion_status].filter(Boolean).join(" "));
+    return { id, npc, categories, locationKey, locationName, knownFactions, search };
+  }).sort((a,b) => Number(a.categories.includes("archived")) - Number(b.categories.includes("archived")) ||
+    String(a.npc.name || "").localeCompare(String(b.npc.name || ""), undefined, { sensitivity:"base" }));
+  const sortChoices = map => [...map.entries()].sort((a,b) => a[1].localeCompare(b[1], undefined, { sensitivity:"base" }));
+  return { rows, locations:sortChoices(locationChoices), factions:sortChoices(factionChoices) };
+}
+
+function npcDirectoryFilters(model) {
+  const f = { ...npcDirectoryDefaults(), ...(state.npcDirectoryFilters || {}) };
+  if (!npcDirectoryCategories().some(([key]) => key === f.category)) f.category = "all";
+  if (f.location !== "all" && !model.locations.some(([key]) => key === f.location)) f.location = "all";
+  if (f.faction !== "all" && f.faction !== "unconfirmed" && !model.factions.some(([key]) => key === f.faction)) f.faction = "all";
+  state.npcDirectoryFilters = f;
+  return f;
+}
+
+function npcDirectoryMatches(model, filters) {
+  const terms = npcDirectoryText(filters.search).split(" ").filter(Boolean);
+  const base = model.rows.filter(row =>
+    terms.every(term => row.search.includes(term)) &&
+    (filters.location === "all" || row.locationKey === filters.location) &&
+    (filters.faction === "all" || (filters.faction === "unconfirmed" ? !row.knownFactions.length : row.knownFactions.some(f => f.key === filters.faction)))
+  );
+  const counts = Object.fromEntries(npcDirectoryCategories().map(([k]) => [k, k === "all" ? base.length : base.filter(r => r.categories.includes(k)).length]));
+  const visible = new Set(base.filter(row => filters.category === "all" || row.categories.includes(filters.category)).map(r => r.id));
+  return { counts, visible };
+}
+
+function renderNpcDirectoryBadges(row) {
+  const names = new Map(npcDirectoryCategories());
+  return `<div class="npc-category-tags" aria-label="Directory categories">${row.categories.map(key => `<span class="npc-directory-tag npc-tag-${esc(key)}">${esc(names.get(key) || key)}</span>`).join("")}</div>`;
+}
+
+function renderNpcKnownFactions(row) {
+  if (!row?.knownFactions?.length) return "";
+  return `<div class="npc-known-factions"><strong>Known faction:</strong> ${row.knownFactions.map(f=>esc(f.label)).join(" · ")}</div>`;
+}
+
+function renderNpcDirectoryControls(model, filters, match) {
+  const options = (items, selected) => items.map(([key,label]) => `<option value="${esc(key)}"${key===selected?" selected":""}>${esc(label)}</option>`).join("");
+  const categories = npcDirectoryCategories().map(([key,label]) =>
+    `<button type="button" class="filter-chip npc-directory-chip${filters.category===key?" active":""}" data-npc-category="${esc(key)}" aria-pressed="${filters.category===key}" onclick="setNpcDirectoryFilter('category','${esc(key)}')">${esc(label)} <span class="npc-count" data-npc-count="${esc(key)}">${match.counts[key]}</span></button>`
+  ).join("");
+  const isDefault = filters.category==="all" && !filters.search && filters.location==="all" && filters.faction==="all";
+  return `<section class="card npc-directory-controls" id="npc-directory-controls" aria-label="NPC directory filters">
+    <div class="npc-directory-heading"><h3>NPC Directory</h3><span class="tile-sub" id="npc-directory-count" role="status" aria-live="polite">${match.visible.size} of ${model.rows.length} NPCs</span></div>
+    <div class="npc-directory-fields">
+      <div><label for="npc-directory-search">Search</label><input type="search" id="npc-directory-search" placeholder="Name, role, or status" value="${esc(filters.search)}" autocomplete="off" oninput="setNpcDirectoryFilter('search',this.value)"/></div>
+      <div><label for="npc-directory-location">Recorded location</label><select id="npc-directory-location" onchange="setNpcDirectoryFilter('location',this.value)">${options([["all","All locations"],...model.locations],filters.location)}</select></div>
+      <div><label for="npc-directory-faction">Known faction</label><select id="npc-directory-faction" onchange="setNpcDirectoryFilter('faction',this.value)">${options([["all","All factions"],["unconfirmed","No confirmed faction"],...model.factions],filters.faction)}</select></div>
+    </div>
+    <div class="npc-directory-categories" aria-label="NPC categories">${categories}</div>
+    <div class="npc-directory-footer"><span class="tile-sub">NPCs can belong to multiple categories.</span><button type="button" class="link-btn" id="npc-directory-reset" ${isDefault?"disabled":""} onclick="clearNpcDirectoryFilters()">Clear filters</button></div>
+  </section>`;
+}
+
+function applyNpcDirectoryFilters() {
+  const container = document.getElementById("npc-directory-controls");
+  if (!container || state.activeTab !== "npcs") return;
+  const model = getNpcDirectoryModel(state.detail);
+  const filters = npcDirectoryFilters(model);
+  const match = npcDirectoryMatches(model, filters);
+  document.querySelectorAll("#npc-directory-results [data-npc-card]").forEach(card => {
+    card.hidden = !match.visible.has(card.dataset.npcCard);
+  });
+  container.querySelectorAll("[data-npc-category]").forEach(button => {
+    const active = button.dataset.npcCategory === filters.category;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  container.querySelectorAll("[data-npc-count]").forEach(el => { el.textContent = String(match.counts[el.dataset.npcCount] || 0); });
+  const count = document.getElementById("npc-directory-count");
+  if (count) count.textContent = `${match.visible.size} of ${model.rows.length} NPCs`;
+  const empty = document.getElementById("npc-directory-empty");
+  if (empty) { empty.hidden = match.visible.size > 0; empty.textContent = model.rows.length ? "No NPCs match these filters." : "No NPCs discovered yet."; }
+  const reset = document.getElementById("npc-directory-reset");
+  if (reset) reset.disabled = filters.category==="all" && !filters.search && filters.location==="all" && filters.faction==="all";
+}
+
+function setNpcDirectoryFilter(key, value) {
+  if (!["category","search","location","faction"].includes(key)) return;
+  state.npcDirectoryFilters = { ...npcDirectoryDefaults(), ...(state.npcDirectoryFilters || {}), [key]:String(value ?? "") };
+  applyNpcDirectoryFilters();
+}
+
+function clearNpcDirectoryFilters() {
+  state.npcDirectoryFilters = npcDirectoryDefaults();
+  for (const [id,value] of [["npc-directory-search",""],["npc-directory-location","all"],["npc-directory-faction","all"]]) {
+    const el = document.getElementById(id);
+    if (el) el.value = value;
+  }
+  applyNpcDirectoryFilters();
+}
+
 function renderDashboard() {
   const d = state.detail || {};
   const c = d.campaign || {};
@@ -4609,7 +4793,9 @@ function renderDashboard() {
     `;
     }).join("") || '<div class="empty">No locations discovered yet</div>';
   } else if (state.activeTab === "npcs") {
-    const npcList = d.npcs || [];
+    const directory = getNpcDirectoryModel(d);
+    const directoryFilters = npcDirectoryFilters(directory);
+    const directoryMatch = npcDirectoryMatches(directory, directoryFilters);
     const trustTickMeta = {
       [-5]: { label: "Nemesis",      color: "#dc2626", bg: "rgba(220,38,38,0.18)",  border: "rgba(220,38,38,0.48)",  text: "#fca5a5" },
       [-4]: { label: "Hostile",      color: "#ef4444", bg: "rgba(239,68,68,0.17)",  border: "rgba(239,68,68,0.46)",  text: "#fca5a5" },
@@ -4673,16 +4859,17 @@ function renderDashboard() {
         </div>
       `;
     };
-    bodyHtml = npcList.map((npc) => {
+    const cardsHtml = directory.rows.map((directoryRow) => {
+      const npc = directoryRow.npc;
       const isFocused = state.focusNpcId && state.focusNpcId === npc.id;
       const details = Array.isArray(npc.learned_details_json) ? npc.learned_details_json : [];
       const blurb = npc.notes || details[0] || "";
       const tStyle = getTrustStyle(npc.trust_score, npc.relationship_status);
       return `
-      <div class="card" style="cursor:pointer; border-left:4px solid ${tStyle.color}; ${isFocused ? `border:1px solid ${tStyle.color};` : ""}" onclick="state.popupEntity={type:'npc',id:'${esc(npc.id)}',returnTo:null}; render();">
+      <div class="card npc-directory-card" data-npc-card="${esc(directoryRow.id)}" ${directoryMatch.visible.has(directoryRow.id) ? "" : "hidden"} role="button" tabindex="0" aria-label="View details for ${esc(npc.name)}" style="cursor:pointer; border-left:4px solid ${tStyle.color}; ${isFocused ? `border:1px solid ${tStyle.color};` : ""}" onclick="state.popupEntity={type:'npc',id:'${esc(npc.id)}',returnTo:null}; render();" onkeydown="if(event.target===this &amp;&amp; (event.key==='Enter' || event.key===' ')){event.preventDefault();this.click();}">
         <div class="row" style="align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;">
           <div class="row" style="align-items:center; gap:12px; min-width:0; flex:1;">
-            ${renderArtThumb(npc.image_url, npc.name, "pc", "", npc.image_key || "")}
+            ${renderArtThumb(npc.image_url, npc.name, "pc", "", npc.image_key || "").replace("<img ", "<img loading=\"lazy\" decoding=\"async\" ")}
             <div style="min-width:0; flex:1;">
               <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
                 <div style="font-weight:700;">${esc(npc.name)} ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""} <span class="badge" style="border:1px solid ${tStyle.border}; background:${tStyle.bg}; color:${tStyle.text};">Trust: ${esc(tStyle.label)}</span></div>
@@ -4690,6 +4877,8 @@ function renderDashboard() {
               </div>
               <div class="tile-sub" style="margin-top:3px;">${esc(npc.current_location_name || "Unknown")}</div>
               ${renderNpcStatus(npc)}
+              ${renderNpcDirectoryBadges(directoryRow)}
+              ${renderNpcKnownFactions(directoryRow)}
               ${renderDescriptionPreview(blurb)}
             </div>
           </div>
@@ -4697,7 +4886,8 @@ function renderDashboard() {
         </div>
       </div>
     `;
-    }).join("") || '<div class="empty">No NPCs met yet</div>';
+    }).join("");
+    bodyHtml = renderNpcDirectoryControls(directory, directoryFilters, directoryMatch) + `<div id="npc-directory-results">${cardsHtml}<div class="empty" id="npc-directory-empty" ${directoryMatch.visible.size ? "hidden" : ""}>${directory.rows.length ? "No NPCs match these filters." : "No NPCs discovered yet."}</div></div>`;
   } else if (state.activeTab === "shops") {
     const shopList = d.shops || [];
     const npcById = new Map((d.npcs || []).map((n) => [n.id, n]));
@@ -6372,13 +6562,14 @@ function renderEntityPopup() {
     const npc = (d.npcs || []).find((n) => n.id === pop.id);
     if (!npc) return "";
     const details = Array.isArray(npc.learned_details_json) ? npc.learned_details_json : [];
+    const directoryRow = getNpcDirectoryModel(d).rows.find(row => row.id === String(npc.id));
     const ownedShops = (d.shops || []).filter((s) => s.owner_npc_id === npc.id);
     const homeLoc = (d.locations || []).find((l) => l.id === npc.location_id || (l.name && npc.current_location_name && l.name.toLowerCase() === npc.current_location_name.toLowerCase()));
     const npcReturn = JSON.stringify({ type: "npc", id: npc.id, label: npc.name }).replace(/"/g, "&quot;");
     const trustScore = Number(npc.trust_score ?? 0);
-    const clampedTrust = Math.max(-100, Math.min(100, trustScore));
-    const trustPct = Math.max(4, Math.min(98, ((clampedTrust + 100) / 200) * 100));
-    const trustColor = clampedTrust <= -50 ? "#ef4444" : (clampedTrust < 0 ? "#f97316" : (clampedTrust >= 50 ? "#22c55e" : (clampedTrust > 0 ? "#4ade80" : "#eab308")));
+    const clampedTrust = Math.max(-5, Math.min(5, trustScore));
+    const trustPct = ((clampedTrust + 5) / 10) * 100;
+    const trustColor = clampedTrust <= -3 ? "#ef4444" : (clampedTrust < 0 ? "#f97316" : (clampedTrust >= 3 ? "#22c55e" : (clampedTrust > 0 ? "#4ade80" : "#eab308")));
     const controlLabel = npc.control_type === "organic_npc" || !npc.control_type ? "Organic NPC" : String(npc.control_type).replace(/_/g, " ");
     return `
       <div style="position:fixed; inset:0; z-index:997; background:rgba(7,9,14,0.82); backdrop-filter:blur(6px); overflow-y:auto; padding:24px 16px;" onclick="${closeFn}">
@@ -6393,6 +6584,8 @@ function renderEntityPopup() {
                   <span class="badge">${esc(npc.relationship_status)}</span>
                   <span class="badge">${esc(controlLabel)}</span>
                 </div>
+                ${renderNpcStatus(npc)}
+                ${directoryRow ? renderNpcDirectoryBadges(directoryRow) + renderNpcKnownFactions(directoryRow) : ""}
               </div>
             </div>
             <div class="row" style="gap:8px; align-items:center;">
