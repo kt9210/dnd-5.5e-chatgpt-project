@@ -6130,7 +6130,7 @@ function renderEntityPopup() {
   const backBtn = (returnTo) => {
     if (!returnTo) return "";
     const retLabel = returnTo.label || "Back";
-    const retObj = JSON.stringify({ type: returnTo.type, id: returnTo.id, returnTo: null }).replace(/"/g, "&quot;");
+    const retObj = esc(JSON.stringify({ type: returnTo.type, id: returnTo.id, name: returnTo.name, returnTab: returnTo.returnTab, returnTo: null }));
     return `<button type="button" class="filter-chip active" onclick="state.popupEntity=${retObj}; render();">← Back to ${esc(retLabel)}</button>`;
   };
 
