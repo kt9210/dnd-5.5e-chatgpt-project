@@ -3088,6 +3088,27 @@ function spellcastingScore(character, resources = {}) {
   const ability = aliases[raw] || (/(ranger|cleric|druid)/.test(cls) ? "wis" : /(bard|paladin|sorcerer|warlock)/.test(cls) ? "cha" : "int");
   return Number(character[ability + "_score"] ?? character["base_" + ability] ?? 10);
 }
+function knownFactionContacts(faction, npcs) {
+  if (!faction || typeof faction !== "object" || !Array.isArray(faction.known_contacts)) return [];
+  const byId = new Map((npcs || []).map(n => [String(n.id), n]));
+  const seen = new Set();
+  return faction.known_contacts.flatMap(link => {
+    if (!link || link.known !== true || !link.relationship || !link.evidence) return [];
+    const id = String(link.npc_id || "");
+    const npc = byId.get(id);
+    if (!npc || seen.has(id)) return [];
+    seen.add(id);
+    return [{ npc, relationship: String(link.relationship), evidence: String(link.evidence) }];
+  });
+}
+function knownFactionQuestTag(item, factions) {
+  const f = (factions || []).find(f => typeof f === "object" && f && Array.isArray(f.known_quest_ids) && f.known_quest_ids.some(id => String(id) === String(item?.id)));
+  return f ? String(f.name || f.faction || "Faction") : (item?.scope === "world" ? "World / Multi-Faction" : "Faction");
+}
+function factionDescription(faction) {
+  if (!faction || typeof faction !== "object") return "";
+  return String(faction.description || faction.notes || "").trim();
+}
 function renderDashboard() {
   const d = state.detail || {};
   const c = d.campaign || {};
@@ -4279,19 +4300,7 @@ function renderDashboard() {
       </div>
     `;
   } else if (state.activeTab === "factions") {
-    const resolveFactionTag = (item, factionList) => {
-      if (item?.faction_name) return String(item.faction_name).trim();
-      if (item?.faction) return String(item.faction).trim();
-      const hay = `${item?.title || ""} ${item?.notes || ""}`.toLowerCase();
-      for (const f of factionList) {
-        const fname = typeof f === "string" ? f : (f?.name || f?.faction || "");
-        if (!fname) continue;
-        const tokens = fname.toLowerCase().split(/\s+/).filter((t) => t.length >= 4 && !["patent", "house", "guild", "union", "keepers", "of", "the", "and"].includes(t));
-        if (fname.toLowerCase().includes("patent") && hay.includes("patent")) return fname;
-        if (tokens.some((tok) => hay.includes(tok))) return fname;
-      }
-      return item?.scope === "world" ? "World / Multi-Faction" : "Faction";
-    };
+    const resolveFactionTag = knownFactionQuestTag;
     const allQuestsForTags = d.quests_or_clocks || [];
     const factions = Array.isArray(ws.faction_state_json) ? ws.faction_state_json : [];
     const isFactionClock = (q) => q?.entry_type === "clock" && (q?.scope === "faction" || q?.scope === "world");
@@ -4422,7 +4431,9 @@ function renderDashboard() {
           ? factions.map((f) => {
               const fName = typeof f === "string" ? f : (f.name || f.faction || "Faction");
               const fStanding = typeof f === "string" ? "Neutral" : (f.standing || f.status || "Neutral");
-              const fNotes = typeof f === "string" ? "" : (f.notes || "");
+              const fNotes = factionDescription(f);
+              const preview = fNotes.split(/\n\s*\n/)[0] || "";
+              const knownCount = knownFactionContacts(f, d.npcs).length;
               const safeName = esc(fName).replace(/'/g, "\\'");
               const fColor = getFactionColor(fName);
               const sColor = getStandingColor(fStanding);
@@ -4435,7 +4446,11 @@ function renderDashboard() {
                   </div>
                   ${renderStandingBar(fStanding)}
                 </div>
-                ${fNotes ? `<div class="tile-sub" style="margin-top:4px;">${esc(fNotes)}</div>` : ""}
+                ${preview ? `<div class="tile-sub" style="margin-top:7px; line-height:1.55; overflow-wrap:anywhere;">${esc(preview)}</div>` : ""}
+                <div class="row" style="margin-top:8px; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                  <span class="tile-sub">${knownCount ? `${knownCount} known contact${knownCount === 1 ? "" : "s"}` : "No confirmed contacts"}</span>
+                  <span class="tile-sub" style="color:var(--accent);">View faction details →</span>
+                </div>
               </div>`;
             }).join("")
           : '<div class="empty">No faction standings recorded yet</div>'}
@@ -4586,20 +4601,7 @@ function renderDashboard() {
   } else if (state.activeTab === "quests") {
     const ws = d.world_state || {};
     const factions = Array.isArray(ws.faction_state_json) ? ws.faction_state_json : [];
-    const resolveFactionTag = (item, facList) => {
-      const hay = `${item?.title || ""} ${item?.notes || ""}`.toLowerCase();
-      for (const f of facList || []) {
-        const fname = typeof f === "string" ? f : (f?.name || f?.faction || "");
-        if (!fname) continue;
-        const tokens = fname.toLowerCase().split(/\s+/).filter((t) => t.length >= 4 && !["union", "guild", "house", "keepers", "accord"].includes(t));
-        if (fname.toLowerCase().includes("iron-tether") && hay.includes("iron-tether")) return fname;
-        if (fname.toLowerCase().includes("seventh") && hay.includes("seventh")) return fname;
-        if (fname.toLowerCase().includes("bellwright") && hay.includes("bellwright")) return fname;
-        if (fname.toLowerCase().includes("patent") && hay.includes("patent")) return fname;
-        if (tokens.some((tok) => hay.includes(tok))) return fname;
-      }
-      return item?.scope === "world" ? "World / Multi-Faction" : "Faction";
-    };
+    const resolveFactionTag = knownFactionQuestTag;
     const allQuests = d.quests_or_clocks || [];
     const factionEntries = allQuests.filter((q) => q.scope === "faction" || (q.scope === "world" && q.entry_type === "quest"));
     const campaignQuests = allQuests.filter((q) => q.scope !== "world" && q.scope !== "faction" && q.entry_type !== "clock");
@@ -6403,7 +6405,7 @@ function renderEntityPopup() {
       ? (typeof factionObj === "string" ? factionObj : (factionObj.name || factionObj.faction || targetName))
       : (targetName || "Faction");
     const fStanding = (factionObj && typeof factionObj !== "string") ? (factionObj.standing || factionObj.status || "Neutral") : "Neutral";
-    const fNotes = (factionObj && typeof factionObj !== "string") ? (factionObj.notes || "") : "";
+    const fNotes = factionDescription(factionObj);
     const sLower = String(fStanding).toLowerCase();
     let pos = 50;
     let color = "#eab308";
@@ -6414,20 +6416,10 @@ function renderEntityPopup() {
     } else if (sLower.includes("cautio") || sLower.includes("wary") || sLower.includes("unfriendly")) {
       pos = 32; color = "#f97316";
     }
-    const tokens = fName.toLowerCase().split(/\s+/).filter((t) => t.length >= 4 && !["union", "guild", "house", "keepers", "accord"].includes(t));
-    const relatedClocks = (d.quests_or_clocks || []).filter((q) => {
-      const hay = `${q.title || ""} ${q.notes || ""}`.toLowerCase();
-      if (fName.toLowerCase().includes("iron-tether") && hay.includes("iron-tether")) return true;
-      if (fName.toLowerCase().includes("seventh") && hay.includes("seventh")) return true;
-      if (fName.toLowerCase().includes("bellwright") && hay.includes("bellwright")) return true;
-      if (fName.toLowerCase().includes("patent") && hay.includes("patent")) return true;
-      return tokens.some((tok) => hay.includes(tok));
-    });
-    const relatedNpcs = (d.npcs || []).filter((n) => {
-      const hay = `${n.name || ""} ${n.role_or_title || ""} ${n.notes || ""}`.toLowerCase();
-      return tokens.some((tok) => hay.includes(tok));
-    });
-    const facReturn = JSON.stringify({ type: "faction", name: fName, label: fName }).replace(/"/g, "&quot;");
+    const questIds = new Set(Array.isArray(factionObj?.known_quest_ids) ? factionObj.known_quest_ids.map(String) : []);
+    const relatedClocks = (d.quests_or_clocks || []).filter(q => questIds.has(String(q.id)));
+    const relatedNpcs = knownFactionContacts(factionObj, d.npcs);
+    const facReturn = esc(JSON.stringify({ type: "faction", name: fName, label: fName, returnTab: pop.returnTab || "factions" }));
     return `
       <div style="position:fixed; inset:0; z-index:997; background:rgba(7,9,14,0.82); backdrop-filter:blur(6px); overflow-y:auto; padding:24px 16px;" onclick="${closeFn}">
         <div class="card" style="max-width:700px; margin:24px auto; border:1px solid #7dd3fc; background:#111622;" onclick="event.stopPropagation();">
@@ -6460,12 +6452,10 @@ function renderEntityPopup() {
             </div>
           </div>
 
-          ${fNotes ? `
-            <div style="margin-top:14px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.14);">
-              <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent); font-weight:700;">Agenda &amp; Notes</div>
-              <div style="margin-top:4px; line-height:1.6; color:var(--text);">${esc(fNotes)}</div>
+          <div style="margin-top:14px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.14);">
+              <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent); font-weight:700;">Known Information</div>
+              <div style="margin-top:4px; line-height:1.65; color:var(--text); white-space:pre-wrap; overflow-wrap:anywhere;">${esc(fNotes || "No faction details have been discovered yet.")}</div>
             </div>
-          ` : ""}
 
           ${relatedClocks.length ? `
             <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.18);">
@@ -6483,19 +6473,18 @@ function renderEntityPopup() {
             </div>
           ` : ""}
 
-          ${relatedNpcs.length ? `
-            <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.18);">
+          <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.18);">
               <div class="tile-sub" style="font-weight:700; margin-bottom:6px; color:var(--accent);">Known Contacts (${relatedNpcs.length})</div>
-              <div class="row" style="gap:8px; flex-wrap:wrap;">
-                ${relatedNpcs.map((n) => `
-                  <div class="card" style="padding:8px 12px; cursor:pointer; margin:0; flex:1; min-width:200px;" onclick="state.popupEntity={type:'npc',id:'${esc(n.id)}',returnTo:${facReturn}}; render();">
-                    <div style="font-weight:700; font-size:0.9rem;">${esc(n.name)}</div>
-                    <div class="tile-sub" style="font-size:0.78rem;">${esc(n.role_or_title || n.relationship_status || "NPC")} · Trust ${esc(n.trust_score ?? 0)}</div>
+              ${relatedNpcs.length ? `<div style="display:flex; flex-direction:column; gap:8px;">
+                ${relatedNpcs.map(({npc, relationship, evidence}) => `
+                  <div class="card" role="button" style="padding:8px 12px; cursor:pointer; margin:0;" onclick="state.popupEntity={type:'npc',id:'${esc(npc.id)}',returnTo:${facReturn}}; render();">
+                    <div style="font-weight:700; font-size:0.9rem;">${esc(npc.name)}</div>
+                    <div class="tile-sub" style="font-size:0.78rem;">${esc(relationship)}</div>
+                    <div class="tile-sub" style="margin-top:4px; line-height:1.5;">${esc(evidence)}</div>
                   </div>
                 `).join("")}
-              </div>
+              </div>` : '<div class="tile-sub">No faction contacts have been confirmed yet.</div>'}
             </div>
-          ` : ""}
         </div>
       </div>
     `;

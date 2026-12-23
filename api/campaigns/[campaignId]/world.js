@@ -20,6 +20,61 @@ export default async function (req, res) {
   const cur = existingRows[0];
   const body = req.body || {};
 
+  // Faction dossiers are player-known information only. No inferred or hidden NPC links.
+  let nextFactions = cur.faction_state_json ?? [];
+  if (body.faction_state_json !== undefined) {
+    if (body.source !== "dm") return res.status(403).json({ error: "Only the DM can update faction knowledge or standings." });
+    if (!Array.isArray(body.faction_state_json)) return res.status(422).json({ error: "faction_state_json must be an array." });
+    const oldFactions = Array.isArray(nextFactions) ? nextFactions : [];
+    const asObject = f => typeof f === "string" ? {name:f} : (f || {});
+    const key = f => String(asObject(f).name || asObject(f).faction || "").trim().toLowerCase();
+    const [npcRes, questRes] = await Promise.all([
+      db.query("SELECT id FROM npcs WHERE campaign_id = $1", [campaignId]),
+      db.query("SELECT id FROM quests_or_clocks WHERE campaign_id = $1", [campaignId])
+    ]);
+    const npcIds = new Set(npcRes.rows.map(r => String(r.id)));
+    const questIds = new Set(questRes.rows.map(r => String(r.id)));
+    const seen = new Set();
+    const prepared = [];
+    for (const entry of body.faction_state_json) {
+      const incoming = asObject(entry);
+      const name = String(incoming.name || incoming.faction || "").trim();
+      const normalized = name.toLowerCase();
+      if (!name || seen.has(normalized)) return res.status(422).json({error:"Faction names must be nonempty and unique."});
+      seen.add(normalized);
+      const previous = asObject(oldFactions.find(f => key(f) === normalized));
+      const merged = {...previous, ...incoming, name};
+      if (incoming.description !== undefined) {
+        if (typeof incoming.description !== "string" || incoming.description.trim().replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/).filter(p=>p.trim()).length < 2) {
+          return res.status(422).json({error:"Known faction descriptions require at least two substantive paragraphs.", faction:name});
+        }
+      }
+      if (merged.known_contacts !== undefined && !Array.isArray(merged.known_contacts)) return res.status(422).json({error:"known_contacts must be an array.", faction:name});
+      const contacts = [];
+      const linked = new Set();
+      for (const contact of (merged.known_contacts || [])) {
+        // Undiscovered or unconfirmed affiliations do not enter the player-facing record.
+        if (!contact || contact.known !== true) continue;
+        const npcId = String(contact.npc_id || "").trim();
+        const relation = String(contact.relationship || "").trim();
+        const evidence = String(contact.evidence || "").trim();
+        if (!npcId || !npcIds.has(npcId) || !relation || !evidence) {
+          return res.status(422).json({error:"Known contacts require a same-campaign NPC ID, a known relationship, and evidence of discovery.", faction:name});
+        }
+        if (linked.has(npcId)) continue;
+        linked.add(npcId);
+        contacts.push({npc_id:npcId, known:true, relationship:relation, evidence});
+      }
+      if (merged.known_quest_ids !== undefined && !Array.isArray(merged.known_quest_ids)) return res.status(422).json({error:"known_quest_ids must be an array.", faction:name});
+      const related = [...new Set((merged.known_quest_ids || []).map(String))];
+      if (related.some(id=>!questIds.has(id))) return res.status(422).json({error:"Related quests and clocks must belong to this campaign.", faction:name});
+      // Use explicit known-contact records, not informal NPC/member lists or hidden associations.
+      const { npc_ids, members, contacts: legacyContacts, secret_contacts, hidden_contacts, ...rest } = merged;
+      prepared.push({...rest, known_contacts:contacts, known_quest_ids:related});
+    }
+    nextFactions = prepared;
+  }
+
   let mergedHouseRules = (cur.house_rules_json && typeof cur.house_rules_json === "object")
     ? { ...cur.house_rules_json }
     : {};
@@ -104,7 +159,7 @@ export default async function (req, res) {
       body.progression_mode === "xp" ? "xp" : (body.progression_mode === "milestone" ? "milestone" : cur.progression_mode),
       body.dice_roll_mode === "dm_rolls" ? "dm_rolls" : (body.dice_roll_mode === "player_rolls" ? "player_rolls" : cur.dice_roll_mode),
       JSON.stringify(nextClocks),
-      JSON.stringify(body.faction_state_json ?? cur.faction_state_json ?? []),
+      JSON.stringify(nextFactions),
       JSON.stringify(mergedHouseRules),
       campaignId
     ]
