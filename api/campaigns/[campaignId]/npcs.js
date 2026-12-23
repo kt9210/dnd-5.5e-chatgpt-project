@@ -3,6 +3,8 @@ import { db, storage } from "hatchable";
 export const access = "public";
 export const methods = ["GET", "POST", "PATCH", "PUT"];
 
+const NPC_DIRECTORY_STATUSES = ["introduced", "unintroduced", "incidental"];
+
 function normalizeLearnedDetails(existing, incoming, appendMode = true) {
   const base = Array.isArray(existing) ? existing.map((x) => String(x).trim()).filter(Boolean) : [];
   if (!Array.isArray(incoming)) return base;
@@ -18,9 +20,10 @@ export default async function (req, res) {
   }
 
   if (req.method === "GET") {
+    const includeHidden = req.query?.include_hidden === "true" && req.query?.source === "dm";
     const { rows } = await db.query(
-      "SELECT * FROM npcs WHERE campaign_id = $1 ORDER BY created_at ASC",
-      [campaignId]
+      "SELECT * FROM npcs WHERE campaign_id = $1 AND ($2::boolean OR directory_status = 'introduced') ORDER BY created_at ASC",
+      [campaignId, includeHidden]
     );
     for (const row of rows) {
       if (row?.image_key && String(row.image_key).startsWith("campaigns/")) {
@@ -39,6 +42,10 @@ export default async function (req, res) {
     return res.status(403).json({
       error: "Only the DM can create or update NPCs; players cannot modify NPCs manually."
     });
+  }
+
+  if (body.directory_status !== undefined && !NPC_DIRECTORY_STATUSES.includes(body.directory_status)) {
+    return res.status(400).json({ error: "directory_status must be introduced, unintroduced, or incidental" });
   }
 
   if (req.method === "PATCH" || req.method === "PUT") {
@@ -81,6 +88,7 @@ export default async function (req, res) {
            is_companion = $9,
            companion_status = $10,
            control_type = $11,
+           directory_status = $14,
            updated_at = NOW()
        WHERE campaign_id = $12 AND id = $13
        RETURNING *`,
@@ -97,7 +105,8 @@ export default async function (req, res) {
         body.companion_status !== undefined ? String(body.companion_status) : cur.companion_status,
         body.control_type !== undefined ? String(body.control_type) : cur.control_type,
         campaignId,
-        cur.id
+        cur.id,
+        body.directory_status ?? cur.directory_status
       ]
     );
 
@@ -124,8 +133,8 @@ export default async function (req, res) {
     `INSERT INTO npcs (
        campaign_id, name, role_or_title, location_id, current_location_name,
        learned_details_json, notes, relationship_status, trust_score,
-       is_companion, companion_status, control_type, image_url, image_status
-     ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11, $12, $13, $14)
+       is_companion, companion_status, control_type, image_url, image_status, directory_status
+     ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11, $12, $13, $14, $15)
      RETURNING *`,
     [
       campaignId,
@@ -141,7 +150,8 @@ export default async function (req, res) {
       body.companion_status || (body.is_companion ? "traveling" : "none"),
       body.control_type || "organic_npc",
       imageUrl,
-      imageStatus
+      imageStatus,
+      body.directory_status ?? "introduced"
     ]
   );
 

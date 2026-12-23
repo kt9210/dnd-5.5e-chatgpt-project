@@ -3,6 +3,8 @@ import { db } from "hatchable";
 export const access = "public";
 export const methods = ["PATCH", "PUT", "DELETE"];
 
+const NPC_DIRECTORY_STATUSES = ["introduced", "unintroduced", "incidental"];
+
 export default async function (req, res) {
   if (req.body?.source !== "dm") {
     return res.status(403).json({
@@ -31,6 +33,9 @@ export default async function (req, res) {
 
   const cur = existingRows[0];
   const body = req.body || {};
+  if (body.directory_status !== undefined && !NPC_DIRECTORY_STATUSES.includes(body.directory_status)) {
+    return res.status(400).json({ error: "directory_status must be introduced, unintroduced, or incidental" });
+  }
   const nextImageUrl = body.image_url !== undefined
     ? (body.image_url ? String(body.image_url).trim() : null)
     : cur.image_url;
@@ -54,6 +59,7 @@ export default async function (req, res) {
          control_type = $11,
          image_url = $12,
          image_status = $13,
+         directory_status = $16,
          updated_at = NOW()
      WHERE campaign_id = $14 AND id = $15
      RETURNING *`,
@@ -74,7 +80,8 @@ export default async function (req, res) {
       nextImageUrl,
       nextImageStatus,
       campaignId,
-      npcId
+      npcId,
+      body.directory_status ?? cur.directory_status
     ]
   );
 

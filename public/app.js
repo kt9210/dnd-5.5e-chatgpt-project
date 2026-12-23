@@ -4954,7 +4954,7 @@ function renderDashboard() {
       const stock = Array.isArray(sh.stock_json) ? sh.stock_json : [];
       const isFocused = state.focusShopId && state.focusShopId === sh.id;
       const owner = sh.owner_npc_id ? npcById.get(sh.owner_npc_id) : null;
-      const ownerLabel = owner?.name || sh.owner_name || "";
+      const ownerLabel = owner?.name || (sh.owner_npc_id ? "" : (sh.owner_name || ""));
       const blurb = sh.notes || sh.hours_or_notes || (stock.length ? `${stock.length} cataloged goods` : "");
       return `
       <div class="card" style="cursor:pointer; ${isFocused ? "border:1px solid var(--accent, #c99b4e);" : ""}" onclick="state.popupEntity={type:'shop',id:'${esc(sh.id)}',returnTo:null}; render();">
@@ -6714,8 +6714,8 @@ function renderEntityPopup() {
     if (!sh) return "";
     const npcById = new Map((d.npcs || []).map((n) => [n.id, n]));
     const owner = sh.owner_npc_id ? npcById.get(sh.owner_npc_id) : null;
-    const ownerLabel = owner?.name || sh.owner_name || "Unassigned";
-    const ownerRole = owner?.role_or_title || sh.owner_role || "";
+    const ownerLabel = owner?.name || (sh.owner_npc_id ? "Not yet introduced" : (sh.owner_name || "Unassigned"));
+    const ownerRole = owner?.role_or_title || (sh.owner_npc_id ? "" : (sh.owner_role || ""));
     const stock = Array.isArray(sh.stock_json) ? sh.stock_json : [];
     const shopLoc = (d.locations || []).find((l) => l.id === sh.location_id || (l.name && sh.location_name && l.name.toLowerCase() === sh.location_name.toLowerCase()));
     const shopReturn = JSON.stringify({ type: "shop", id: sh.id, label: sh.shop_name }).replace(/"/g, "&quot;");

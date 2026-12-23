@@ -36,6 +36,7 @@ export default async function (req, res) {
   }
 
   if (req.method === "GET") {
+    const includeHidden = req.query?.include_hidden === "true" && req.query?.source === "dm";
     const { rows: campRows } = await db.query(
       "SELECT * FROM campaigns WHERE campaign_id = $1",
       [campaignId]
@@ -57,7 +58,7 @@ export default async function (req, res) {
     ] = await Promise.all([
       db.query("SELECT * FROM world_state WHERE campaign_id = $1", [campaignId]),
       db.query("SELECT * FROM characters WHERE campaign_id = $1", [campaignId]),
-      db.query("SELECT * FROM npcs WHERE campaign_id = $1 ORDER BY created_at ASC", [campaignId]),
+      db.query("SELECT * FROM npcs WHERE campaign_id = $1 AND ($2::boolean OR directory_status = 'introduced') ORDER BY created_at ASC", [campaignId, includeHidden]),
       db.query("SELECT * FROM inventory_items WHERE campaign_id = $1 ORDER BY created_at ASC", [campaignId]),
       db.query("SELECT * FROM locations WHERE campaign_id = $1 ORDER BY created_at ASC", [campaignId]),
       db.query("SELECT * FROM shops WHERE campaign_id = $1 ORDER BY created_at ASC", [campaignId]),
