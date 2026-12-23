@@ -3275,6 +3275,27 @@ async function saveSetup(launchScene1) {
   render();
 }
 
+function merchantStockQuantity(item) {
+  if (!item || typeof item !== "object" || item.quantity === null || item.quantity === undefined || item.quantity === "") return null;
+  const n=Number(item.quantity); return Number.isFinite(n) && n>=0 ? n : null;
+}
+function merchantStockPrice(item) {
+  if (!item || typeof item !== "object") return "Unpriced";
+  let copper=0,found=false;
+  for(const [unit,rate] of [["gp",100],["sp",10],["cp",1]]) {
+    const raw=item["price_"+unit] ?? item["cost_"+unit]; if(raw===undefined || raw===null || raw==="") continue;
+    const n=Number(raw);if(!Number.isFinite(n)||n<0)return "Unpriced";
+    found=true;copper+=Math.round(n*rate);
+  }
+  if(!found)return "Unpriced";if(!copper)return "0 cp";
+  const parts=[],gp=Math.floor(copper/100);copper%=100;
+  const sp=Math.floor(copper/10);copper%=10;
+  if(gp)parts.push(gp+" gp");if(sp)parts.push(sp+" sp");if(copper)parts.push(copper+" cp");
+  return parts.join(" ");
+}
+function merchantStockCategory(item) {return String(item?.category || item?.item_category || "Other goods").trim() || "Other goods";}
+function merchantStockCount(items) {return items.filter(item=>merchantStockQuantity(item)>0).length;}
+
 function coinPurse(items) {
   return (items || []).filter(it => String(it.item_category || "").trim().toLowerCase() === "currency")
     .reduce((sum, it) => {
@@ -4964,7 +4985,7 @@ function renderDashboard() {
           <div class="row" style="align-items:center; gap:12px; min-width:0; flex:1;">
             ${renderArtThumb(sh.image_url, sh.shop_name, "pc", "", sh.image_key || "")}
             <div style="min-width:0; flex:1;">
-              <div style="font-weight:700;">${esc(sh.shop_name)} <span class="badge">${stock.length} items</span></div>
+              <div style="font-weight:700;">${esc(sh.shop_name)} <span class="badge">${stock.length} goods · ${merchantStockCount(stock)} in stock</span></div>
               <div class="tile-sub" style="margin-top:3px;">${esc(sh.location_name || "Unknown")}${ownerLabel ? ` · Owner: ${esc(ownerLabel)}` : ""}</div>
               ${renderDescriptionPreview(blurb)}
             </div>
@@ -6707,6 +6728,11 @@ function renderEntityPopup() {
     const ownerLabel = owner?.name || (sh.owner_npc_id ? "Not yet introduced" : (sh.owner_name || "Unassigned"));
     const ownerRole = owner?.role_or_title || (sh.owner_npc_id ? "" : (sh.owner_role || ""));
     const stock = Array.isArray(sh.stock_json) ? sh.stock_json : [];
+    const categories = ["All", ...Array.from(new Set(stock.map(merchantStockCategory))).sort()];
+    const categoryFilter = categories.includes(pop.stockCategory) ? pop.stockCategory : "All";
+    const searchTerm = String(pop.stockSearch || "").trim().toLowerCase();
+    const matchingStock = stock.filter(item => (categoryFilter === "All" || merchantStockCategory(item) === categoryFilter) && (!searchTerm || [typeof item === "string" ? item : item?.name || item?.item_name, item?.notes, merchantStockCategory(item), merchantStockPrice(item)].some(v => String(v || "").toLowerCase().includes(searchTerm))));
+    const groupedStock = Array.from(new Set(matchingStock.map(merchantStockCategory))).sort().map(category=>[category,matchingStock.filter(item=>merchantStockCategory(item)===category)]);
     const shopLoc = (d.locations || []).find((l) => l.id === sh.location_id || (l.name && sh.location_name && l.name.toLowerCase() === sh.location_name.toLowerCase()));
     const shopReturn = JSON.stringify({ type: "shop", id: sh.id, label: sh.shop_name }).replace(/"/g, "&quot;");
     return `
@@ -6718,8 +6744,7 @@ function renderEntityPopup() {
               <div>
                 <h3 style="margin:0;">${esc(sh.shop_name)}</h3>
                 <div class="choice-tags" style="margin-top:6px;">
-                  <span class="badge">${stock.length} items</span>
-                  <span class="badge">${esc(sh.image_status)}</span>
+                  <span class="badge">${stock.length} cataloged · ${merchantStockCount(stock)} in stock</span>
                 </div>
               </div>
             </div>
@@ -6741,21 +6766,38 @@ function renderEntityPopup() {
           <div style="margin-top:14px;">
             <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent); font-weight:700;">Merchant Ledger (CP / SP / GP Only)</div>
             ${stock.length ? `
-              <div style="margin-top:8px; display:flex; flex-direction:column; gap:6px;">
-                ${stock.map((item) => {
-                  if (typeof item === "string") return `<div class="tile-sub" style="padding:6px 10px; border-radius:6px; background:rgba(15,23,42,0.4);">${esc(item)}</div>`;
-                  const price = item.cost_gp !== undefined ? `${esc(item.cost_gp)} gp` : (item.cost_sp !== undefined ? `${esc(item.cost_sp)} sp` : (item.cost_cp !== undefined ? `${esc(item.cost_cp)} cp` : "Unpriced"));
-                  return `
-                    <div class="row" style="justify-content:space-between; align-items:flex-start; gap:10px; padding:7px 10px; border-radius:6px; background:rgba(15,23,42,0.4); border:1px solid rgba(148,163,184,0.12);">
-                      <div style="min-width:0; flex:1;">
-                        <div style="font-weight:700; font-size:0.9rem;">${esc(item.name || item.item_name || "Item")}</div>
-                        ${item.notes ? `<div class="tile-sub" style="font-size:0.78rem; margin-top:2px;">${esc(item.notes)}</div>` : ""}
-                      </div>
-                      <span class="badge">${price}</span>
-                    </div>
-                  `;
-                }).join("")}
+              <form style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:10px 0;" onsubmit="event.preventDefault(); state.popupEntity.stockSearch=this.elements.query.value; render();">
+                <input name="query" aria-label="Search merchant goods" placeholder="Search goods…" style="flex:1; min-width:150px;" value="${esc(pop.stockSearch || "")}">
+                <button type="submit">Search</button>
+                ${searchTerm ? `<button type="button" onclick="state.popupEntity.stockSearch=''; render();">Clear</button>` : ""}
+              </form>
+              <div class="row" style="gap:6px; flex-wrap:wrap; margin:8px 0;">
+                <label for="shop-stock-category">Category</label>
+                <select id="shop-stock-category" onchange="state.popupEntity.stockCategory=this.value; render();" style="flex:1; min-width:140px;">
+                  ${categories.map(c => `<option value="${esc(c)}" ${c===categoryFilter?"selected":""}>${esc(c)}${c==="All"?"": " ("+stock.filter(i=>merchantStockCategory(i)===c).length+")"}</option>`).join("")}
+                </select>
               </div>
+              <div class="tile-sub" style="margin-bottom:6px;">${matchingStock.length} of ${stock.length} goods</div>
+              ${groupedStock.length ? groupedStock.map(([category,items]) => `
+                <div style="margin-top:12px;">
+                  <h4 style="margin:0 0 6px; color:var(--accent); font-size:.82rem;">${esc(category)}</h4>
+                  <div style="display:flex; flex-direction:column; gap:5px;">
+                    ${items.map(item => {
+                      const name=typeof item==="string" ? item : (item.name||item.item_name||"Item");
+                      const qty=merchantStockQuantity(item);
+                      const soldOut=qty===0;
+                      return `<div class="row" data-shop-stock-row="true" style="justify-content:space-between; align-items:center; gap:10px; padding:8px 10px; border-radius:6px; background:rgba(15,23,42,0.4); border:1px solid rgba(148,163,184,0.12);">
+                        <div style="min-width:0; flex:1;">
+                          <div style="font-weight:600; font-size:0.9rem; overflow-wrap:anywhere;">${esc(name)}</div>
+                          ${item?.notes ? `<div class="tile-sub" style="font-size:0.78rem; margin-top:2px;">${esc(item.notes)}</div>` : ""}
+                          <div class="tile-sub" style="margin-top:3px; color:${soldOut?"#fca5a5":"var(--muted,#94a3b8)"};">${soldOut?"Sold out":qty===null?"Quantity unrecorded":esc(qty)+" available"}</div>
+                        </div>
+                        <span class="badge" style="flex-shrink:0;">${esc(merchantStockPrice(item))}</span>
+                      </div>`;
+                    }).join("")}
+                  </div>
+                </div>
+              `).join("") : '<div class="empty">No goods match your search.</div>'}
             ` : '<div class="tile-sub" style="margin-top:6px;">No shop stock recorded yet.</div>'}
           </div>
 
