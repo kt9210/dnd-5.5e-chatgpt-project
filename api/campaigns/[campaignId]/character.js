@@ -307,12 +307,13 @@ export default async function (req, res) {
   }
 
   function inferMinorComponentUnder10Gp(itemName, preset, costGp) {
-    if (preset && preset.is_component_under_10gp !== undefined && preset.is_component_under_10gp !== null) {
-      return Boolean(preset.is_component_under_10gp);
-    }
-    const lowerName = String(itemName || "").toLowerCase();
-    const isComponentLike = lowerName.includes("component") || lowerName.includes("reagent") || lowerName.includes("incense") || lowerName.includes("chalk") || lowerName.includes("diamond") || lowerName.includes("pearl") || String(preset?.entry_type || "").toLowerCase() === "component";
-    return isComponentLike && Number(costGp) < 10;
+    if (Number(costGp) >= 10) return false;
+    const name = String(itemName || "").toLowerCase();
+    const tag = String(preset?.tag_label || "").toLowerCase();
+    if (/\b(focus|holy symbol|component pouch)\b/.test(name + " " + tag)) return false;
+    return /\b(ammunition|arrows?|bolts?|sling bullets?|quiver)\b/.test(name) ||
+      String(preset?.entry_type || "").toLowerCase() === "component" ||
+      /\b(component|reagent|incense|chalk|diamond|pearl)\b/.test(name);
   }
 
   let remainingGold = startingAllowance;
