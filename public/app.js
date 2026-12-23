@@ -4100,6 +4100,8 @@ function renderDashboard() {
         const spellbook = Array.isArray(res.spellbook_spells) ? res.spellbook_spells : [];
         const knownSpells = Array.isArray(res.known_spells) ? res.known_spells : [];
         const spellMeta = {
+          "spike growth": { level: "Level 2", school: "Transmutation", summary: "Concentration; damaging difficult terrain, 2d4 piercing damage per 5 feet traversed." },
+          "pass without trace": { level: "Level 2", school: "Abjuration", summary: "Concentration; affected creatures receive +10 to Stealth checks and leave no ordinary tracks." },
           "ray of frost": { level: "Cantrip", school: "Evocation", summary: "Ranged spell attack (60 ft) for 1d8 cold damage and -10 ft speed until your next turn." },
           "prestidigitation": { level: "Cantrip", school: "Transmutation", summary: "Minor utility tricks: clean/soil objects, chill/warm/flavor, spark or snuff small flames, or brief illusions." },
           "mage hand": { level: "Cantrip", school: "Conjuration", summary: "Spectral hand (30 ft) to manipulate objects, open unlocked doors, or stow gear as an action." },
@@ -7707,10 +7709,10 @@ function renderSpellPickerWindow() {
       "Steel Wind Strike"
     ],
     cleric: ["Sacred Flame", "Guidance", "Resistance", "Mending", "Bless", "Cure Wounds", "Healing Word", "Shield of Faith", "Spiritual Weapon", "Revivify", "Greater Restoration"],
-    druid: ["Druidcraft", "Guidance", "Resistance", "Mending", "Cure Wounds", "Healing Word", "Polymorph"],
+    druid: ["Druidcraft", "Guidance", "Resistance", "Mending", "Cure Wounds", "Healing Word", "Spike Growth", "Pass without Trace", "Polymorph"],
     bard: ["Prestidigitation", "Mage Hand", "Minor Illusion", "Vicious Mockery", "Healing Word", "Cure Wounds", "Dispel Magic", "Dimension Door", "Polymorph"],
     paladin: ["Bless", "Shield of Faith", "Cure Wounds", "Revivify", "Dispel Magic", "Greater Restoration"],
-    ranger: ["Cure Wounds", "Detect Magic", "Revivify", "Greater Restoration"],
+    ranger: ["Cure Wounds", "Detect Magic", "Spike Growth", "Pass without Trace", "Revivify", "Greater Restoration"],
     sorcerer: ["Fire Bolt", "Ray of Frost", "Prestidigitation", "Mage Hand", "Minor Illusion", "Shocking Grasp", "Shield", "Absorb Elements", "Magic Missile", "Feather Fall", "Misty Step", "Mirror Image", "Scorching Ray", "Counterspell", "Dispel Magic", "Fireball", "Haste", "Fly", "Dimension Door", "Banishment", "Polymorph"],
     warlock: ["Eldritch Blast", "Mage Hand", "Prestidigitation", "Minor Illusion", "Misty Step", "Counterspell", "Dispel Magic", "Dimension Door", "Banishment"]
   };
