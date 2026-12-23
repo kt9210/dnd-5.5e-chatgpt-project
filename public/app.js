@@ -308,6 +308,101 @@ function resolveSpeciesArtPath(keyOrName) {
   return "";
 }
 
+// List previews do not change the persisted narrative.
+function descriptionPreview(value, limit = 190) {
+  const clean = String(value || "").trim().replace(/\s+/g, " ");
+  if (clean.length <= limit) return clean;
+  const chunk = clean.slice(0, limit);
+  const lastSpace = chunk.lastIndexOf(" ");
+  return (lastSpace > limit * 0.65 ? chunk.slice(0, lastSpace) : chunk).trimEnd() + "…";
+}
+
+function renderDescriptionPreview(value) {
+  const preview = descriptionPreview(value);
+  return preview ? '<div class="tile-sub entity-preview">' + esc(preview) + '</div>' : "";
+}
+
+// Artwork is shown at its natural aspect ratio; the original stored image
+// can be opened without the dossier's display-size limits.
+function safeArtworkUrl(url) {
+  const src = String(url || "").trim();
+  return /^(https?:\/\/|\/(?!\/)|data:image\/(?:png|jpeg|webp|gif);)/i.test(src) ? src : "";
+}
+
+async function refreshDossierArt(img) {
+  if (img.dataset.refreshing === "1") return;
+  const container = img.closest(".dossier-artwork");
+  if (img.dataset.imageKey && img.dataset.retried !== "1") {
+    img.dataset.refreshing = "1";
+    img.dataset.retried = "1";
+    try {
+      const r = await fetch("/api/uploads/url?key=" + encodeURIComponent(img.dataset.imageKey));
+      const d = r.ok ? await r.json() : null;
+      if (d && safeArtworkUrl(d.url)) {
+        img.dataset.refreshing = "0";
+        img.src = d.url;
+        return;
+      }
+    } catch (_) {}
+    img.dataset.refreshing = "0";
+  }
+  img.onerror = null;
+  if (container) {
+    container.classList.add("artwork-unavailable");
+    const caption = document.createElement("span");
+    caption.className = "tile-sub";
+    caption.textContent = "Artwork is temporarily unavailable.";
+    container.replaceChildren(caption);
+  }
+}
+
+function renderDossierArt(url, label, shape = "portrait", key = "") {
+  const src = safeArtworkUrl(url);
+  if (!src && !key) return "";
+  const title = String(label || "Campaign artwork");
+  const imageTag = '<img alt="' + esc(title) + '" data-image-key="' + esc(key) + '" ' +
+    (src ? 'src="' + esc(src) + '" ' : '') +
+    'onerror="refreshDossierArt(this)" ' + (!src && key ? 'data-load-art="true" ' : '') + '/>';
+  return '<figure class="dossier-artwork ' + (shape === "landscape" ? "landscape" : "portrait") + '">' +
+    '<button type="button" class="dossier-art-button" aria-label="Enlarge ' + esc(title) + '" onclick="openArtwork(this)">' +
+    imageTag + '<span class="art-expand-label">View full image ↗</span></button></figure>';
+}
+
+function openArtwork(button) {
+  const img = button.querySelector("img");
+  if (!img || !img.complete || !img.naturalWidth || !safeArtworkUrl(img.currentSrc || img.src)) return;
+  const previous = document.getElementById("campaign-art-lightbox");
+  if (previous) previous.close();
+  const dialog = document.createElement("dialog");
+  dialog.id = "campaign-art-lightbox";
+  dialog.className = "campaign-art-lightbox";
+  dialog.setAttribute("aria-label", img.alt || "Campaign artwork");
+  const header = document.createElement("div");
+  header.className = "art-lightbox-header";
+  const title = document.createElement("strong");
+  title.textContent = img.alt || "Campaign artwork";
+  const original = document.createElement("a");
+  original.textContent = "Open original ↗";
+  original.href = img.currentSrc || img.src;
+  original.target = "_blank";
+  original.rel = "noopener noreferrer";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.textContent = "✕ Close";
+  close.addEventListener("click", () => dialog.close());
+  header.append(title, original, close);
+  const full = document.createElement("img");
+  full.className = "art-lightbox-image";
+  full.src = img.currentSrc || img.src;
+  full.alt = img.alt;
+  dialog.append(header, full);
+  dialog.addEventListener("close", () => { dialog.remove(); if (button.isConnected) button.focus({preventScroll:true}); });
+  dialog.addEventListener("click", e => { if (e.target === dialog) dialog.close(); });
+  document.body.append(dialog);
+  dialog.showModal();
+  close.focus();
+}
+
 function renderArtThumb(url, label, kind = "world", sizeClass = "", imageKey = "") {
   const pal = getThemePalette(`${kind} ${label}`);
   const initial = (label || "?").trim().charAt(0).toUpperCase() || "?";
@@ -3318,13 +3413,13 @@ function renderDashboard() {
             const titleHtml = `<button type="button" class="link-btn" style="color:#e2e8f0; font-size:0.86rem;" onclick="state.questReturnTab='main'; state.focusQuestId='${esc(q.id)}'; state.activeTab='quests'; render();"><strong>${esc(q.title)}</strong></button>`;
             if (bucket === "active") {
               const hasClock = q.entry_type === "clock" || Boolean(q.has_clock) || Number(q.progress_max ?? 0) > 1;
-              return `<div style="margin-bottom:5px; font-size:0.84rem;">${titleHtml} ${hasClock ? `<span class="badge">(${esc(q.progress_current)}/${esc(q.progress_max)})</span>` : `<span class="badge">${esc(q.status || "active")}</span>`}${q.notes ? `<div class="tile-sub" style="font-size:0.78rem; margin-top:1px;">${esc(q.notes)}</div>` : ""}</div>`;
+              return `<div style="margin-bottom:5px; font-size:0.84rem;">${titleHtml} ${hasClock ? `<span class="badge">(${esc(q.progress_current)}/${esc(q.progress_max)})</span>` : `<span class="badge">${esc(q.status || "active")}</span>`}${renderDescriptionPreview(q.notes)}</div>`;
             }
             const isFailed = bucket === "failed";
             const accent = isFailed ? "#f87171" : "#6ee7b7";
             const cons = consequenceOf(q);
             const sess = sessionTagOf(q);
-            return `<div style="margin-bottom:5px; padding:4px 8px; border-radius:6px; background:${isFailed ? "rgba(239,68,68,0.08)" : "rgba(16,185,129,0.08)"}; font-size:0.82rem;">${titleHtml}${sess ? ` <span class="badge" style="color:${accent}; border-color:${isFailed ? "rgba(248,113,113,0.45)" : "rgba(52,211,153,0.45)"};">${esc(sess)}</span>` : ""}${cons ? `<div style="color:${accent}; font-size:0.76rem; margin-top:2px;">Consequence: ${esc(cons)}</div>` : ""}</div>`;
+            return `<div style="margin-bottom:5px; padding:4px 8px; border-radius:6px; background:${isFailed ? "rgba(239,68,68,0.08)" : "rgba(16,185,129,0.08)"}; font-size:0.82rem;">${titleHtml}${sess ? ` <span class="badge" style="color:${accent}; border-color:${isFailed ? "rgba(248,113,113,0.45)" : "rgba(52,211,153,0.45)"};">${esc(sess)}</span>` : ""}${cons ? `<div class="entity-preview" style="color:${accent}; font-size:0.76rem; margin-top:2px;">Consequence: ${esc(descriptionPreview(cons))}</div>` : ""}</div>`;
           };
           const activeCard = `
             <div style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.18); border-left:3px solid #38bdf8; background:rgba(56,189,248,0.07); margin-bottom:8px;">
@@ -3465,8 +3560,8 @@ function renderDashboard() {
 
     bodyHtml = `
       <div class="card">
-        <div class="row" style="align-items:center; gap:18px; flex-wrap:wrap;">
-          ${renderArtThumb(ch.character_image_url, ch.character_name || "PC", "pc", "lg", ch.character_image_key || "")}
+        <div class="row character-dossier-heading" style="align-items:center; gap:18px; flex-wrap:wrap;">
+          ${renderDossierArt(ch.character_image_url, ch.character_name || "PC", "portrait", ch.character_image_key || "") || renderArtThumb("", ch.character_name || "PC", "pc", "lg")}
           <div style="min-width:0; flex:1;">
             <h2 style="margin:0; font-size:1.38rem; line-height:1.25;">${esc(ch.character_name || "Unnamed Adventurer")} — ${esc([ch.subclass_name, ch.class_name].filter(Boolean).join(" ") || "Adventurer")} — Lv.${esc(ch.level || 1)} ${ch.is_locked ? '<span class="badge ok">Locked</span>' : '<span class="badge warn">Draft</span>'}</h2>
             <div style="margin-top:6px; font-size:0.98rem; color:var(--muted);">${esc(ch.species_or_lineage || "Unknown")} · ${esc(ch.class_name || "Adventurer")}${ch.subclass_name ? ` (${esc(ch.subclass_name)})` : ""}${res.background_name ? ` · ${esc(res.background_name)}` : ""}</div>
@@ -4370,12 +4465,12 @@ function renderDashboard() {
             <div style="min-width:0; flex:1;">
               <div class="row" style="align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
                 <div class="row" style="align-items:center; gap:6px; flex-wrap:wrap;">
-                  <button type="button" class="link-btn" style="color:${factionClockColor.text}; font-weight:600;" onclick="state.popupEntity={type:'faction',name:'${safeFactionTag}',returnTo:null,returnTab:'factions'}; render();">${esc(q.title)}</button>
+                  <button type="button" class="link-btn" style="color:${factionClockColor.text}; font-weight:600;" onclick="state.questReturnTab='factions'; state.questReturnFaction=''; state.focusQuestId='${esc(q.id)}'; state.activeTab='quests'; render();">${esc(q.title)}</button>
                   <span class="badge">${esc(q.status || "active")}</span>
                 </div>
                 <span class="badge" style="border:1px solid ${fBadgeColor.border}; background:${fBadgeColor.bg}; color:${fBadgeColor.text};">${esc(factionTag)}</span>
               </div>
-              <div class="tile-sub" style="margin-top:3px;">${q.notes ? esc(q.notes) : ""}</div>
+              ${renderDescriptionPreview(q.notes)}
             </div>
           </div>
         `;
@@ -4408,7 +4503,7 @@ function renderDashboard() {
       const barGradient = "linear-gradient(90deg, #dc2626 0%, #f97316 25%, #eab308 50%, #4ade80 78%, #059669 100%)";
       const clampedPos = Math.max(6, pos);
       return `
-        <div style="display:flex; flex-direction:column; gap:3px; width:240px; flex-shrink:0;">
+        <div style="display:flex; flex-direction:column; gap:3px; width:min(240px, 100%); flex:0 1 240px;">
           <div style="position:relative; height:9px; border-radius:999px; background:rgba(148,163,184,0.22); overflow:hidden;">
             <div style="position:absolute; left:0; top:0; bottom:0; width:${clampedPos}%; background:${barGradient}; background-size:${10000 / clampedPos}% 100%; border-radius:999px; box-shadow:0 0 8px ${stColor.bar}44;"></div>
           </div>
@@ -4432,13 +4527,13 @@ function renderDashboard() {
               const fName = typeof f === "string" ? f : (f.name || f.faction || "Faction");
               const fStanding = typeof f === "string" ? "Neutral" : (f.standing || f.status || "Neutral");
               const fNotes = factionDescription(f);
-              const preview = fNotes.split(/\n\s*\n/)[0] || "";
+              const preview = fNotes;
               const knownCount = knownFactionContacts(f, d.npcs).length;
               const safeName = esc(fName).replace(/'/g, "\\'");
               const fColor = getFactionColor(fName);
               const sColor = getStandingColor(fStanding);
               return `<div class="card" style="cursor:pointer; margin-bottom:10px; padding:10px 12px; border-left:4px solid ${fColor.dot};" onclick="state.popupEntity={type:'faction',name:'${safeName}',returnTo:null}; render();">
-                <div class="row" style="align-items:center; justify-content:space-between; gap:12px;">
+                <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
                   <div class="row" style="align-items:center; gap:8px; min-width:0; flex:1; flex-wrap:wrap;">
                     <span style="width:9px; height:9px; border-radius:999px; background:${fColor.dot}; display:inline-block; flex-shrink:0;"></span>
                     <strong style="color:${fColor.text};">${esc(fName)}</strong>
@@ -4446,7 +4541,7 @@ function renderDashboard() {
                   </div>
                   ${renderStandingBar(fStanding)}
                 </div>
-                ${preview ? `<div class="tile-sub" style="margin-top:7px; line-height:1.55; overflow-wrap:anywhere;">${esc(preview)}</div>` : ""}
+                ${renderDescriptionPreview(preview)}
                 <div class="row" style="margin-top:8px; justify-content:space-between; gap:8px; flex-wrap:wrap;">
                   <span class="tile-sub">${knownCount ? `${knownCount} known contact${knownCount === 1 ? "" : "s"}` : "No confirmed contacts"}</span>
                   <span class="tile-sub" style="color:var(--accent);">View faction details →</span>
@@ -4470,7 +4565,7 @@ function renderDashboard() {
             <div style="min-width:0; flex:1;">
               <div style="font-weight:700;">${esc(loc.name)} <span class="badge">${esc(loc.location_type || "location")}</span></div>
               <div class="tile-sub" style="margin-top:3px;">${locNpcs.length} NPC${locNpcs.length === 1 ? "" : "s"} · ${locShops.length} Shop${locShops.length === 1 ? "" : "s"}</div>
-              ${blurb ? `<div class="tile-sub" style="margin-top:5px; line-height:1.45;">${esc(blurb)}</div>` : ""}
+              ${renderDescriptionPreview(blurb)}
             </div>
           </div>
           <span class="tile-sub" style="font-size:0.82rem; color:var(--accent);">View Details →</span>
@@ -4565,7 +4660,7 @@ function renderDashboard() {
                 ${renderTrustBar(npc.trust_score, npc.relationship_status)}
               </div>
               <div class="tile-sub" style="margin-top:3px;">${esc(npc.current_location_name || "Unknown")}${npc.is_companion ? ` · Companion (${esc(npc.companion_status || "traveling")})` : ""}</div>
-              ${blurb ? `<div class="tile-sub" style="margin-top:5px; line-height:1.45;">${esc(blurb)}</div>` : ""}
+              ${renderDescriptionPreview(blurb)}
             </div>
           </div>
           <span class="tile-sub" style="font-size:0.82rem; color:var(--accent);">View Details →</span>
@@ -4589,8 +4684,8 @@ function renderDashboard() {
             ${renderArtThumb(sh.image_url, sh.shop_name, "pc", "", sh.image_key || "")}
             <div style="min-width:0; flex:1;">
               <div style="font-weight:700;">${esc(sh.shop_name)} <span class="badge">${stock.length} items</span></div>
-              <div class="tile-sub" style="margin-top:3px;">${esc(sh.location_name || "Unknown")}${ownerLabel ? ` · Owner: ${esc(ownerLabel)}` : ""}${sh.hours_or_notes ? ` · ${esc(sh.hours_or_notes)}` : ""}</div>
-              ${blurb ? `<div class="tile-sub" style="margin-top:5px; line-height:1.45;">${esc(blurb)}</div>` : ""}
+              <div class="tile-sub" style="margin-top:3px;">${esc(sh.location_name || "Unknown")}${ownerLabel ? ` · Owner: ${esc(ownerLabel)}` : ""}</div>
+              ${renderDescriptionPreview(blurb)}
             </div>
           </div>
           <span class="tile-sub" style="font-size:0.82rem; color:var(--accent);">View Details →</span>
@@ -4612,6 +4707,34 @@ function renderDashboard() {
     const isFactionScopedClock = (q) => q?.entry_type === "clock" && (q?.scope === "faction" || q?.scope === "world");
     const campaignClocks = allQuests.filter((q) => !isFactionScopedClock(q) && q.entry_type === "clock");
     const factionClocks = allQuests.filter(isFactionScopedClock);
+    const renderClockDialSvg = (curRaw, maxRaw, accentColor = "#c99b4e") => {
+      const max = Math.max(1, Number(maxRaw) || 4);
+      const cur = Math.max(0, Math.min(max, Number(curRaw) || 0));
+      const r = 17;
+      const cx = 21;
+      const cy = 21;
+      const segments = [];
+      for (let i = 0; i < max; i++) {
+        const a0 = (i / max) * Math.PI * 2 - Math.PI / 2;
+        const a1 = ((i + 1) / max) * Math.PI * 2 - Math.PI / 2;
+        const x0 = cx + r * Math.cos(a0);
+        const y0 = cy + r * Math.sin(a0);
+        const x1 = cx + r * Math.cos(a1);
+        const y1 = cy + r * Math.sin(a1);
+        const largeArc = (a1 - a0) > Math.PI ? 1 : 0;
+        const filled = i < cur;
+        const d = `M ${cx} ${cy} L ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x1.toFixed(2)} ${y1.toFixed(2)} Z`;
+        segments.push(`<path d="${d}" fill="${filled ? accentColor : "rgba(148,163,184,0.14)"}" stroke="rgba(15,23,42,0.85)" stroke-width="1.25" />`);
+      }
+      return `
+        <svg width="42" height="42" viewBox="0 0 42 42" aria-label="${cur} of ${max} clock segments" style="flex-shrink:0;">
+          ${segments.join("")}
+          <circle cx="${cx}" cy="${cy}" r="17" fill="none" stroke="rgba(226,232,240,0.45)" stroke-width="1.2" />
+          <circle cx="${cx}" cy="${cy}" r="2.2" fill="#f8fafc" />
+        </svg>
+      `;
+    };
+
     const focusedQuest = state.focusQuestId ? allQuests.find((q) => q.id === state.focusQuestId) : null;
 
     if (focusedQuest) {
@@ -4785,34 +4908,6 @@ function renderDashboard() {
         </div>
       `;
     } else {
-      const renderClockDialSvg = (curRaw, maxRaw, accentColor = "#c99b4e") => {
-        const max = Math.max(1, Number(maxRaw) || 4);
-        const cur = Math.max(0, Math.min(max, Number(curRaw) || 0));
-        const r = 17;
-        const cx = 21;
-        const cy = 21;
-        const segments = [];
-        for (let i = 0; i < max; i++) {
-          const a0 = (i / max) * Math.PI * 2 - Math.PI / 2;
-          const a1 = ((i + 1) / max) * Math.PI * 2 - Math.PI / 2;
-          const x0 = cx + r * Math.cos(a0);
-          const y0 = cy + r * Math.sin(a0);
-          const x1 = cx + r * Math.cos(a1);
-          const y1 = cy + r * Math.sin(a1);
-          const largeArc = (a1 - a0) > Math.PI ? 1 : 0;
-          const filled = i < cur;
-          const d = `M ${cx} ${cy} L ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x1.toFixed(2)} ${y1.toFixed(2)} Z`;
-          segments.push(`<path d="${d}" fill="${filled ? accentColor : "rgba(148,163,184,0.14)"}" stroke="rgba(15,23,42,0.85)" stroke-width="1.25" />`);
-        }
-        return `
-          <svg width="42" height="42" viewBox="0 0 42 42" aria-label="${cur} of ${max} clock segments" style="flex-shrink:0;">
-            ${segments.join("")}
-            <circle cx="${cx}" cy="${cy}" r="17" fill="none" stroke="rgba(226,232,240,0.45)" stroke-width="1.2" />
-            <circle cx="${cx}" cy="${cy}" r="2.2" fill="#f8fafc" />
-          </svg>
-        `;
-      };
-
       const deriveClockCadence = (q) => {
         if (q?.advance_on) return String(q.advance_on).trim();
         if (q?.cadence_days) return `Every ${Number(q.cadence_days)} day(s)`;
@@ -4838,11 +4933,9 @@ function renderDashboard() {
             <div class="row" style="align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid rgba(148,163,184,0.18);">
               ${renderClockDialSvg(cur, max, accent)}
               <div style="min-width:0; flex:1;">
-                <div>${clickable
-                  ? `<button type="button" class="link-btn" style="color:#7dd3fc; font-weight:600;" onclick="state.popupEntity={type:'faction',name:'${safeFaction}',returnTo:null,returnTab:'quests'}; render();">${esc(q.title)}</button>`
-                  : `<strong>${esc(q.title)}</strong>`} <span class="badge">${esc(q.status || "active")}</span></div>
+                <div><button type="button" class="link-btn" style="color:${accent}; font-weight:600;" onclick="state.questReturnTab='quests'; state.questReturnFaction=''; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button> <span class="badge">${esc(q.status || "active")}</span></div>
                 <div class="tile-sub" style="margin-top:3px;"><strong>${cur} / ${max} ticks</strong> (${remaining} left)${cadence ? ` · <span>Changes: ${esc(cadence)}</span>` : ""}</div>
-                ${q.notes ? `<div class="tile-sub" style="margin-top:3px; line-height:1.45;">${esc(q.notes)}</div>` : ""}
+                ${renderDescriptionPreview(q.notes)}
               </div>
             </div>
           `;
@@ -4948,7 +5041,7 @@ function renderDashboard() {
           return m ? `Session ${m[1]}` : "";
         })();
         const rawConsequence = q.consequence || q.outcome || q.aftermath || q.consequences || "";
-        const notesText = q.notes ? esc(q.notes) : "";
+        const notesText = q.notes || "";
         if (isTerminal) {
           const consLabel = isFailed ? "Failure Consequence" : "Completion Consequence";
           const cleanedNotes = String(q.notes || "").replace(/^Session\s+\d+\s*[—-]\s*/i, "").trim();
@@ -4960,7 +5053,7 @@ function renderDashboard() {
                 ${sessionTag ? `<span class="badge" style="border:1px solid ${pal.border}; background:${pal.bg}; color:${pal.text};">${esc(sessionTag)}</span>` : ""}
                 ${questKindBadge}
               </div>
-              <div style="margin-top:4px; font-size:0.82rem; color:${pal.text}; white-space:pre-wrap; overflow-wrap:anywhere;"><strong>${consLabel}:</strong> ${esc(rawConsequence || cleanedNotes || fallbackCons)}</div>
+              <div class="entity-preview" style="margin-top:4px; font-size:0.82rem; color:${pal.text};"><strong>${consLabel}:</strong> ${esc(descriptionPreview(rawConsequence || cleanedNotes || fallbackCons))}</div>
             </div>
           `;
         }
@@ -4970,16 +5063,14 @@ function renderDashboard() {
             <div style="min-width:0; flex:1;">
               <div class="row" style="align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
                 <div class="row" style="align-items:center; gap:8px; flex-wrap:wrap;">
-                  ${isFactionQuest
-                    ? `<button type="button" class="link-btn" style="color:${pal.text}; font-weight:600;" onclick="state.activeTab='factions'; state.focusQuestId=''; state.questReturnTab='quests'; render();">${esc(q.title)}</button>`
-                    : `<button type="button" class="link-btn" style="color:${pal.text}; font-weight:600;" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`}
+                  ${`<button type="button" class="link-btn" style="color:${pal.text}; font-weight:600;" onclick="state.questReturnTab='quests'; state.focusQuestId='${esc(q.id)}'; render();">${esc(q.title)}</button>`}
                   ${questKindBadge}
                   ${clockKindBadge}
                   ${typeof statusBadge !== "undefined" ? statusBadge : `<span class="badge">${esc(String(q.status || "active"))}</span>`}
                   ${isFactionQuest ? `<span class="badge" style="border:1px solid ${questKindColors.faction.border}; background:${questKindColors.faction.bg}; color:${questKindColors.faction.text};">Faction Quest · ${esc(resolveFactionTag(q, factions))}</span>` : ""}
                 </div>
               </div>
-              ${notesText ? `<div class="tile-sub" style="margin-top:3px; white-space:pre-wrap; overflow-wrap:anywhere;">${notesText}</div>` : ""}
+              ${renderDescriptionPreview(notesText)}
             </div>
           </div>
         `;
@@ -6152,7 +6243,7 @@ function renderEntityPopup() {
         <div class="card" style="max-width:720px; margin:24px auto; border:1px solid var(--accent, #c99b4e); background:#111622;" onclick="event.stopPropagation();">
           <div class="row" style="align-items:flex-start; justify-content:space-between; gap:14px;">
             <div class="row" style="align-items:center; gap:12px;">
-              ${renderArtThumb(loc.image_url, loc.name, "pc", "lg", loc.image_key || "")}
+              
               <div>
                 <h3 style="margin:0;">${esc(loc.name)}</h3>
                 <div class="choice-tags" style="margin-top:6px;">
@@ -6169,6 +6260,7 @@ function renderEntityPopup() {
             </div>
           </div>
 
+          ${renderDossierArt(loc.image_url, loc.name, "landscape", loc.image_key || "")}
           <div class="row" style="gap:10px; flex-wrap:wrap; margin-top:14px; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.55); border:1px solid rgba(148,163,184,0.16); font-size:0.84rem;">
             <span><strong>Setting:</strong> ${esc(c.setting_name || "Homebrew")}</span>
             <span>·</span>
@@ -6180,14 +6272,14 @@ function renderEntityPopup() {
           </div>
 
           <div style="margin-top:14px;">
-            <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent); font-weight:700;">District Overview</div>
-            <div style="margin-top:4px; line-height:1.65; color:var(--text);">${esc(loc.summary || loc.notes || "No summary recorded yet.")}</div>
+            <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent); font-weight:700;">Location Overview</div>
+            <div class="dossier-prose" style="margin-top:4px; line-height:1.65; color:var(--text);">${esc(loc.summary || loc.notes || "No summary recorded yet.")}</div>
           </div>
 
-          ${loc.notes ? `
+          ${loc.notes && String(loc.notes).trim() !== String(loc.summary || loc.notes).trim() ? `
             <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.14);">
               <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent); font-weight:700;">Field Notes &amp; Hazards</div>
-              <div class="tile-sub" style="margin-top:4px; line-height:1.55;">${esc(loc.notes)}</div>
+              <div class="tile-sub dossier-prose" style="margin-top:4px; line-height:1.55;">${esc(loc.notes)}</div>
             </div>
           ` : ""}
 
@@ -6253,7 +6345,7 @@ function renderEntityPopup() {
         <div class="card" style="max-width:720px; margin:24px auto; border:1px solid var(--accent, #c99b4e); background:#111622;" onclick="event.stopPropagation();">
           <div class="row" style="align-items:flex-start; justify-content:space-between; gap:14px;">
             <div class="row" style="align-items:center; gap:12px;">
-              ${renderArtThumb(npc.image_url, npc.name, "pc", "lg", npc.image_key || "")}
+              
               <div>
                 <h3 style="margin:0;">${esc(npc.name)}</h3>
                 <div class="choice-tags" style="margin-top:6px;">
@@ -6269,6 +6361,7 @@ function renderEntityPopup() {
             </div>
           </div>
 
+          ${renderDossierArt(npc.image_url, npc.name, "portrait", npc.image_key || "")}
           <div class="row" style="gap:10px; flex-wrap:wrap; margin-top:14px; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.55); border:1px solid rgba(148,163,184,0.16); font-size:0.84rem;">
             <span><strong>Location:</strong> ${homeLoc ? `<button type="button" class="link-btn" onclick="state.popupEntity={type:'location',id:'${esc(homeLoc.id)}',returnTo:${npcReturn}}; render();">${esc(homeLoc.name)} →</button>` : esc(npc.current_location_name || "Unknown")}</span>
             <span>·</span>
@@ -6295,7 +6388,7 @@ function renderEntityPopup() {
           ${npc.notes ? `
             <div style="margin-top:14px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.14);">
               <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent); font-weight:700;">Character Notes</div>
-              <div style="margin-top:4px; line-height:1.6; color:var(--text);">${esc(npc.notes)}</div>
+              <div class="dossier-prose" style="margin-top:4px; line-height:1.6; color:var(--text);">${esc(npc.notes)}</div>
             </div>
           ` : ""}
 
@@ -6339,7 +6432,7 @@ function renderEntityPopup() {
         <div class="card" style="max-width:680px; margin:24px auto; border:1px solid var(--accent, #c99b4e); background:#111622;" onclick="event.stopPropagation();">
           <div class="row" style="align-items:flex-start; justify-content:space-between; gap:14px;">
             <div class="row" style="align-items:center; gap:12px;">
-              ${renderArtThumb(sh.image_url, sh.shop_name, "pc", "lg", sh.image_key || "")}
+              
               <div>
                 <h3 style="margin:0;">${esc(sh.shop_name)}</h3>
                 <div class="choice-tags" style="margin-top:6px;">
@@ -6353,6 +6446,7 @@ function renderEntityPopup() {
               <button type="button" class="link-btn" onclick="${closeFn}">✕ Close</button>
             </div>
           </div>
+          ${renderDossierArt(sh.image_url, sh.shop_name, "portrait", sh.image_key || "")}
           <div class="row" style="gap:10px; flex-wrap:wrap; margin-top:14px; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.55); border:1px solid rgba(148,163,184,0.16); font-size:0.84rem;">
             <span><strong>Location:</strong> ${shopLoc ? `<button type="button" class="link-btn" onclick="state.popupEntity={type:'location',id:'${esc(shopLoc.id)}',returnTo:${shopReturn}}; render();">${esc(shopLoc.name)} →</button>` : esc(sh.location_name || "Unknown")}</span>
             <span>·</span>
@@ -6386,7 +6480,7 @@ function renderEntityPopup() {
           ${sh.notes ? `
             <div style="margin-top:14px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.14);">
               <div class="tile-sub" style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent); font-weight:700;">Shop Notes</div>
-              <div style="margin-top:4px; line-height:1.6; color:var(--text);">${esc(sh.notes)}</div>
+              <div class="dossier-prose" style="margin-top:4px; line-height:1.6; color:var(--text);">${esc(sh.notes)}</div>
             </div>
           ` : ""}
         </div>
@@ -7666,6 +7760,7 @@ function render() {
     if (spellPicker) host.insertAdjacentHTML("beforeend", spellPicker);
     if (diaryModal) host.insertAdjacentHTML("beforeend", diaryModal);
     if (deleteModal) host.insertAdjacentHTML("beforeend", deleteModal);
+    host.querySelectorAll("img[data-load-art]").forEach(img => refreshDossierArt(img));
   }
 }
 
