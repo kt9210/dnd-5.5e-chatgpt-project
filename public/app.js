@@ -372,7 +372,7 @@ function openArtwork(button) {
   const img = button.querySelector("img");
   if (!img || !img.complete || !img.naturalWidth || !safeArtworkUrl(img.currentSrc || img.src)) return;
   const previous = document.getElementById("campaign-art-lightbox");
-  if (previous) previous.close();
+  if (previous) { if (previous.open) previous.close(); previous.remove(); }
   const dialog = document.createElement("dialog");
   dialog.id = "campaign-art-lightbox";
   dialog.className = "campaign-art-lightbox";
