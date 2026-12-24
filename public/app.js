@@ -3537,70 +3537,6 @@ function clearNpcDirectoryFilters() {
 }
 
 
-function getQaApReference(detail) {
-  const ref=detail?.ap_reference;
-  return ref && Array.isArray(ref.entries) ? ref : null;
-}
-
-function filterQaApReferences() {
-  const search=(document.getElementById("qa-ap-search")?.value||"").trim().toLowerCase();
-  const category=document.getElementById("qa-ap-category")?.value||"all";
-  let shown=0;
-  document.querySelectorAll("[data-ap-ref-row]").forEach(row=>{
-    const visible=(category==="all"||row.dataset.apRefCategory===category)&&(!search||row.dataset.apRefSearch.includes(search));
-    row.hidden=!visible;if(visible)shown++;
-  });
-  document.querySelectorAll("[data-ap-ref-group]").forEach(group=>{
-    const any=!!group.querySelector("[data-ap-ref-row]:not([hidden])");
-    group.hidden=!any;
-    if(any&&(search||category!=="all"))group.open=true;
-  });
-  const count=document.getElementById("qa-ap-count");
-  if(count)count.textContent=shown+" known "+(shown===1?"reference":"references");
-}
-function renderQaApReference(ref) {
-  const categories=[["npc","Introduced NPCs"],["location","Known locations"],["faction","Known factions & groups"],["creature","Encountered creatures"],["artifact","Discovered artifacts & items"],["quest","Known quests & leads"]];
-  const discovered=categories.filter(([key])=>ref.entries.some(e=>e.category===key));
-  const groups=discovered.map(([key,label])=>{
-    const entries=ref.entries.filter(e=>e.category===key);
-    return `<details data-ap-ref-group class="card" style="margin-top:12px">
-      <summary style="cursor:pointer;font-weight:600">${esc(label)} (${entries.length})</summary>
-      <div style="margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px">
-        ${entries.map(e=>`<article data-ap-ref-row data-ap-ref-category="${esc(key)}" data-ap-ref-search="${esc([e.name,e.context,e.status].join(" ").toLowerCase())}" style="border:1px solid var(--border,#555);border-radius:8px;padding:12px">
-          <strong>${esc(e.name)}</strong>
-          <p class="tile-sub" style="margin:4px 0">${esc(e.status||"Known")}</p>
-          <p style="margin:6px 0 0;white-space:pre-line">${esc(e.context||"")}</p>
-        </article>`).join("")}
-      </div>
-    </details>`;
-  }).join("");
-  return `<section class="card">
-    <h2 style="margin-top:0">AP References — ${esc(ref.title)}</h2>
-    <p>Discoveries from your adventure. New references become visible as your character learns about people, places, creatures, items and quests.</p>
-    ${ref.unavailable ? '<p class="tile-sub">The discovery journal is temporarily unavailable. No unrevealed references have been displayed.</p>' : !ref.entries.length ? '<div class="card" style="text-align:center;margin-top:14px;padding:24px"><h3>No discoveries yet</h3><p class="tile-sub">Your adventure journal will grow as you explore. Nothing is revealed ahead of play.</p></div>' : `
-      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end">
-        <label style="flex:1;min-width:180px">Search discoveries<input id="qa-ap-search" type="search" placeholder="Search known names…" oninput="filterQaApReferences()" style="width:100%"></label>
-        <label style="min-width:180px">Category<select id="qa-ap-category" onchange="filterQaApReferences()" style="width:100%"><option value="all">All categories</option>${discovered.map(([key,label])=>`<option value="${key}">${esc(label)}</option>`).join("")}</select></label>
-      </div>
-      <p id="qa-ap-count" aria-live="polite" class="tile-sub">${ref.entries.length} known ${ref.entries.length===1?"reference":"references"}</p>
-      ${groups}
-    `}
-  </section>`;
-}
-function renderQaApReferenceLink(detail,tab){
- const ref=getQaApReference(detail);
- const kinds={npcs:["npc","creature"],locations:["location"],factions:["faction"],quests:["quest"],character:["artifact"],main:["npc","location","faction","creature","artifact","quest"]}[tab];
- if(!ref||!kinds)return "";
- const entries=ref.entries.filter(e=>kinds.includes(e.category));
- if(!entries.length)return "";
- return `<section class="card" style="margin:0 0 12px">
-   <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
-     <div><strong>Known AP references (${entries.length})</strong><p class="tile-sub" style="margin:4px 0 0">Only discoveries from your campaign are shown.</p></div>
-     <button onclick="state.activeTab='ap_reference'; render();">View AP References</button>
-   </div>
- </section>`;
-}
-
 function renderDashboard() {
   const d = state.detail || {};
   const c = d.campaign || {};
@@ -3619,13 +3555,11 @@ function renderDashboard() {
     ["logs", "Session Logs"]
   ];
 
-  const apReference = getQaApReference(d);
-  if (apReference) tabList.push(["ap_reference", "AP References"]);
+  // Return any stale reference-tab session to the main campaign.
+  if (state.activeTab === "ap_reference") state.activeTab = "main";
 
   let bodyHtml = "";
-  if (state.activeTab === "ap_reference" && apReference) {
-    bodyHtml = renderQaApReference(apReference);
-  } else if (state.activeTab === "main") {
+  if (state.activeTab === "main") {
     const quests = (d.quests_or_clocks || []).filter((q) => q.scope !== "world");
     const logs = d.session_logs || [];
     const saves = d.save_logs || [];
@@ -5826,7 +5760,6 @@ function renderDashboard() {
       ).join("")}
     </div>
     ${state.activeTab === "main" ? renderPendingArtQueue(d, c, ws) : ""}
-    ${renderQaApReferenceLink(d, state.activeTab)}
     ${bodyHtml}
   `;
 }
