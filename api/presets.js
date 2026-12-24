@@ -36,7 +36,7 @@ export default async function (req, res) {
   return res.json({
     preset_worlds: worlds,
     preset_stat_methods: statMethods,
-    preset_adventure_paths: adventurePaths,
+    preset_adventure_paths: adventurePaths.map(ap=>({...ap,cover_image_url:"/adventure-covers/"+encodeURIComponent(ap.ap_key)+".webp"})),
     preset_species: species,
     preset_classes: classesList,
     preset_subclasses: subclasses,

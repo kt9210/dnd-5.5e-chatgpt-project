@@ -1,4 +1,5 @@
 import { db } from "hatchable";
+import { playerWorldState } from "lib/ap-discovery.js";
 
 export const access = "public";
 export const methods = ["PATCH", "PUT"];
@@ -196,5 +197,5 @@ export default async function (req, res) {
     }
   }
 
-  return res.json({ world_state: updatedWorld });
+  return res.json({ world_state: playerWorldState(updatedWorld) });
 }

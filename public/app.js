@@ -447,6 +447,14 @@ function renderArtThumb(url, label, kind = "world", sizeClass = "", imageKey = "
   return `<div class="art-thumb ${sizeClass}">${svg}</div>`;
 }
 
+function renderApCoverArt(ap, variant = "card") {
+  const key=String(ap?.ap_key||"").replace(/[^a-z0-9_-]/gi,"");
+  const image=key?"/adventure-covers/"+key+".webp":resolveWorldArtPath(ap?.world_key||ap?.world_name||"homebrew");
+  const fallback=resolveWorldArtPath(ap?.world_key||ap?.world_name||"homebrew");
+  const title=ap?.ap_title||"Open World / Sandbox";
+  return `<span class="ap-cover ap-cover--${esc(variant)}"><img src="${esc(image)}" alt="${esc(title)} — original adventure illustration" ${variant==="hero"?'loading="eager"':'loading="lazy"'} decoding="async" onerror="this.onerror=null;this.src=${esc(JSON.stringify(fallback))};" /></span>`;
+}
+
 function renderWorldHeroArt(worldName, label) {
   const pal = getThemePalette(`world ${worldName}`);
   const safeLabel = esc(label || worldName || "Setting");
@@ -1448,13 +1456,9 @@ function renderNewCampaignPanel() {
       <label>Adventure Paths in This World (Click a card to select it)</label>
       <div class="visual-card-grid">
         <button type="button" class="visual-card ${!d.adventurePathKey ? "selected" : ""}" onclick="onNewApChange('')">
-          <div class="visual-card-head">
-            ${renderArtThumb("", "Sandbox", "world", "sm")}
-            <div>
-              <div class="visual-card-title">None (Open World / Sandbox)</div>
-              <div class="visual-card-sub">Freeform exploration driven by DM hooks.</div>
-            </div>
-          </div>
+          ${renderApCoverArt({ap_key:"sandbox",ap_title:"Open World / Sandbox",world_key:"homebrew"})}
+          <div class="visual-card-title">None (Open World / Sandbox)</div>
+          <div class="visual-card-sub">Freeform exploration driven by DM hooks.</div>
           <div class="visual-card-meta"><span class="badge ok">Sandbox</span></div>
         </button>
         ${aps.map((ap) => {
@@ -1462,10 +1466,8 @@ function renderNewCampaignPanel() {
           const tags = Array.isArray(ap.theme_tags_json) ? ap.theme_tags_json : [];
           return `
             <button type="button" class="visual-card ${isPicked ? "selected" : ""}" onclick="onNewApChange('${esc(ap.ap_key)}')">
-              <div class="visual-card-head">
-                ${renderArtThumb("", ap.ap_title, "ap", "sm")}
-                <div class="visual-card-title">${esc(ap.ap_title)}</div>
-              </div>
+              ${renderApCoverArt(ap)}
+              <div class="visual-card-title">${esc(ap.ap_title)}</div>
               <div class="visual-card-sub">${esc(ap.summary || "")}</div>
               <div class="visual-card-meta">
                 ${ap.is_legacy_upscaled ? `<span class="badge warn">5.5e Upscaled</span>` : `<span class="badge ok">5.5e Ready</span>`}
@@ -1513,8 +1515,8 @@ function renderNewCampaignPanel() {
                 return `
                   <div style="padding:10px 12px; border-radius:10px; background:rgba(255,255,255,0.03); border:1px solid rgba(212,175,55,0.18);">
                     <div class="row" style="justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                      <button type="button" class="link-btn" style="font-weight:700; text-align:left;" onclick="event.stopPropagation(); openApReader('${esc(ap.ap_key)}');">
-                        ${esc(ap.ap_title)} →
+                      <button type="button" class="link-btn ap-list-link" onclick="event.stopPropagation(); openApReader('${esc(ap.ap_key)}');">
+                        ${renderApCoverArt(ap,"compact")}<span>${esc(ap.ap_title)} →</span>
                       </button>
                       <div class="row" style="gap:6px;">
                         ${lvlText ? `<span class="badge info">${esc(lvlText)}</span>` : ""}
@@ -2547,10 +2549,8 @@ function renderSetup() {
 
         <div class="visual-card-grid" style="margin-bottom:12px;">
           <button type="button" class="visual-card ${!f.adventurePathKey ? "selected" : ""}" onclick="state.setupForm.adventurePathKey=''; state.setupForm.hookMode='random_hook'; render();">
-            <div class="visual-card-head">
-              ${renderArtThumb("", "Sandbox", "world", "sm")}
-              <div class="visual-card-title">None (Sandbox)</div>
-            </div>
+            ${renderApCoverArt({ap_key:"sandbox",ap_title:"Open World / Sandbox",world_key:"homebrew"})}
+            <div class="visual-card-title">None (Sandbox)</div>
             <div class="visual-card-sub">Open-world hooks with no fixed Adventure Path rail.</div>
             <div class="visual-card-meta"><span class="badge ok">Sandbox</span></div>
           </button>
@@ -2560,10 +2560,8 @@ function renderSetup() {
             const lvlText = ap.level_range || (ap.min_level && ap.max_level ? `Lv ${ap.min_level}–${ap.max_level}` : "");
             return `
               <button type="button" class="visual-card ${isPicked ? "selected" : ""}" onclick="state.setupForm.adventurePathKey='${esc(ap.ap_key)}'; state.setupForm.hookMode='ap_hook'; render();">
-                <div class="visual-card-head">
-                  ${renderArtThumb("", ap.ap_title, "ap", "sm")}
-                  <div class="visual-card-title">${esc(ap.ap_title)}</div>
-                </div>
+                ${renderApCoverArt(ap)}
+                <div class="visual-card-title">${esc(ap.ap_title)}</div>
                 <div class="visual-card-sub">${esc(ap.summary || "")}</div>
                 <div class="visual-card-meta">
                   ${lvlText ? `<span class="badge info">${esc(lvlText)}</span>` : ""}
@@ -3540,96 +3538,67 @@ function clearNpcDirectoryFilters() {
 
 
 function getQaApReference(detail) {
-  const rules = detail?.world_state?.house_rules_json || {};
-  const ref = rules.qa_ap_reference_index;
-  const status = detail?.campaign?.status;
-  if (rules.qa_test !== true || !["completed", "archived"].includes(status) || ref?.visible_in_completed_qa !== true || !Array.isArray(ref.entries)) return null;
-  return ref;
+  const ref=detail?.ap_reference;
+  return ref && Array.isArray(ref.entries) ? ref : null;
 }
 
 function filterQaApReferences() {
-  const search = (document.getElementById("qa-ap-search")?.value || "").trim().toLowerCase();
-  const category = document.getElementById("qa-ap-category")?.value || "all";
-  const chapter = document.getElementById("qa-ap-chapter")?.value || "all";
-  let shown = 0;
-  document.querySelectorAll("[data-ap-ref-row]").forEach(row => {
-    const categoryMatches = category === "all" || (category === "opponent" ? row.dataset.apRefRole === "potential_opponent" : row.dataset.apRefCategory === category);
-    const chapterMatches = chapter === "all" || (row.dataset.apRefChapters || "").split(" ").includes(chapter);
-    const visible = categoryMatches && chapterMatches && (!search || row.dataset.apRefSearch.includes(search));
-    row.hidden = !visible;
-    if (visible) shown++;
+  const search=(document.getElementById("qa-ap-search")?.value||"").trim().toLowerCase();
+  const category=document.getElementById("qa-ap-category")?.value||"all";
+  let shown=0;
+  document.querySelectorAll("[data-ap-ref-row]").forEach(row=>{
+    const visible=(category==="all"||row.dataset.apRefCategory===category)&&(!search||row.dataset.apRefSearch.includes(search));
+    row.hidden=!visible;if(visible)shown++;
   });
-  document.querySelectorAll("[data-ap-ref-group]").forEach(group => {
-    const any = !!group.querySelector("[data-ap-ref-row]:not([hidden])");
-    group.hidden = !any;
-    if (any && (search || category !== 'all' || chapter !== 'all')) group.open = true;
+  document.querySelectorAll("[data-ap-ref-group]").forEach(group=>{
+    const any=!!group.querySelector("[data-ap-ref-row]:not([hidden])");
+    group.hidden=!any;
+    if(any&&(search||category!=="all"))group.open=true;
   });
-  const count = document.getElementById("qa-ap-count");
-  if (count) count.textContent = shown + " reference entries shown";
+  const count=document.getElementById("qa-ap-count");
+  if(count)count.textContent=shown+" known "+(shown===1?"reference":"references");
 }
-
-function qaApChapterTokens(chapter) {
-  const value = String(chapter || "").trim();
-  const parts = value.split(/\s*[,;]\s*/);
-  const tokens = new Set();
-  for (const part of parts) {
-    if (/^Appendix [AB]$/i.test(part)) { tokens.add(part.toLowerCase().replace(" ", "-")); continue; }
-    const range = part.match(/^(\d+)\s*[–—-]\s*(\d+)$/);
-    if (range) {
-      for (let i = Math.max(1, Number(range[1])); i <= Math.min(8, Number(range[2])); i++) tokens.add(String(i));
-    } else if (/^[1-8]$/.test(part)) tokens.add(part);
-  }
-  return Array.from(tokens).join(" ");
-}
-
 function renderQaApReference(ref) {
-  const categories = [["npc", "Named NPCs & notable opposition"], ["location", "Locations"], ["faction", "Factions & groups"], ["creature", "Creature references"], ["artifact", "Artifacts & phenomena"], ["quest", "Optional quests & leads"]];
-  const opponentCount = ref.entries.filter(e => e.role_group === "potential_opponent").length;
-  const fileCheckedCount = ref.entries.filter(e => e.source_type === "uploaded_reference").length;
-  const chapterOptions = Array.from({length:8}, (_, i) => `<option value="${i+1}">Chapter ${i+1}</option>`).join("") + '<option value="appendix-a">Appendix A</option><option value="appendix-b">Appendix B</option>';
-  const groups = categories.map(([key, label]) => {
-    const entries = ref.entries.filter(e => e.category === key);
-    if (!entries.length) return "";
-    return `<details open data-ap-ref-group class="card" style="margin-top:12px">
+  const categories=[["npc","Introduced NPCs"],["location","Known locations"],["faction","Known factions & groups"],["creature","Encountered creatures"],["artifact","Discovered artifacts & items"],["quest","Known quests & leads"]];
+  const discovered=categories.filter(([key])=>ref.entries.some(e=>e.category===key));
+  const groups=discovered.map(([key,label])=>{
+    const entries=ref.entries.filter(e=>e.category===key);
+    return `<details data-ap-ref-group class="card" style="margin-top:12px">
       <summary style="cursor:pointer;font-weight:600">${esc(label)} (${entries.length})</summary>
-      <div style="margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
-        ${entries.map(e => `<article data-ap-ref-row data-ap-ref-category="${esc(key)}" data-ap-ref-role="${esc(e.role_group || "")}" data-ap-ref-chapters="${esc(qaApChapterTokens(e.chapter))}" data-ap-ref-search="${esc([e.name, ...(Array.isArray(e.aliases) ? e.aliases : []), e.context, e.chapter, e.role_group === "potential_opponent" ? "enemy opponent" : ""].join(" ").toLowerCase())}" style="border:1px solid var(--border, #555);border-radius:8px;padding:12px">
+      <div style="margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px">
+        ${entries.map(e=>`<article data-ap-ref-row data-ap-ref-category="${esc(key)}" data-ap-ref-search="${esc([e.name,e.context,e.status].join(" ").toLowerCase())}" style="border:1px solid var(--border,#555);border-radius:8px;padding:12px">
           <strong>${esc(e.name)}</strong>
-          <p class="tile-sub" style="margin:4px 0">${esc(String(e.chapter).startsWith("Appendix") ? e.chapter : "Chapter " + e.chapter)} · ${e.role_group === "potential_opponent" ? "Potential opposition" : "Reference only"}${e.source_type === "uploaded_reference" ? (e.source_match === "contextual_name" ? " · Context checked" : " · Name checked") : e.source_type === "secondary" ? " · Secondary source" : ""}</p>
-          <p style="margin:6px 0 0">${esc(e.context)}</p>
+          <p class="tile-sub" style="margin:4px 0">${esc(e.status||"Known")}</p>
+          <p style="margin:6px 0 0;white-space:pre-line">${esc(e.context||"")}</p>
         </article>`).join("")}
       </div>
     </details>`;
   }).join("");
-  const sources = (ref.sources || []).filter(s => typeof s.url === "string" && /^(https:\/\/)(www\.dndbeyond\.com|media\.dndbeyond\.com|merricb\.com|www\.youtube\.com)\//.test(s.url));
   return `<section class="card">
     <h2 style="margin-top:0">AP References — ${esc(ref.title)}</h2>
-    <p>Published-adventure reference index for this completed QA campaign. Spoilers ahead. These entries have not been verified as encounters, discoveries or loot in the saved playthrough.</p>
-    <p class="tile-sub">${fileCheckedCount ? `${fileCheckedCount} references cross-checked against the supplied adventure file. ` : "Public reference cross-check. "}${opponentCount ? `${opponentCount} NPCs tagged as potential opposition. ` : ""}Reference-only names and labels, not a complete module transcription. They do not require artwork or change character history.</p>
-    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end">
-      <label style="flex:1;min-width:180px">Search names or roles<input id="qa-ap-search" type="search" placeholder="Mind flayer, Qunbraxel, Illithinoch…" oninput="filterQaApReferences()" style="width:100%"></label>
-      <label style="min-width:180px">Category<select id="qa-ap-category" onchange="filterQaApReferences()" style="width:100%"><option value="all">All categories</option>${opponentCount ? `<option value="opponent">Potential enemy NPCs (${opponentCount})</option>` : ""}${categories.map(([key,label]) => `<option value="${key}">${esc(label)}</option>`).join("")}</select></label>
-      <label style="min-width:155px">Chapter<select id="qa-ap-chapter" onchange="filterQaApReferences()" style="width:100%"><option value="all">All chapters</option>${chapterOptions}</select></label>
-    </div>
-    <p id="qa-ap-count" aria-live="polite" class="tile-sub">${ref.entries.length} reference entries shown</p>
-    ${groups}
-    ${sources.length ? `<p class="tile-sub">Sources: ${sources.map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.label)}</a>`).join(" · ")}</p>` : ""}
+    <p>Discoveries from your adventure. New references become visible as your character learns about people, places, creatures, items and quests.</p>
+    ${ref.unavailable ? '<p class="tile-sub">The discovery journal is temporarily unavailable. No unrevealed references have been displayed.</p>' : !ref.entries.length ? '<div class="card" style="text-align:center;margin-top:14px;padding:24px"><h3>No discoveries yet</h3><p class="tile-sub">Your adventure journal will grow as you explore. Nothing is revealed ahead of play.</p></div>' : `
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end">
+        <label style="flex:1;min-width:180px">Search discoveries<input id="qa-ap-search" type="search" placeholder="Search known names…" oninput="filterQaApReferences()" style="width:100%"></label>
+        <label style="min-width:180px">Category<select id="qa-ap-category" onchange="filterQaApReferences()" style="width:100%"><option value="all">All categories</option>${discovered.map(([key,label])=>`<option value="${key}">${esc(label)}</option>`).join("")}</select></label>
+      </div>
+      <p id="qa-ap-count" aria-live="polite" class="tile-sub">${ref.entries.length} known ${ref.entries.length===1?"reference":"references"}</p>
+      ${groups}
+    `}
   </section>`;
 }
-
-function renderQaApReferenceLink(detail, tab) {
-  const ref = getQaApReference(detail);
-  const kinds = {npcs:["npc","creature"], locations:["location"], factions:["faction"], quests:["quest"], main:["npc","location","faction","creature","artifact","quest"]}[tab];
-  if (!ref || !kinds) return "";
-  const entries = ref.entries.filter(e => kinds.includes(e.category));
-  if (!entries.length) return "";
-  return `<section class="card" style="margin:0 0 12px">
-    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
-      <div><strong>AP-only references (${entries.length})</strong><p class="tile-sub" style="margin:4px 0 0">Published reference labels, separate from recorded discoveries. Contains spoilers.</p></div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px"><button onclick="state.activeTab='ap_reference'; render();">View AP References</button>${tab === "npcs" && entries.some(e => e.role_group === "potential_opponent") ? `<button onclick="state.activeTab='ap_reference'; render(); document.getElementById('qa-ap-category').value='opponent'; filterQaApReferences();">View potential enemy NPCs</button>` : ""}</div>
-    </div>
-    ${tab !== "main" ? `<details style="margin-top:8px"><summary style="cursor:pointer">Show reference entries</summary><ul>${entries.map(e => `<li><strong>${esc(e.name)}</strong> — ${esc(e.context)}</li>`).join("")}</ul></details>` : ""}
-  </section>`;
+function renderQaApReferenceLink(detail,tab){
+ const ref=getQaApReference(detail);
+ const kinds={npcs:["npc","creature"],locations:["location"],factions:["faction"],quests:["quest"],character:["artifact"],main:["npc","location","faction","creature","artifact","quest"]}[tab];
+ if(!ref||!kinds)return "";
+ const entries=ref.entries.filter(e=>kinds.includes(e.category));
+ if(!entries.length)return "";
+ return `<section class="card" style="margin:0 0 12px">
+   <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
+     <div><strong>Known AP references (${entries.length})</strong><p class="tile-sub" style="margin:4px 0 0">Only discoveries from your campaign are shown.</p></div>
+     <button onclick="state.activeTab='ap_reference'; render();">View AP References</button>
+   </div>
+ </section>`;
 }
 
 function renderDashboard() {
@@ -6368,8 +6337,8 @@ function renderWorldReaderOverlay() {
               return `
                 <div style="padding:10px 12px; border-radius:10px; background:rgba(255,255,255,0.03); border:1px solid rgba(212,175,55,0.18);">
                   <div class="row" style="justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <button type="button" class="link-btn" style="font-weight:700; text-align:left;" onclick="event.stopPropagation(); closeWorldReader(); openApReader('${esc(ap.ap_key)}', '${esc(state.worldDetailKey)}', '${esc(title)}');">
-                      ${esc(ap.ap_title)} →
+                    <button type="button" class="link-btn ap-list-link" onclick="event.stopPropagation(); closeWorldReader(); openApReader('${esc(ap.ap_key)}', '${esc(state.worldDetailKey)}', '${esc(title)}');">
+                      ${renderApCoverArt(ap,"compact")}<span>${esc(ap.ap_title)} →</span>
                     </button>
                     <div class="row" style="gap:6px;">
                       ${lvlText ? `<span class="badge info">${esc(lvlText)}</span>` : ""}
@@ -6611,7 +6580,7 @@ function renderApReaderOverlay() {
   return `
     <div style="position:fixed; inset:0; z-index:999; background:rgba(7,9,14,0.82); backdrop-filter:blur(6px); overflow-y:auto; padding:24px 16px;" onclick="closeApReader();">
       <div class="card" style="max-width:760px; margin:24px auto; padding:0; overflow:hidden; border-left:4px solid var(--accent); background:linear-gradient(180deg, rgba(26,30,41,0.99), rgba(13,16,23,1)); box-shadow:0 24px 60px rgba(0,0,0,0.65);" onclick="event.stopPropagation();">
-        ${renderWorldHeroArt(ap.world_key || ap.ap_title, ap.ap_title)}
+        ${renderApCoverArt(ap,"hero")}
         <div style="padding:22px 24px;">
           <div class="row" style="justify-content:space-between; align-items:flex-start; gap:12px;">
             <div>

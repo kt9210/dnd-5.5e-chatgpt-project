@@ -1,4 +1,5 @@
 import { db, storage } from "hatchable";
+import { getKnownApReference, playerWorldState } from "lib/ap-discovery.js";
 
 export const access = "public";
 export const methods = ["GET", "PATCH", "PUT", "DELETE"];
@@ -104,9 +105,17 @@ export default async function (req, res) {
       hydrateEntityImages(shopRes.rows)
     ]);
 
+    let apReference=null;
+    try {
+      apReference=await getKnownApReference(campRows[0],worldState,{npcs,locations,inventory:invRes.rows,quests:questRes.rows});
+    } catch(err) {
+      console.error("AP discovery lookup failed",String(err));
+      if(campRows[0].adventure_path_key)apReference={title:campRows[0].adventure_path_title||"Adventure Path",entries:[],unavailable:true};
+    }
     return res.json({
       campaign: campRows[0],
-      world_state: worldState,
+      world_state: playerWorldState(worldState),
+      ap_reference: apReference,
       character,
       npcs,
       inventory_items: invRes.rows,
