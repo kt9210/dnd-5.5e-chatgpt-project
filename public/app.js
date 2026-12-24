@@ -3948,6 +3948,33 @@ function renderDashboard() {
       </div>
 
       ${(() => {
+        // Display authoritative saved resource counters; never mutate them from this card.
+        const labels = { favored_enemy: "Hunter’s Mark — free casts", tireless: "Tireless", natures_veil: "Nature’s Veil", forest_gnome_speak_with_animals: "Speak with Animals — Forest Gnome", magic_initiate_goodberry: "Goodberry — Magic Initiate" };
+        const counters = Object.entries(res || {}).filter(([key,v]) => v && typeof v === "object" && !Array.isArray(v) && Number.isFinite(Number(v.max)) && Number(v.max) > 0 && Number.isFinite(Number(v.remaining))).map(([key,v]) => ({ label: labels[key] || key.replace(/_/g, " ").replace(/\b\w/g,c=>c.toUpperCase()), max:Number(v.max), remaining:Number(v.remaining) }));
+        const features = [
+          [res.relentless_hunter === true,"Relentless Hunter","Damage cannot break concentration on Hunter’s Mark."],
+          [res.superior_hunters_prey === true,"Superior Hunter’s Prey","Once per turn, apply the mark’s extra damage to a second visible creature within 30 ft of the marked target."],
+          [res.superior_hunters_defense === true,"Superior Hunter’s Defense","Reaction: resist the triggering damage and that damage type until the current turn ends."],
+          [res.roving === true,"Roving","Climb and swim speeds equal walking speed while not wearing heavy armor."],
+          [typeof res.hunter_feature === "string",res.hunter_feature,"Hunter’s Prey choice"],
+          [typeof res.defensive_tactics === "string",res.defensive_tactics,"Defensive Tactics choice"]
+        ].filter(row=>row[0]);
+        const expertise = Array.isArray(res.expertise) ? res.expertise.filter(Boolean) : [];
+        if (!counters.length && !features.length && !expertise.length) return "";
+        return `
+          <div class="card" style="padding:12px 14px;">
+            <h3 style="margin:0 0 10px; font-size:0.95rem;">Class Resources &amp; Features</h3>
+            ${counters.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;">
+              ${counters.map(v=>`<div style="padding:8px 10px;border:1px solid rgba(125,211,252,.22);border-radius:8px;background:rgba(15,23,42,.55);">
+                <div class="row" style="justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;"><strong style="font-size:.82rem;">${esc(v.label)}</strong><span class="badge">${esc(v.remaining)}/${esc(v.max)}</span></div>
+                <div style="height:5px;border-radius:5px;margin-top:8px;background:rgba(148,163,184,.2);overflow:hidden;"><div style="height:100%;width:${Math.max(0,Math.min(100,100*v.remaining/v.max))}%;background:#38bdf8;"></div></div>
+              </div>`).join("")}</div>` : ""}
+            ${expertise.length ? `<div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap;"><strong style="font-size:.82rem;">Expertise</strong>${expertise.map(n=>`<span class="badge">${esc(n)}</span>`).join("")}</div>` : ""}
+            ${features.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:8px;margin-top:10px;">${features.map(row=>`<div style="padding:8px 10px;border:1px solid rgba(148,163,184,.2);border-radius:8px;"><strong style="font-size:.82rem;">${esc(row[1])}</strong><div class="tile-sub" style="margin-top:4px;line-height:1.4;">${esc(row[2])}</div></div>`).join("")}</div>` : ""}
+          </div>`;
+      })()}
+
+      ${(() => {
         const equippedItems = invItems.filter((it) => Boolean(it.is_equipped));
         const attunedCount = equippedItems.filter((it) => Boolean(it.is_attuned)).length;
         const equippedCardHtml = `
