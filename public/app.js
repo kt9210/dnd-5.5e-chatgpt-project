@@ -3692,8 +3692,9 @@ function renderDashboard() {
               const hdMaxMain = Number(ch.hit_dice_json?.d10_max ?? ch.hit_dice_json?.max ?? ch.level ?? 1);
               const hdRemMain = Number(ch.hit_dice_json?.d10_remaining ?? ch.hit_dice_json?.remaining ?? hdMaxMain);
               const attunedMain = invItems.filter((it) => Boolean(it.is_attuned)).length;
-              const passivePercMain = 10 + wisModMain + (Array.isArray(resMain.skill_proficiencies) && resMain.skill_proficiencies.some((s) => /perception/i.test(s)) ? profMain : 0);
-              const passiveInvMain = 10 + intModMain + (Array.isArray(resMain.skill_proficiencies) && resMain.skill_proficiencies.some((s) => /investigation/i.test(s)) ? profMain : 0);
+              const skillProfMain = skill => (Array.isArray(resMain.expertise) && resMain.expertise.some(s => String(s).trim().toLowerCase() === skill)) ? 2 * profMain : (Array.isArray(resMain.skill_proficiencies) && resMain.skill_proficiencies.some(s => String(s).trim().toLowerCase() === skill)) ? profMain : 0;
+              const passivePercMain = 10 + wisModMain + skillProfMain("perception");
+              const passiveInvMain = 10 + intModMain + skillProfMain("investigation");
               const spellDcMain = 8 + profMain + Math.floor((spellcastingScore(ch, resMain) - 10) / 2);
               return `
                 <div class="row" style="gap:6px; flex-wrap:wrap; margin-top:8px;">
@@ -3904,8 +3905,9 @@ function renderDashboard() {
               const hdMax = Number(ch.hit_dice_json?.d10_max ?? ch.hit_dice_json?.max ?? ch.level ?? 1);
               const hdRem = Number(ch.hit_dice_json?.d10_remaining ?? ch.hit_dice_json?.remaining ?? hdMax);
               const attunedCount = invItems.filter((it) => Boolean(it.is_attuned)).length;
-              const passivePerc = 10 + wisMod + (Array.isArray(res.skill_proficiencies) && res.skill_proficiencies.some((s) => /perception/i.test(s)) ? prof : 0);
-              const passiveInv = 10 + intMod + (Array.isArray(res.skill_proficiencies) && res.skill_proficiencies.some((s) => /investigation/i.test(s)) ? prof : 0);
+              const skillProf = skill => (Array.isArray(res.expertise) && res.expertise.some(s => String(s).trim().toLowerCase() === skill)) ? 2 * prof : (Array.isArray(res.skill_proficiencies) && res.skill_proficiencies.some(s => String(s).trim().toLowerCase() === skill)) ? prof : 0;
+              const passivePerc = 10 + wisMod + skillProf("perception");
+              const passiveInv = 10 + intMod + skillProf("investigation");
               const spellDc = 8 + prof + Math.floor((spellcastingScore(ch, res) - 10) / 2);
               return `
                 <div class="row" style="gap:8px; flex-wrap:wrap; margin-top:8px;">
