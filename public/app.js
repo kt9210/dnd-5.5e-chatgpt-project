@@ -4987,6 +4987,10 @@ function renderDashboard() {
                     <div class="npc-name">${esc(npc.name)}</div>
                     <span class="badge" style="border:1px solid ${tStyle.border}; background:${tStyle.bg}; color:${tStyle.text};">Trust: ${esc(tStyle.label)}</span>
                   </div>
+                  ${npc.role_or_title ? `<div class="npc-role-subtitle">${esc(npc.role_or_title)}</div>` : ""}
+                  ${renderNpcStatus(npc)}
+                  ${directoryRow.locationKey !== "unknown" ? `<div class="tile-sub" style="margin-top:4px; overflow-wrap:anywhere;"><strong style="color:var(--text);">Location:</strong> ${esc(directoryRow.locationName)}</div>` : ""}
+                  ${renderNpcKnownFactions(directoryRow)}
                 </div>
                 ${renderTrustBar(npc.trust_score, npc.relationship_status)}
               </div>
