@@ -3952,6 +3952,10 @@ function renderDashboard() {
         const labels = { favored_enemy: "Hunter’s Mark — free casts", tireless: "Tireless", natures_veil: "Nature’s Veil", forest_gnome_speak_with_animals: "Speak with Animals — Forest Gnome", magic_initiate_goodberry: "Goodberry — Magic Initiate" };
         const counters = Object.entries(res || {}).filter(([key,v]) => v && typeof v === "object" && !Array.isArray(v) && Number.isFinite(Number(v.max)) && Number(v.max) > 0 && Number.isFinite(Number(v.remaining))).map(([key,v]) => ({ label: labels[key] || key.replace(/_/g, " ").replace(/\b\w/g,c=>c.toUpperCase()), max:Number(v.max), remaining:Number(v.remaining) }));
         const features = [
+          [res.foe_slayer === true,"Foe Slayer","Hunter’s Mark uses a d10 instead of a d6 for its extra damage."],
+          [res.blink_steps === true,res.epic_boon || "Boon of Dimensional Travel","After taking the Attack or Magic action, teleport up to 30 ft to a visible unoccupied space."],
+          [res.feral_senses === true,"Feral Senses",`Blindsight ${Number(res.blindsight_ft) || 30} ft.`],
+          [res.precise_hunter === true,"Precise Hunter","Advantage on attack rolls against the creature marked by Hunter’s Mark."],
           [res.relentless_hunter === true,"Relentless Hunter","Damage cannot break concentration on Hunter’s Mark."],
           [res.superior_hunters_prey === true,"Superior Hunter’s Prey","Once per turn, apply the mark’s extra damage to a second visible creature within 30 ft of the marked target."],
           [res.superior_hunters_defense === true,"Superior Hunter’s Defense","Reaction: resist the triggering damage and that damage type until the current turn ends."],
@@ -4293,7 +4297,7 @@ function renderDashboard() {
           const inBook = spellbookKeys.has(key);
           const levelLabel = levelNum === null ? "Level unverified" : (isCantrip ? "Cantrip" : `Level ${levelNum}`);
           const schoolLabel = meta?.school || (presetHit?.tag_label ? String(presetHit.tag_label).split("·")[0].trim() : "School unverified");
-          const summary = meta?.summary || presetHit?.summary || "No verified spell description in the current catalog; consult the DM or rules reference.";
+          const summary = key === "hunter\'s mark" && res.foe_slayer === true ? "Bonus action; concentrate on a marked creature and deal an additional 1d10 Force damage when you hit it with an attack roll (Foe Slayer)." : (meta?.summary || presetHit?.summary || "No verified spell description in the current catalog; consult the DM or rules reference.");
           let hasSlotsRemaining = true;
           if (Number.isInteger(levelNum) && levelNum >= 1 && slotsByLevel.size) {
             hasSlotsRemaining = Array.from(slotsByLevel.entries()).some(([l,s]) => l >= levelNum && s.cur > 0);
