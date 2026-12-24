@@ -3354,6 +3354,25 @@ function renderNpcStatus(npc) {
   return '<div class="tile-sub npc-status-descriptor" style="margin-top:4px; overflow-wrap:anywhere;"><strong style="color:var(--text);">Status:</strong> ' + esc(npcStatusDescriptor(npc)) + '</div>';
 }
 
+// Shared NPC trust scale: a continuous gradient and a single position marker.
+function renderNpcTrustScale(position, scoreText, label, textColor = "var(--text)") {
+  const pos = Number.isFinite(Number(position)) ? Math.max(0, Math.min(100, Number(position))) : 50;
+  const value = (pos / 10) - 5;
+  const current = String(label || "Neutral") + " (" + String(scoreText) + ")";
+  return `
+    <div style="display:flex; flex-direction:column; gap:6px; width:100%; min-width:0;">
+      <div role="meter" aria-label="NPC trust" aria-valuemin="-5" aria-valuemax="5" aria-valuenow="${value}" aria-valuetext="${esc(current)}" style="position:relative; height:10px; margin-top:3px; border-radius:999px; background:linear-gradient(90deg,#dc2626 0%,#f97316 25%,#eab308 50%,#4ade80 78%,#059669 100%);">
+        <span aria-hidden="true" style="position:absolute; top:50%; left:clamp(6px, ${pos}%, calc(100% - 6px)); transform:translate(-50%,-50%); width:13px; height:13px; border-radius:50%; background:#f8fafc; border:2px solid #202938; box-shadow:0 1px 4px rgba(0,0,0,.65);"></span>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:baseline; gap:5px; font-size:10px; line-height:1.25; color:var(--muted);">
+        <span>-5 Nemesis</span>
+        <span style="color:${textColor}; font-weight:700; text-align:center; overflow-wrap:anywhere;">${esc(current)}</span>
+        <span style="text-align:right;">+5 Devoted</span>
+      </div>
+    </div>
+  `;
+}
+
 function npcDirectoryCategories() {
   return [
     ["all", "All NPCs"], ["companions", "Companions"], ["allies", "Allies"],
@@ -4946,30 +4965,9 @@ function renderDashboard() {
     };
     const renderTrustBar = (scoreRaw, statusRaw) => {
       const tStyle = getTrustStyle(scoreRaw, statusRaw);
-      const { score, pos, color, label } = tStyle;
-      const ticks = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5];
-      const barGradient = "linear-gradient(90deg, #dc2626 0%, #f97316 25%, #eab308 50%, #4ade80 78%, #059669 100%)";
-      return `
-        <div style="display:flex; flex-direction:column; gap:4px; width:min(360px, 100%); flex:0 1 360px;">
-          <div style="position:relative; height:9px; border-radius:999px; background:rgba(148,163,184,0.22); overflow:hidden;">
-            <div style="position:absolute; left:0; top:0; bottom:0; width:${Math.max(6, pos)}%; background:${barGradient}; background-size:${pos > 0 ? (10000 / Math.max(6, pos)) : 100}% 100%; border-radius:999px; box-shadow:0 0 8px ${color}44;"></div>
-          </div>
-          <div style="display:grid; grid-template-columns:repeat(11, minmax(0, 1fr)); gap:2px; align-items:center;">
-            ${ticks.map((t) => {
-              const tMeta = trustTickMeta[t] || trustTickMeta[0];
-              const active = t === score;
-              const passed = t !== 0 && ((score > 0 && t > 0 && t <= score) || (score < 0 && t < 0 && t >= score));
-              const tickColor = active ? tMeta.color : (t === 0 ? `${tMeta.color}b3` : (passed ? `${tMeta.color}99` : "rgba(148,163,184,0.26)"));
-              return `<span title="${tMeta.label} (${t >= 0 ? `+${t}` : t})" style="height:${active || t === 0 ? "6px" : "4px"}; border-radius:999px; background:${tickColor}; display:block;"></span>`;
-            }).join("")}
-          </div>
-          <div style="display:flex; justify-content:space-between; font-size:10px; line-height:1.1; color:var(--muted);">
-            <span style="${score <= -3 ? "color:#fca5a5; font-weight:700;" : ""}">Nemesis</span>
-            <span style="color:${tStyle.text}; font-weight:700;">${esc(label)} (${esc(Number.isFinite(Number(scoreRaw)) && scoreRaw !== null && scoreRaw !== "" ? (Number(scoreRaw) >= 0 ? `+${Number(scoreRaw)}` : Number(scoreRaw)) : (score >= 0 ? `+${score}` : score))})</span>
-            <span style="${score >= 3 ? "color:#6ee7b7; font-weight:700;" : ""}">Devoted</span>
-          </div>
-        </div>
-      `;
+      const rawScore = Number.isFinite(Number(scoreRaw)) && scoreRaw !== null && scoreRaw !== undefined && scoreRaw !== "" ? Number(scoreRaw) : tStyle.score;
+      const scoreText = rawScore > 0 ? `+${rawScore}` : String(rawScore);
+      return `<div style="width:min(360px, 100%); flex:0 1 360px; min-width:0;">${renderNpcTrustScale(tStyle.pos, scoreText, tStyle.label, tStyle.text)}</div>`;
     };
     const cardsHtml = directory.rows.map((directoryRow) => {
       const npc = directoryRow.npc;
@@ -6671,7 +6669,6 @@ function renderEntityPopup() {
     const trustScore = Number(npc.trust_score ?? 0);
     const clampedTrust = Math.max(-5, Math.min(5, trustScore));
     const trustPct = ((clampedTrust + 5) / 10) * 100;
-    const trustColor = clampedTrust <= -3 ? "#ef4444" : (clampedTrust < 0 ? "#f97316" : (clampedTrust >= 3 ? "#22c55e" : (clampedTrust > 0 ? "#4ade80" : "#eab308")));
     const controlLabel = npc.control_type === "organic_npc" || !npc.control_type ? "Organic NPC" : String(npc.control_type).replace(/_/g, " ");
     return `
       <div style="position:fixed; inset:0; z-index:997; background:rgba(7,9,14,0.82); backdrop-filter:blur(6px); overflow-y:auto; padding:24px 16px;" onclick="${closeFn}">
@@ -6704,18 +6701,8 @@ function renderEntityPopup() {
           </div>
 
           <div style="margin-top:14px;">
-            <div class="row" style="justify-content:space-between; align-items:center; font-size:0.82rem;">
-              <span style="font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:0.08em; font-size:0.74rem;">Rapport &amp; Trust Meter</span>
-              <span><strong>${esc(trustScore >= 0 ? `+${trustScore}` : trustScore)}</strong> · ${esc(npc.relationship_status || "neutral")}</span>
-            </div>
-            <div style="position:relative; height:9px; border-radius:999px; background:rgba(148,163,184,0.22); overflow:hidden; margin-top:6px;">
-              <div style="position:absolute; left:0; top:0; bottom:0; width:${trustPct}%; background:${trustColor}; border-radius:999px;"></div>
-            </div>
-            <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--muted); margin-top:3px;">
-              <span>Wary</span>
-              <span>Neutral</span>
-              <span>Trusted</span>
-            </div>
+            <div style="margin-bottom:8px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:0.08em; font-size:0.74rem;">Rapport &amp; Trust Meter</div>
+            ${renderNpcTrustScale(trustPct, trustScore > 0 ? `+${trustScore}` : String(trustScore), npc.relationship_status || "Neutral")}
           </div>
 
           ${npc.notes ? `
