@@ -3470,9 +3470,10 @@ function npcDirectoryMatches(model, filters) {
   return { counts, visible };
 }
 
-function renderNpcDirectoryBadges(row) {
+function renderNpcDirectoryClassification(row) {
   const names = new Map(npcDirectoryCategories());
-  return `<div class="npc-category-tags" aria-label="Directory categories">${row.categories.map(key => `<span class="npc-directory-tag npc-tag-${esc(key)}">${esc(names.get(key) || key)}</span>`).join("")}</div>`;
+  const labels = row.categories.map(key => esc(names.get(key) || key));
+  return labels.length ? `<div class="npc-directory-classification"><strong>Categories:</strong> ${labels.join(" · ")}</div>` : "";
 }
 
 function renderNpcKnownFactions(row) {
@@ -4989,12 +4990,15 @@ function renderDashboard() {
             ${renderArtThumb(npc.image_url, npc.name, "pc", "", npc.image_key || "").replace("<img ", "<img loading=\"lazy\" decoding=\"async\" ")}
             <div style="min-width:0; flex:1;">
               <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-                <div style="font-weight:700;">${esc(npc.name)} ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""} <span class="badge" style="border:1px solid ${tStyle.border}; background:${tStyle.bg}; color:${tStyle.text};">Trust: ${esc(tStyle.label)}</span></div>
+                <div style="min-width:0; flex:1 1 180px;">
+                  <div class="npc-name">${esc(npc.name)}</div>
+                  ${npc.role_or_title ? `<div class="npc-role-subtitle">${esc(npc.role_or_title)}</div>` : ""}
+                </div>
                 ${renderTrustBar(npc.trust_score, npc.relationship_status)}
               </div>
               <div class="tile-sub" style="margin-top:3px;">${esc(npc.current_location_name || "Unknown")}</div>
               ${renderNpcStatus(npc)}
-              ${renderNpcDirectoryBadges(directoryRow)}
+              ${renderNpcDirectoryClassification(directoryRow)}
               ${renderNpcKnownFactions(directoryRow)}
               ${renderDescriptionPreview(blurb)}
             </div>
@@ -6684,13 +6688,9 @@ function renderEntityPopup() {
               
               <div>
                 <h3 style="margin:0;">${esc(npc.name)}</h3>
-                <div class="choice-tags" style="margin-top:6px;">
-                  ${npc.role_or_title ? `<span class="badge">${esc(npc.role_or_title)}</span>` : ""}
-                  <span class="badge">${esc(npc.relationship_status)}</span>
-                  <span class="badge">${esc(controlLabel)}</span>
-                </div>
+                ${npc.role_or_title ? `<div class="npc-role-subtitle">${esc(npc.role_or_title)}</div>` : ""}
                 ${renderNpcStatus(npc)}
-                ${directoryRow ? renderNpcDirectoryBadges(directoryRow) + renderNpcKnownFactions(directoryRow) : ""}
+                ${directoryRow ? renderNpcDirectoryClassification(directoryRow) + renderNpcKnownFactions(directoryRow) : ""}
               </div>
             </div>
             <div class="row" style="gap:8px; align-items:center;">
@@ -6706,6 +6706,8 @@ function renderEntityPopup() {
             <span><strong>Companion:</strong> ${npc.is_companion ? `Yes (${esc(npc.companion_status || "traveling")})` : "No"}</span>
             <span>·</span>
             <span><strong>Shops Owned:</strong> ${ownedShops.length}</span>
+            <span>·</span>
+            <span><strong>Control:</strong> ${esc(controlLabel)}</span>
           </div>
 
           <div style="margin-top:14px;">
