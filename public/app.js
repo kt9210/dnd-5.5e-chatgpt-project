@@ -3355,19 +3355,19 @@ function renderNpcStatus(npc) {
 }
 
 // Shared NPC trust scale: a continuous gradient and a single position marker.
-function renderNpcTrustScale(position, scoreText, label, textColor = "var(--text)") {
+function renderNpcTrustScale(position, label, textColor = "var(--text)") {
   const pos = Number.isFinite(Number(position)) ? Math.max(0, Math.min(100, Number(position))) : 50;
   const value = (pos / 10) - 5;
-  const current = String(label || "Neutral") + " (" + String(scoreText) + ")";
+  const current = String(label || "Neutral");
   return `
     <div style="display:flex; flex-direction:column; gap:6px; width:100%; min-width:0;">
       <div role="meter" aria-label="NPC trust" aria-valuemin="-5" aria-valuemax="5" aria-valuenow="${value}" aria-valuetext="${esc(current)}" style="position:relative; height:10px; margin-top:3px; border-radius:999px; background:linear-gradient(90deg,#dc2626 0%,#f97316 25%,#eab308 50%,#4ade80 78%,#059669 100%);">
         <span aria-hidden="true" style="position:absolute; top:50%; left:clamp(6px, ${pos}%, calc(100% - 6px)); transform:translate(-50%,-50%); width:13px; height:13px; border-radius:50%; background:#f8fafc; border:2px solid #202938; box-shadow:0 1px 4px rgba(0,0,0,.65);"></span>
       </div>
       <div style="display:flex; justify-content:space-between; align-items:baseline; gap:5px; font-size:10px; line-height:1.25; color:var(--muted);">
-        <span>-5 Nemesis</span>
+        <span>Nemesis</span>
         <span style="color:${textColor}; font-weight:700; text-align:center; overflow-wrap:anywhere;">${esc(current)}</span>
-        <span style="text-align:right;">+5 Devoted</span>
+        <span style="text-align:right;">Devoted</span>
       </div>
     </div>
   `;
@@ -3421,6 +3421,22 @@ function npcDirectoryCategoryKeys(npc, ownsShop, hasKnownFaction) {
   return keys.length ? keys : ["neutral"];
 }
 
+// Encounter records are retained in campaign history, but an unnamed, combat-only
+// placeholder is not a person the player needs to track in the NPC directory.
+function npcIsEncounterOnly(npc, ownsShop, hasKnownFaction) {
+  if (npc.is_companion === true || ownsShop || hasKnownFaction || Number(npc.trust_score) > 0) return false;
+  if (npcDirectoryText(npc.directory_status) === "incidental") return true;
+  const name = npcDirectoryText(npc.name);
+  const role = npcDirectoryText(npc.role_or_title);
+  const placeholder = /(?:^|\s)(?:enforcer|guard(?: captain)?|guardian|ward|scout|raider|attacker|opponent|combatant|bandit|soldier)$/.test(name);
+  const encounterRole = /\bencountered\b/.test(role) && /\b(enforcer|guard|guardian|ward|scout|raider|attacker|opponent|combatant|bandit|soldier)\b/.test(role);
+  if (!placeholder || !encounterRole) return false;
+  const evidence = [npc.notes, ...(Array.isArray(npc.learned_details_json) ? npc.learned_details_json : [])].join(" ").toLowerCase();
+  const anonymityRecorded = /\b(?:no personal name|personal name[^.!?]{0,140}(?:unknown|not (?:recorded|established|known))|individual identity[^.!?]{0,120}(?:unknown|not (?:recorded|established|known))|(?:do|did) not identify the individual|unnamed (?:guard|enforcer|scout|raider|opponent|attacker))\b/.test(evidence);
+  const animatedObstacle = /\b(?:animated stone guardian|animated ward|animated guardian|unidentified construct)\b/.test(role);
+  return anonymityRecorded || animatedObstacle;
+}
+
 function getNpcDirectoryModel(detail) {
   const d = detail || {};
   const cid = String(d.campaign?.campaign_id || "");
@@ -3450,7 +3466,7 @@ function getNpcDirectoryModel(detail) {
     }
   }
   const locationChoices = new Map();
-  const rows = npcs.map(npc => {
+  const rows = npcs.filter(npc => !npcIsEncounterOnly(npc, shopOwners.has(String(npc.id)), Boolean(npcFactions.get(String(npc.id))?.size))).map(npc => {
     const id = String(npc.id);
     const recorded = locations.get(String(npc.location_id || ""));
     const rawPlace = String(npc.current_location_name || recorded?.name || "").trim();
@@ -4965,9 +4981,7 @@ function renderDashboard() {
     };
     const renderTrustBar = (scoreRaw, statusRaw) => {
       const tStyle = getTrustStyle(scoreRaw, statusRaw);
-      const rawScore = Number.isFinite(Number(scoreRaw)) && scoreRaw !== null && scoreRaw !== undefined && scoreRaw !== "" ? Number(scoreRaw) : tStyle.score;
-      const scoreText = rawScore > 0 ? `+${rawScore}` : String(rawScore);
-      return `<div style="width:min(360px, 100%); flex:0 1 360px; min-width:0;">${renderNpcTrustScale(tStyle.pos, scoreText, tStyle.label, tStyle.text)}</div>`;
+      return `<div style="width:min(360px, 100%); flex:0 1 360px; min-width:0;">${renderNpcTrustScale(tStyle.pos, tStyle.label, tStyle.text)}</div>`;
     };
     const cardsHtml = directory.rows.map((directoryRow) => {
       const npc = directoryRow.npc;
@@ -5219,7 +5233,7 @@ function renderDashboard() {
                 ${linkedNpcs.map((npc) => `
                   <div class="card" style="padding:8px 12px; cursor:pointer; margin:0; flex:1; min-width:200px;" onclick="state.popupEntity={type:'npc',id:'${esc(npc.id)}',returnTo:null}; render();">
                     <div style="font-weight:700; font-size:0.9rem;">${esc(npc.name)}</div>
-                    <div class="tile-sub" style="font-size:0.78rem;">${esc(npc.role_or_title || npc.relationship_status || "NPC")} · Trust ${esc(npc.trust_score ?? 0)}</div>
+                    <div class="tile-sub" style="font-size:0.78rem;">${esc(npc.role_or_title || "NPC")}</div>
                     ${renderNpcStatus(npc)}
                   </div>
                 `).join("")}
@@ -6633,7 +6647,7 @@ function renderEntityPopup() {
                 ${locNpcs.map((n) => `
                   <div class="card" style="padding:8px 12px; cursor:pointer; margin:0; flex:1; min-width:200px;" onclick="state.popupEntity={type:'npc',id:'${esc(n.id)}',returnTo:${locReturn}}; render();">
                     <div style="font-weight:700; font-size:0.9rem;">${esc(n.name)}</div>
-                    <div class="tile-sub" style="font-size:0.78rem;">${esc(n.role_or_title || n.relationship_status || "NPC")} · Trust ${esc(n.trust_score ?? 0)}</div>
+                    <div class="tile-sub" style="font-size:0.78rem;">${esc(n.role_or_title || "NPC")}</div>
                     ${renderNpcStatus(n)}
                   </div>
                 `).join("")}
@@ -6702,7 +6716,7 @@ function renderEntityPopup() {
 
           <div style="margin-top:14px;">
             <div style="margin-bottom:8px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:0.08em; font-size:0.74rem;">Rapport &amp; Trust Meter</div>
-            ${renderNpcTrustScale(trustPct, trustScore > 0 ? `+${trustScore}` : String(trustScore), npc.relationship_status || "Neutral")}
+            ${renderNpcTrustScale(trustPct, npc.relationship_status || "Neutral")}
           </div>
 
           ${npc.notes ? `
