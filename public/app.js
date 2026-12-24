@@ -3354,20 +3354,107 @@ function renderNpcStatus(npc) {
   return '<div class="tile-sub npc-status-descriptor" style="margin-top:4px; overflow-wrap:anywhere;"><strong style="color:var(--text);">Status:</strong> ' + esc(npcStatusDescriptor(npc)) + '</div>';
 }
 
-// Shared NPC trust scale: a continuous gradient and a single position marker.
-function renderNpcTrustScale(position, label, textColor = "var(--text)") {
-  const pos = Number.isFinite(Number(position)) ? Math.max(0, Math.min(100, Number(position))) : 50;
-  const value = (pos / 10) - 5;
-  const current = String(label || "Neutral");
+// One trust scale shared by the directory, filters, and dossier. Numeric scores remain internal.
+const NPC_TRUST_LEVELS = [
+  {
+    "label": "Nemesis",
+    "description": "Actively seeks your downfall.",
+    "color": "#dc2626",
+    "text": "#fca5a5"
+  },
+  {
+    "label": "Hostile",
+    "description": "Openly resists or threatens you.",
+    "color": "#ef4444",
+    "text": "#fca5a5"
+  },
+  {
+    "label": "Antagonistic",
+    "description": "Works against your interests.",
+    "color": "#f97316",
+    "text": "#fdba74"
+  },
+  {
+    "label": "Suspicious",
+    "description": "Questions your intentions.",
+    "color": "#fb923c",
+    "text": "#fdba74"
+  },
+  {
+    "label": "Wary",
+    "description": "Keeps their distance and proceeds cautiously.",
+    "color": "#f59e0b",
+    "text": "#fcd34d"
+  },
+  {
+    "label": "Neutral",
+    "description": "Has no established trust or distrust.",
+    "color": "#eab308",
+    "text": "#fde047"
+  },
+  {
+    "label": "Cordial",
+    "description": "Positive acquaintance; deeper trust is not yet earned.",
+    "color": "#a3e635",
+    "text": "#d9f99d"
+  },
+  {
+    "label": "Friendly",
+    "description": "Comfortable with you and inclined to cooperate.",
+    "color": "#4ade80",
+    "text": "#86efac"
+  },
+  {
+    "label": "Supportive",
+    "description": "Willing to help even when it costs effort.",
+    "color": "#22c55e",
+    "text": "#86efac"
+  },
+  {
+    "label": "Trusted",
+    "description": "Relies on your word and judgment.",
+    "color": "#10b981",
+    "text": "#6ee7b7"
+  },
+  {
+    "label": "Devoted",
+    "description": "An exceptional, deeply earned bond.",
+    "color": "#059669",
+    "text": "#6ee7b7"
+  }
+];
+function getNpcTrustStyle(scoreRaw, statusRaw) {
+  const scoreIsValid = (typeof scoreRaw === "number" || (typeof scoreRaw === "string" && scoreRaw.trim() !== "")) &&
+    Number.isInteger(Number(scoreRaw)) && Number(scoreRaw) >= -5 && Number(scoreRaw) <= 5;
+  let score = scoreIsValid ? Number(scoreRaw) : 0;
+  // Legacy invalid values are not silently promoted to Devoted or Nemesis.
+  if (!scoreIsValid) {
+    const st = String(statusRaw || "").toLowerCase().replace(/[_-]+/g, " ").trim();
+    if (!/\b(not|unknown|formerly|former|no longer)\b/.test(st)) {
+      if (/\bnemesis\b/.test(st)) score = -5;
+      else if (/\b(hostile|enemy)\b/.test(st)) score = -4;
+      else if (/\b(antagonistic|adversary)\b/.test(st)) score = -3;
+      else if (/\bsuspicious\b/.test(st)) score = -2;
+      else if (/\b(wary|cautious)\b/.test(st)) score = -1;
+      else if (/\bcordial\b/.test(st)) score = 1;
+      else if (/\bfriendly\b/.test(st)) score = 2;
+      else if (/\bsupportive\b/.test(st)) score = 3;
+      else if (/\b(trusted|steadfast ally|allied)\b/.test(st)) score = 4;
+      else if (/\bdevoted\b/.test(st)) score = 5;
+    }
+  }
+  return { ...NPC_TRUST_LEVELS[score + 5], score, pos: (score + 5) * 10 };
+}
+function renderNpcTrustScale(scoreRaw, statusRaw) {
+  const trust = getNpcTrustStyle(scoreRaw, statusRaw);
   return `
-    <div style="display:flex; flex-direction:column; gap:6px; width:100%; min-width:0;">
-      <div role="meter" aria-label="NPC trust" aria-valuemin="-5" aria-valuemax="5" aria-valuenow="${value}" aria-valuetext="${esc(current)}" style="position:relative; height:10px; margin-top:3px; border-radius:999px; background:linear-gradient(90deg,#dc2626 0%,#f97316 25%,#eab308 50%,#4ade80 78%,#059669 100%);">
-        <span aria-hidden="true" style="position:absolute; top:50%; left:clamp(6px, ${pos}%, calc(100% - 6px)); transform:translate(-50%,-50%); width:13px; height:13px; border-radius:50%; background:#f8fafc; border:2px solid #202938; box-shadow:0 1px 4px rgba(0,0,0,.65);"></span>
+    <div class="npc-trust-meter" style="display:flex; flex-direction:column; gap:6px; width:100%; min-width:0;">
+      <div role="meter" aria-label="NPC trust" aria-valuemin="-5" aria-valuemax="5" aria-valuenow="${trust.score}" aria-valuetext="${esc(trust.label)}: ${esc(trust.description)}" style="position:relative; height:10px; margin-top:3px; border-radius:999px; background:linear-gradient(90deg,#dc2626 0%,#f97316 25%,#eab308 50%,#4ade80 78%,#059669 100%);">
+        <span aria-hidden="true" style="position:absolute; top:50%; left:clamp(6px, ${trust.pos}%, calc(100% - 6px)); transform:translate(-50%,-50%); width:13px; height:13px; border-radius:50%; background:#f8fafc; border:2px solid #202938; box-shadow:0 1px 4px rgba(0,0,0,.65);"></span>
       </div>
-      <div style="display:flex; justify-content:space-between; align-items:baseline; gap:5px; font-size:10px; line-height:1.25; color:var(--muted);">
-        <span>Nemesis</span>
-        <span style="color:${textColor}; font-weight:700; text-align:center; overflow-wrap:anywhere;">${esc(current)}</span>
-        <span style="text-align:right;">Devoted</span>
+      <div style="display:flex; flex-direction:column; gap:2px; line-height:1.35; text-align:center; overflow-wrap:anywhere;">
+        <strong style="font-size:0.82rem; color:${trust.text};">${esc(trust.label)}</strong>
+        <span style="font-size:0.72rem; color:var(--muted);">${esc(trust.description)}</span>
       </div>
     </div>
   `;
@@ -3401,7 +3488,7 @@ function npcDirectoryCategoryKeys(npc, ownsShop, hasKnownFaction) {
   const hostile = states.some(v => /^(hostile|enemy|nemesis|antagonistic|adversary|opposed)\b/.test(v)) ||
     /\b(antagonist|roadside attacker|attacker|gang enforcer|hostile raider|adversary|enemy combatant)\b/.test(role) ||
     (archived && states.some(v => /^defeated\b/.test(v)) && /\b(guard|raider|scout|enforcer|opponent)\b/.test(role));
-  const trust = Number(npc.trust_score);
+  const trust = getNpcTrustStyle(npc.trust_score, npc.relationship_status).score;
   const companion = npc.is_companion === true && !archived &&
     !/^(former|dismissed|departed|inactive|none|deceased|dead)\b/.test(activity);
   const ally = !unintroduced && !hostile && !archived && (companion || (Number.isFinite(trust) && trust >= 2) ||
@@ -3424,7 +3511,7 @@ function npcDirectoryCategoryKeys(npc, ownsShop, hasKnownFaction) {
 // Encounter records are retained in campaign history, but an unnamed, combat-only
 // placeholder is not a person the player needs to track in the NPC directory.
 function npcIsEncounterOnly(npc, ownsShop, hasKnownFaction) {
-  if (npc.is_companion === true || ownsShop || hasKnownFaction || Number(npc.trust_score) > 0) return false;
+  if (npc.is_companion === true || ownsShop || hasKnownFaction || getNpcTrustStyle(npc.trust_score, npc.relationship_status).score > 0) return false;
   if (npcDirectoryText(npc.directory_status) === "incidental") return true;
   const name = npcDirectoryText(npc.name);
   const role = npcDirectoryText(npc.role_or_title);
@@ -4943,50 +5030,11 @@ function renderDashboard() {
     const directory = getNpcDirectoryModel(d);
     const directoryFilters = npcDirectoryFilters(directory);
     const directoryMatch = npcDirectoryMatches(directory, directoryFilters);
-    const trustTickMeta = {
-      [-5]: { label: "Nemesis",      color: "#dc2626", bg: "rgba(220,38,38,0.18)",  border: "rgba(220,38,38,0.48)",  text: "#fca5a5" },
-      [-4]: { label: "Hostile",      color: "#ef4444", bg: "rgba(239,68,68,0.17)",  border: "rgba(239,68,68,0.46)",  text: "#fca5a5" },
-      [-3]: { label: "Antagonistic", color: "#f97316", bg: "rgba(249,115,22,0.17)", border: "rgba(249,115,22,0.46)", text: "#fdba74" },
-      [-2]: { label: "Suspicious",   color: "#fb923c", bg: "rgba(251,146,60,0.16)", border: "rgba(251,146,60,0.44)", text: "#fdba74" },
-      [-1]: { label: "Wary",         color: "#f59e0b", bg: "rgba(245,158,11,0.16)", border: "rgba(245,158,11,0.44)", text: "#fcd34d" },
-      0:    { label: "Neutral",      color: "#eab308", bg: "rgba(234,179,8,0.16)",  border: "rgba(234,179,8,0.45)",  text: "#fde047" },
-      1:    { label: "Cordial",      color: "#a3e635", bg: "rgba(163,230,53,0.16)", border: "rgba(163,230,53,0.44)", text: "#d9f99d" },
-      2:    { label: "Friendly",     color: "#4ade80", bg: "rgba(74,222,128,0.16)", border: "rgba(74,222,128,0.45)", text: "#86efac" },
-      3:    { label: "Supportive",   color: "#22c55e", bg: "rgba(34,197,94,0.17)",  border: "rgba(34,197,94,0.46)",  text: "#86efac" },
-      4:    { label: "Trusted",      color: "#10b981", bg: "rgba(16,185,129,0.18)", border: "rgba(16,185,129,0.48)", text: "#6ee7b7" },
-      5:    { label: "Devoted",      color: "#059669", bg: "rgba(5,150,105,0.20)",  border: "rgba(5,150,105,0.52)",  text: "#6ee7b7" }
-    };
-    const getTrustStyle = (scoreRaw, statusRaw) => {
-      const hasScore = scoreRaw !== null && scoreRaw !== undefined && scoreRaw !== "" && Number.isFinite(Number(scoreRaw));
-      let tickScore = 0;
-      if (hasScore) {
-        const raw = Number(scoreRaw);
-        tickScore = Math.max(-5, Math.min(5, Math.round(raw)));
-      } else {
-        const st = String(statusRaw || "").toLowerCase();
-        if (st.includes("nemesis")) tickScore = -5;
-        else if (st.includes("hostil") || st.includes("enemy")) tickScore = -4;
-        else if (st.includes("antagon")) tickScore = -3;
-        else if (st.includes("suspic")) tickScore = -2;
-        else if (st.includes("wary") || st.includes("cautio")) tickScore = -1;
-        else if (st.includes("cordial")) tickScore = 1;
-        else if (st.includes("friend")) tickScore = 2;
-        else if (st.includes("support")) tickScore = 3;
-        else if (st.includes("trust") || st.includes("allied")) tickScore = 4;
-        else if (st.includes("devot")) tickScore = 5;
-      }
-      const meta = trustTickMeta[tickScore] || trustTickMeta[0];
-      const pos = Math.round(((tickScore + 5) / 10) * 100);
-      return { ...meta, score: tickScore, pos };
-    };
-    const renderTrustBar = (scoreRaw, statusRaw) => {
-      const tStyle = getTrustStyle(scoreRaw, statusRaw);
-      return `<div style="width:min(360px, 100%); flex:0 1 360px; min-width:0;">${renderNpcTrustScale(tStyle.pos, tStyle.label, tStyle.text)}</div>`;
-    };
+    const renderTrustBar = (scoreRaw, statusRaw) => `<div style="width:min(360px, 100%); flex:0 1 360px; min-width:0;">${renderNpcTrustScale(scoreRaw, statusRaw)}</div>`;
     const cardsHtml = directory.rows.map((directoryRow) => {
       const npc = directoryRow.npc;
       const isFocused = state.focusNpcId && state.focusNpcId === npc.id;
-      const tStyle = getTrustStyle(npc.trust_score, npc.relationship_status);
+      const tStyle = getNpcTrustStyle(npc.trust_score, npc.relationship_status);
       return `
       <div class="card npc-directory-card" data-npc-card="${esc(directoryRow.id)}" ${directoryMatch.visible.has(directoryRow.id) ? "" : "hidden"} role="button" tabindex="0" aria-label="View details for ${esc(npc.name)}" style="cursor:pointer; border-left:4px solid ${tStyle.color}; ${isFocused ? `border:1px solid ${tStyle.color};` : ""}" onclick="state.popupEntity={type:'npc',id:'${esc(npc.id)}',returnTo:null}; render();" onkeydown="if(event.target===this &amp;&amp; (event.key==='Enter' || event.key===' ')){event.preventDefault();this.click();}">
         <div class="row" style="align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;">
@@ -4997,7 +5045,7 @@ function renderDashboard() {
                 <div style="min-width:0; flex:1 1 180px;">
                   <div class="row" style="align-items:center; flex-wrap:wrap; gap:6px;">
                     <div class="npc-name">${esc(npc.name)}</div>
-                    <span class="badge" style="border:1px solid ${tStyle.border}; background:${tStyle.bg}; color:${tStyle.text};">Trust: ${esc(tStyle.label)}</span>
+
                   </div>
                   ${npc.role_or_title ? `<div class="npc-role-subtitle">${esc(npc.role_or_title)}</div>` : ""}
                   ${renderNpcStatus(npc)}
@@ -6680,9 +6728,7 @@ function renderEntityPopup() {
     const ownedShops = (d.shops || []).filter((s) => s.owner_npc_id === npc.id);
     const homeLoc = (d.locations || []).find((l) => l.id === npc.location_id || (l.name && npc.current_location_name && l.name.toLowerCase() === npc.current_location_name.toLowerCase()));
     const npcReturn = JSON.stringify({ type: "npc", id: npc.id, label: npc.name }).replace(/"/g, "&quot;");
-    const trustScore = Number(npc.trust_score ?? 0);
-    const clampedTrust = Math.max(-5, Math.min(5, trustScore));
-    const trustPct = ((clampedTrust + 5) / 10) * 100;
+
     const controlLabel = npc.control_type === "organic_npc" || !npc.control_type ? "Organic NPC" : String(npc.control_type).replace(/_/g, " ");
     return `
       <div style="position:fixed; inset:0; z-index:997; background:rgba(7,9,14,0.82); backdrop-filter:blur(6px); overflow-y:auto; padding:24px 16px;" onclick="${closeFn}">
@@ -6716,7 +6762,7 @@ function renderEntityPopup() {
 
           <div style="margin-top:14px;">
             <div style="margin-bottom:8px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:0.08em; font-size:0.74rem;">Rapport &amp; Trust Meter</div>
-            ${renderNpcTrustScale(trustPct, npc.relationship_status || "Neutral")}
+            ${renderNpcTrustScale(npc.trust_score, npc.relationship_status)}
           </div>
 
           ${npc.notes ? `

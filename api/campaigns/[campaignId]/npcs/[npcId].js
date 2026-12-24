@@ -1,4 +1,5 @@
 import { db } from "hatchable";
+import { isValidNpcTrustScore, NPC_TRUST_SCORE_ERROR } from "lib/npc-trust.js";
 
 export const access = "public";
 export const methods = ["PATCH", "PUT", "DELETE"];
@@ -33,6 +34,9 @@ export default async function (req, res) {
 
   const cur = existingRows[0];
   const body = req.body || {};
+  if (body.trust_score !== undefined && !isValidNpcTrustScore(body.trust_score)) {
+    return res.status(422).json({ error: NPC_TRUST_SCORE_ERROR });
+  }
   if (body.directory_status !== undefined && !NPC_DIRECTORY_STATUSES.includes(body.directory_status)) {
     return res.status(400).json({ error: "directory_status must be introduced, unintroduced, or incidental" });
   }
