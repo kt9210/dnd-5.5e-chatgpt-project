@@ -3538,6 +3538,79 @@ function clearNpcDirectoryFilters() {
   applyNpcDirectoryFilters();
 }
 
+
+function getQaApReference(detail) {
+  const rules = detail?.world_state?.house_rules_json || {};
+  const ref = rules.qa_ap_reference_index;
+  const status = detail?.campaign?.status;
+  if (rules.qa_test !== true || !["completed", "archived"].includes(status) || ref?.visible_in_completed_qa !== true || !Array.isArray(ref.entries)) return null;
+  return ref;
+}
+
+function filterQaApReferences() {
+  const search = (document.getElementById("qa-ap-search")?.value || "").trim().toLowerCase();
+  const category = document.getElementById("qa-ap-category")?.value || "all";
+  let shown = 0;
+  document.querySelectorAll("[data-ap-ref-row]").forEach(row => {
+    const visible = (category === "all" || row.dataset.apRefCategory === category) && (!search || row.dataset.apRefSearch.includes(search));
+    row.hidden = !visible;
+    if (visible) shown++;
+  });
+  document.querySelectorAll("[data-ap-ref-group]").forEach(group => {
+    const any = !!group.querySelector("[data-ap-ref-row]:not([hidden])");
+    group.hidden = !any;
+    if (any && search) group.open = true;
+  });
+  const count = document.getElementById("qa-ap-count");
+  if (count) count.textContent = shown + " reference entries shown";
+}
+
+function renderQaApReference(ref) {
+  const categories = [["npc", "Named NPCs & notable opposition"], ["location", "Locations"], ["faction", "Factions & groups"], ["creature", "Creature references"], ["artifact", "Artifacts & phenomena"]];
+  const groups = categories.map(([key, label]) => {
+    const entries = ref.entries.filter(e => e.category === key);
+    if (!entries.length) return "";
+    return `<details open data-ap-ref-group class="card" style="margin-top:12px">
+      <summary style="cursor:pointer;font-weight:600">${esc(label)} (${entries.length})</summary>
+      <div style="margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
+        ${entries.map(e => `<article data-ap-ref-row data-ap-ref-category="${esc(key)}" data-ap-ref-search="${esc([e.name, e.context, e.chapter].join(" ").toLowerCase())}" style="border:1px solid var(--border, #555);border-radius:8px;padding:12px">
+          <strong>${esc(e.name)}</strong>
+          <p class="tile-sub" style="margin:4px 0">${esc(String(e.chapter).startsWith("Appendix") ? e.chapter : "Chapter " + e.chapter)} · Reference only</p>
+          <p style="margin:6px 0 0">${esc(e.context)}</p>
+        </article>`).join("")}
+      </div>
+    </details>`;
+  }).join("");
+  const sources = (ref.sources || []).filter(s => typeof s.url === "string" && s.url.startsWith("https://www.dndbeyond.com/"));
+  return `<section class="card">
+    <h2 style="margin-top:0">AP References — ${esc(ref.title)}</h2>
+    <p>Published-adventure reference index for this completed QA campaign. Spoilers ahead. These entries have not been verified as encounters, discoveries or loot in the saved playthrough.</p>
+    <p class="tile-sub">Selected public references; not an exhaustive module transcription. Reference-only entries do not require artwork or change character history.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end">
+      <label style="flex:1;min-width:180px">Search names or roles<input id="qa-ap-search" type="search" placeholder="Mind flayer, Qunbraxel, Illithinoch…" oninput="filterQaApReferences()" style="width:100%"></label>
+      <label style="min-width:180px">Category<select id="qa-ap-category" onchange="filterQaApReferences()" style="width:100%"><option value="all">All categories</option>${categories.map(([key,label]) => `<option value="${key}">${esc(label)}</option>`).join("")}</select></label>
+    </div>
+    <p id="qa-ap-count" aria-live="polite" class="tile-sub">${ref.entries.length} reference entries shown</p>
+    ${groups}
+    ${sources.length ? `<p class="tile-sub">Sources: ${sources.map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.label)}</a>`).join(" · ")}</p>` : ""}
+  </section>`;
+}
+
+function renderQaApReferenceLink(detail, tab) {
+  const ref = getQaApReference(detail);
+  const kinds = {npcs:["npc","creature"], locations:["location"], factions:["faction"], main:["npc","location","faction","creature","artifact"]}[tab];
+  if (!ref || !kinds) return "";
+  const entries = ref.entries.filter(e => kinds.includes(e.category));
+  if (!entries.length) return "";
+  return `<section class="card" style="margin:0 0 12px">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
+      <div><strong>AP-only references (${entries.length})</strong><p class="tile-sub" style="margin:4px 0 0">Published names and sites, separate from recorded discoveries. Contains spoilers.</p></div>
+      <button onclick="state.activeTab='ap_reference'; render();">View AP References</button>
+    </div>
+    ${tab !== "main" ? `<details style="margin-top:8px"><summary style="cursor:pointer">Show reference entries</summary><ul>${entries.map(e => `<li><strong>${esc(e.name)}</strong> — ${esc(e.context)}</li>`).join("")}</ul></details>` : ""}
+  </section>`;
+}
+
 function renderDashboard() {
   const d = state.detail || {};
   const c = d.campaign || {};
@@ -3556,8 +3629,13 @@ function renderDashboard() {
     ["logs", "Session Logs"]
   ];
 
+  const apReference = getQaApReference(d);
+  if (apReference) tabList.push(["ap_reference", "AP References"]);
+
   let bodyHtml = "";
-  if (state.activeTab === "main") {
+  if (state.activeTab === "ap_reference" && apReference) {
+    bodyHtml = renderQaApReference(apReference);
+  } else if (state.activeTab === "main") {
     const quests = (d.quests_or_clocks || []).filter((q) => q.scope !== "world");
     const logs = d.session_logs || [];
     const saves = d.save_logs || [];
@@ -5758,6 +5836,7 @@ function renderDashboard() {
       ).join("")}
     </div>
     ${state.activeTab === "main" ? renderPendingArtQueue(d, c, ws) : ""}
+    ${renderQaApReferenceLink(d, state.activeTab)}
     ${bodyHtml}
   `;
 }
