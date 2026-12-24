@@ -4991,7 +4991,10 @@ function renderDashboard() {
             <div style="min-width:0; flex:1;">
               <div class="row" style="align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
                 <div style="min-width:0; flex:1 1 180px;">
-                  <div class="npc-name">${esc(npc.name)}</div>
+                  <div class="row" style="align-items:center; flex-wrap:wrap; gap:6px;">
+                    <div class="npc-name">${esc(npc.name)}</div>
+                    <span class="badge" style="border:1px solid ${tStyle.border}; background:${tStyle.bg}; color:${tStyle.text};">Trust: ${esc(tStyle.label)}</span>
+                  </div>
                   ${npc.role_or_title ? `<div class="npc-role-subtitle">${esc(npc.role_or_title)}</div>` : ""}
                 </div>
                 ${renderTrustBar(npc.trust_score, npc.relationship_status)}
