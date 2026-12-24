@@ -1,5 +1,5 @@
 import { manifest,readJson,filesByPath } from "lib/compendium.js";
-export const access="member";
+export const access="admin";
 export const methods=["GET"];
 export default async function(req,res){
  const q=req.query||{},path=String(q.path||""),type=String(q.type||""),index=Number(q.index);

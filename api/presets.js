@@ -41,7 +41,6 @@ export default async function (req, res) {
     preset_classes: classesList,
     preset_subclasses: subclasses,
     preset_backgrounds_and_feats: backgroundsAndFeats,
-    preset_spells_and_gear: spellsAndGear,
-    shared_compendium: { version: "5etools-v2.42.0", status_url: "/api/compendium", search_url: "/api/compendium?mode=search", reference_url: "/compendium.html" }
+    preset_spells_and_gear: spellsAndGear
   });
 }
