@@ -3470,12 +3470,6 @@ function npcDirectoryMatches(model, filters) {
   return { counts, visible };
 }
 
-function renderNpcDirectoryClassification(row) {
-  const names = new Map(npcDirectoryCategories());
-  const labels = row.categories.map(key => esc(names.get(key) || key));
-  return labels.length ? `<div class="npc-directory-classification"><strong>Categories:</strong> ${labels.join(" · ")}</div>` : "";
-}
-
 function renderNpcKnownFactions(row) {
   if (!row?.knownFactions?.length) return "";
   return `<div class="npc-known-factions"><strong>Known faction:</strong> ${row.knownFactions.map(f=>esc(f.label)).join(" · ")}</div>`;
@@ -3495,7 +3489,7 @@ function renderNpcDirectoryControls(model, filters, match) {
       <div><label for="npc-directory-faction">Known faction</label><select id="npc-directory-faction" onchange="setNpcDirectoryFilter('faction',this.value)">${options([["all","All factions"],["unconfirmed","No confirmed faction"],...model.factions],filters.faction)}</select></div>
     </div>
     <div class="npc-directory-categories" aria-label="NPC categories">${categories}</div>
-    <div class="npc-directory-footer"><span class="tile-sub">NPCs can belong to multiple categories.</span><button type="button" class="link-btn" id="npc-directory-reset" ${isDefault?"disabled":""} onclick="clearNpcDirectoryFilters()">Clear filters</button></div>
+    <div class="npc-directory-footer"><button type="button" class="link-btn" id="npc-directory-reset" ${isDefault?"disabled":""} onclick="clearNpcDirectoryFilters()">Clear filters</button></div>
   </section>`;
 }
 
@@ -4980,8 +4974,6 @@ function renderDashboard() {
     const cardsHtml = directory.rows.map((directoryRow) => {
       const npc = directoryRow.npc;
       const isFocused = state.focusNpcId && state.focusNpcId === npc.id;
-      const details = Array.isArray(npc.learned_details_json) ? npc.learned_details_json : [];
-      const blurb = npc.notes || details[0] || "";
       const tStyle = getTrustStyle(npc.trust_score, npc.relationship_status);
       return `
       <div class="card npc-directory-card" data-npc-card="${esc(directoryRow.id)}" ${directoryMatch.visible.has(directoryRow.id) ? "" : "hidden"} role="button" tabindex="0" aria-label="View details for ${esc(npc.name)}" style="cursor:pointer; border-left:4px solid ${tStyle.color}; ${isFocused ? `border:1px solid ${tStyle.color};` : ""}" onclick="state.popupEntity={type:'npc',id:'${esc(npc.id)}',returnTo:null}; render();" onkeydown="if(event.target===this &amp;&amp; (event.key==='Enter' || event.key===' ')){event.preventDefault();this.click();}">
@@ -4995,15 +4987,9 @@ function renderDashboard() {
                     <div class="npc-name">${esc(npc.name)}</div>
                     <span class="badge" style="border:1px solid ${tStyle.border}; background:${tStyle.bg}; color:${tStyle.text};">Trust: ${esc(tStyle.label)}</span>
                   </div>
-                  ${npc.role_or_title ? `<div class="npc-role-subtitle">${esc(npc.role_or_title)}</div>` : ""}
                 </div>
                 ${renderTrustBar(npc.trust_score, npc.relationship_status)}
               </div>
-              <div class="tile-sub" style="margin-top:3px;">${esc(npc.current_location_name || "Unknown")}</div>
-              ${renderNpcStatus(npc)}
-              ${renderNpcDirectoryClassification(directoryRow)}
-              ${renderNpcKnownFactions(directoryRow)}
-              ${renderDescriptionPreview(blurb)}
             </div>
           </div>
           <span class="tile-sub" style="font-size:0.82rem; color:var(--accent);">View Details →</span>
@@ -6693,7 +6679,7 @@ function renderEntityPopup() {
                 <h3 style="margin:0;">${esc(npc.name)}</h3>
                 ${npc.role_or_title ? `<div class="npc-role-subtitle">${esc(npc.role_or_title)}</div>` : ""}
                 ${renderNpcStatus(npc)}
-                ${directoryRow ? renderNpcDirectoryClassification(directoryRow) + renderNpcKnownFactions(directoryRow) : ""}
+                ${directoryRow ? renderNpcKnownFactions(directoryRow) : ""}
               </div>
             </div>
             <div class="row" style="gap:8px; align-items:center;">
