@@ -3550,45 +3550,65 @@ function getQaApReference(detail) {
 function filterQaApReferences() {
   const search = (document.getElementById("qa-ap-search")?.value || "").trim().toLowerCase();
   const category = document.getElementById("qa-ap-category")?.value || "all";
+  const chapter = document.getElementById("qa-ap-chapter")?.value || "all";
   let shown = 0;
   document.querySelectorAll("[data-ap-ref-row]").forEach(row => {
-    const visible = (category === "all" || row.dataset.apRefCategory === category) && (!search || row.dataset.apRefSearch.includes(search));
+    const categoryMatches = category === "all" || (category === "opponent" ? row.dataset.apRefRole === "potential_opponent" : row.dataset.apRefCategory === category);
+    const chapterMatches = chapter === "all" || (row.dataset.apRefChapters || "").split(" ").includes(chapter);
+    const visible = categoryMatches && chapterMatches && (!search || row.dataset.apRefSearch.includes(search));
     row.hidden = !visible;
     if (visible) shown++;
   });
   document.querySelectorAll("[data-ap-ref-group]").forEach(group => {
     const any = !!group.querySelector("[data-ap-ref-row]:not([hidden])");
     group.hidden = !any;
-    if (any && search) group.open = true;
+    if (any && (search || category !== 'all' || chapter !== 'all')) group.open = true;
   });
   const count = document.getElementById("qa-ap-count");
   if (count) count.textContent = shown + " reference entries shown";
 }
 
+function qaApChapterTokens(chapter) {
+  const value = String(chapter || "").trim();
+  if (value.startsWith("Appendix")) return value.endsWith("A") ? "appendix-a" : "appendix-b";
+  const parts = value.split(/\s*[,;]\s*/);
+  const tokens = new Set();
+  for (const part of parts) {
+    const range = part.match(/^(\d+)\s*[–—-]\s*(\d+)$/);
+    if (range) {
+      for (let i = Math.max(1, Number(range[1])); i <= Math.min(8, Number(range[2])); i++) tokens.add(String(i));
+    } else if (/^[1-8]$/.test(part)) tokens.add(part);
+  }
+  return Array.from(tokens).join(" ");
+}
+
 function renderQaApReference(ref) {
   const categories = [["npc", "Named NPCs & notable opposition"], ["location", "Locations"], ["faction", "Factions & groups"], ["creature", "Creature references"], ["artifact", "Artifacts & phenomena"]];
+  const opponentCount = ref.entries.filter(e => e.role_group === "potential_opponent").length;
+  const chapterOptions = Array.from({length:8}, (_, i) => `<option value="${i+1}">Chapter ${i+1}</option>`).join("") + '<option value="appendix-a">Appendix A</option><option value="appendix-b">Appendix B</option>';
   const groups = categories.map(([key, label]) => {
     const entries = ref.entries.filter(e => e.category === key);
     if (!entries.length) return "";
     return `<details open data-ap-ref-group class="card" style="margin-top:12px">
       <summary style="cursor:pointer;font-weight:600">${esc(label)} (${entries.length})</summary>
       <div style="margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
-        ${entries.map(e => `<article data-ap-ref-row data-ap-ref-category="${esc(key)}" data-ap-ref-search="${esc([e.name, e.context, e.chapter].join(" ").toLowerCase())}" style="border:1px solid var(--border, #555);border-radius:8px;padding:12px">
+        ${entries.map(e => `<article data-ap-ref-row data-ap-ref-category="${esc(key)}" data-ap-ref-role="${esc(e.role_group || "")}" data-ap-ref-chapters="${esc(qaApChapterTokens(e.chapter))}" data-ap-ref-search="${esc([e.name, e.context, e.chapter, e.role_group === "potential_opponent" ? "enemy opponent" : ""].join(" ").toLowerCase())}" style="border:1px solid var(--border, #555);border-radius:8px;padding:12px">
           <strong>${esc(e.name)}</strong>
-          <p class="tile-sub" style="margin:4px 0">${esc(String(e.chapter).startsWith("Appendix") ? e.chapter : "Chapter " + e.chapter)} · Reference only</p>
+          <p class="tile-sub" style="margin:4px 0">${esc(String(e.chapter).startsWith("Appendix") ? e.chapter : "Chapter " + e.chapter)} · ${e.role_group === "potential_opponent" ? "Potential opposition" : "Reference only"}${e.source_type === "secondary" ? " · Secondary source" : ""}</p>
           <p style="margin:6px 0 0">${esc(e.context)}</p>
         </article>`).join("")}
       </div>
     </details>`;
   }).join("");
-  const sources = (ref.sources || []).filter(s => typeof s.url === "string" && s.url.startsWith("https://www.dndbeyond.com/"));
+  const sources = (ref.sources || []).filter(s => typeof s.url === "string" && /^(https:\/\/)(www\.dndbeyond\.com|media\.dndbeyond\.com|merricb\.com|www\.youtube\.com)\//.test(s.url));
   return `<section class="card">
     <h2 style="margin-top:0">AP References — ${esc(ref.title)}</h2>
     <p>Published-adventure reference index for this completed QA campaign. Spoilers ahead. These entries have not been verified as encounters, discoveries or loot in the saved playthrough.</p>
-    <p class="tile-sub">Selected public references; not an exhaustive module transcription. Reference-only entries do not require artwork or change character history.</p>
+    <p class="tile-sub">Public reference cross-check, not a complete module transcription. ${opponentCount ? `${opponentCount} NPCs tagged as potential opposition. ` : ""}Secondary-source names are review candidates. Reference-only entries do not require artwork or change character history.</p>
     <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end">
       <label style="flex:1;min-width:180px">Search names or roles<input id="qa-ap-search" type="search" placeholder="Mind flayer, Qunbraxel, Illithinoch…" oninput="filterQaApReferences()" style="width:100%"></label>
-      <label style="min-width:180px">Category<select id="qa-ap-category" onchange="filterQaApReferences()" style="width:100%"><option value="all">All categories</option>${categories.map(([key,label]) => `<option value="${key}">${esc(label)}</option>`).join("")}</select></label>
+      <label style="min-width:180px">Category<select id="qa-ap-category" onchange="filterQaApReferences()" style="width:100%"><option value="all">All categories</option>${opponentCount ? `<option value="opponent">Potential enemy NPCs (${opponentCount})</option>` : ""}${categories.map(([key,label]) => `<option value="${key}">${esc(label)}</option>`).join("")}</select></label>
+      <label style="min-width:155px">Chapter<select id="qa-ap-chapter" onchange="filterQaApReferences()" style="width:100%"><option value="all">All chapters</option>${chapterOptions}</select></label>
     </div>
     <p id="qa-ap-count" aria-live="polite" class="tile-sub">${ref.entries.length} reference entries shown</p>
     ${groups}
@@ -3605,7 +3625,7 @@ function renderQaApReferenceLink(detail, tab) {
   return `<section class="card" style="margin:0 0 12px">
     <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
       <div><strong>AP-only references (${entries.length})</strong><p class="tile-sub" style="margin:4px 0 0">Published names and sites, separate from recorded discoveries. Contains spoilers.</p></div>
-      <button onclick="state.activeTab='ap_reference'; render();">View AP References</button>
+      <div style="display:flex;flex-wrap:wrap;gap:6px"><button onclick="state.activeTab='ap_reference'; render();">View AP References</button>${tab === "npcs" && entries.some(e => e.role_group === "potential_opponent") ? `<button onclick="state.activeTab='ap_reference'; render(); document.getElementById('qa-ap-category').value='opponent'; filterQaApReferences();">View potential enemy NPCs</button>` : ""}</div>
     </div>
     ${tab !== "main" ? `<details style="margin-top:8px"><summary style="cursor:pointer">Show reference entries</summary><ul>${entries.map(e => `<li><strong>${esc(e.name)}</strong> — ${esc(e.context)}</li>`).join("")}</ul></details>` : ""}
   </section>`;
