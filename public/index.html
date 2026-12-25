@@ -801,6 +801,34 @@
     .ap-cover--hero { border-radius:0; border:0; width:100%; background:radial-gradient(ellipse at center,#252936,#10141b 75%); padding:12px; }
     .ap-cover--hero img { max-height:420px; width:auto; max-width:100%; margin:0 auto; object-fit:contain; border-radius:6px; }
     @media (max-width:600px){.ap-cover--compact{width:64px;height:64px;flex-basis:64px}.ap-cover--hero img{max-height:340px}}
+    /* Page-level navigation stays available on long campaign dashboards. */
+    #back-to-top {
+      position: fixed;
+      right: max(16px, env(safe-area-inset-right));
+      bottom: max(20px, env(safe-area-inset-bottom));
+      z-index: 90;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 10px 15px;
+      border: 1px solid var(--accent);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--accent);
+      box-shadow: 0 5px 20px rgba(0,0,0,.38);
+      font: inherit;
+      font-size: .82rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    #back-to-top[hidden] { display: none; }
+    #back-to-top:hover { background: var(--surface-2); color: #f6c964; }
+    #back-to-top:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    @media (max-width: 600px) {
+      #back-to-top { right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); padding: 9px 12px; }
+    }
   </style>
 </head>
 <body>
@@ -814,6 +842,30 @@
     </div>
   </header>
   <main id="app">Loading...</main>
+  <button type="button" id="back-to-top" aria-label="Back to top of page" title="Back to top" hidden>
+    <span aria-hidden="true">↑</span> Back to top
+  </button>
+  <script>
+    (() => {
+      const button = document.getElementById("back-to-top");
+      const header = document.querySelector("body > header");
+      let scheduled = false;
+      const update = () => {
+        button.hidden = window.scrollY < 360;
+        scheduled = false;
+      };
+      const schedule = () => {
+        if (!scheduled) { scheduled = true; window.requestAnimationFrame(update); }
+      };
+      window.addEventListener("scroll", schedule, { passive: true });
+      window.addEventListener("resize", schedule, { passive: true });
+      button.addEventListener("click", () => {
+        if (header) { header.setAttribute("tabindex", "-1"); header.focus({ preventScroll: true }); }
+        window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      });
+      update();
+    })();
+  </script>
   <script src="/app.js"></script>
 </body>
 </html>
