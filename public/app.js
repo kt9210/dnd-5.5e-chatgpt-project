@@ -3654,6 +3654,57 @@ function clearNpcDirectoryFilters() {
 }
 
 
+function deriveDashboardAC(ch, inventory) {
+  const res = ch.class_resources_json || {};
+  const explicit = Number(res.ac_override || 0);
+  if (explicit > 0) return { value: explicit, source: "DM AC override" };
+  const dex = Math.floor((Number(ch.dex_score ?? ch.base_dex ?? 10) - 10) / 2);
+  const con = Math.floor((Number(ch.con_score ?? ch.base_con ?? 10) - 10) / 2);
+  const wis = Math.floor((Number(ch.wis_score ?? ch.base_wis ?? 10) - 10) / 2);
+  const equipped = inventory.filter(it => Boolean(it.is_equipped));
+  const name = it => String(it.item_name || "").toLowerCase();
+  const bonus = it => Number(name(it).match(/\+\s*(\d+)/)?.[1] || 0);
+  const definitions = [
+    [/\bhalf[ -]plate\b/, 15, "Medium"],
+    [/\bbreastplate\b/, 14, "Medium"],
+    [/\bscale mail\b/, 14, "Medium"],
+    [/\bchain shirt\b/, 13, "Medium"],
+    [/\bhide\b/, 12, "Medium"],
+    [/\bchain mail\b/, 16, "Heavy"],
+    [/\bsplint\b/, 17, "Heavy"],
+    [/\bplate\b/, 18, "Heavy"],
+    [/\bstudded leather\b/, 12, "Light"],
+    [/\bleather\b/, 11, "Light"],
+    [/\bpadded\b/, 11, "Light"]
+  ];
+  let armor, definition;
+  for (const item of equipped) {
+    if (/\bshield\b/.test(name(item))) continue;
+    const match = definitions.find(d => d[0].test(name(item)));
+    if (match && /armor|armour|mail|shirt|plate|hide|leather|splint|padded/.test(name(item)) && !/weapon|tool/i.test(String(item.item_category || ""))) {
+      armor = item; definition = match; break;
+    }
+  }
+  const shield = equipped.find(it => /\b(shield|aegis|buckler)\b/.test(name(it)));
+  let value = 10 + dex, source = "Unarmored";
+  if (armor) {
+    const [, base, category] = definition;
+    value = base + (category === "Heavy" ? 0 : category === "Medium" ? Math.min(2, dex) : dex) + bonus(armor);
+    source = category + " — " + armor.item_name;
+  } else {
+    const cls = String(ch.class_name || "").toLowerCase();
+    if (cls === "barbarian") { value += con; source = "Unarmored Defense (Barbarian)"; }
+    if (cls === "monk" && !shield) { value += wis; source = "Unarmored Defense (Monk)"; }
+  }
+  if (shield) { value += 2 + bonus(shield); source += " + shield"; }
+  const styles = [res.fighting_style, ...[].concat(res.fighting_styles || []), ...[].concat(res.class_features || [])].map(String);
+  if (armor && styles.some(style => /^(?:fighting style:\s*)?defense$/i.test(style.trim()))) { value += 1; source += " + Defense"; }
+  for (const item of equipped) {
+    if (item.is_attuned && /\b(?:cloak|ring) of protection\b/.test(name(item))) { value += 1; source += " + " + item.item_name; }
+  }
+  return { value, source };
+}
+
 function renderDashboard() {
   const d = state.detail || {};
   const c = d.campaign || {};
@@ -3792,20 +3843,7 @@ function renderDashboard() {
               const wisModMain = Math.floor((Number(ch.wis_score ?? ch.base_wis ?? 10) - 10) / 2);
               const intModMain = Math.floor((Number(ch.int_score ?? ch.base_int ?? 10) - 10) / 2);
               const profMain = Number(ch.proficiency_bonus || 2);
-              const armorMain = equippedMain.find((it) => /\b(plate|mail|breastplate|hauberk|leather|hide|scale|chain)\b/i.test(String(it.item_name || "")) && !/shield/i.test(String(it.item_name || "")));
-              const shieldMain = equippedMain.find((it) => /\b(shield|aegis|buckler)\b/i.test(String(it.item_name || "")));
-              let baseAcMain = 10 + dexModMain;
-              let acSourceMain = "Unarmored";
-              if (armorMain) {
-                const aName = String(armorMain.item_name || "").toLowerCase();
-                const aBonus = bonusFromNameMain(armorMain.item_name);
-                if (aName.includes("plate")) { baseAcMain = 18 + aBonus; acSourceMain = "Plate"; }
-                else if (aName.includes("half plate") || aName.includes("breastplate") || aName.includes("scale")) { baseAcMain = 15 + Math.min(2, dexModMain) + aBonus; acSourceMain = "Medium"; }
-                else { baseAcMain = 12 + dexModMain + aBonus; acSourceMain = "Light"; }
-              }
-              const shieldBonusMain = shieldMain ? (2 + bonusFromNameMain(shieldMain.item_name)) : 0;
-              const overrideAcMain = Number(resMain.ac_override || 0);
-              const computedAcMain = overrideAcMain > 0 ? overrideAcMain : (baseAcMain + shieldBonusMain);
+              const { value: computedAcMain, source: acSourceMain } = deriveDashboardAC(ch, invItems);
               const initModMain = dexModMain + Number(resMain.initiative_bonus || 0);
               const speedFtMain = Number(resMain.speed_ft || 30);
               const hdMaxMain = Number(ch.hit_dice_json?.d10_max ?? ch.hit_dice_json?.max ?? ch.level ?? 1);
@@ -4005,20 +4043,7 @@ function renderDashboard() {
               const wisMod = Math.floor((Number(ch.wis_score ?? ch.base_wis ?? 10) - 10) / 2);
               const intMod = Math.floor((Number(ch.int_score ?? ch.base_int ?? 10) - 10) / 2);
               const prof = Number(ch.proficiency_bonus || 2);
-              const armorItem = equipped.find((it) => /\b(plate|mail|breastplate|hauberk|leather|hide|scale|chain)\b/i.test(String(it.item_name || "")) && !/shield/i.test(String(it.item_name || "")));
-              const shieldItem = equipped.find((it) => /\b(shield|aegis|buckler)\b/i.test(String(it.item_name || "")));
-              let baseAc = 10 + dexMod;
-              let acSource = "Unarmored";
-              if (armorItem) {
-                const aName = String(armorItem.item_name || "").toLowerCase();
-                const aBonus = bonusFromName(armorItem.item_name);
-                if (aName.includes("plate")) { baseAc = 18 + aBonus; acSource = "Plate"; }
-                else if (aName.includes("half plate") || aName.includes("breastplate") || aName.includes("scale")) { baseAc = 15 + Math.min(2, dexMod) + aBonus; acSource = "Medium"; }
-                else { baseAc = 12 + dexMod + aBonus; acSource = "Light"; }
-              }
-              const shieldBonus = shieldItem ? (2 + bonusFromName(shieldItem.item_name)) : 0;
-              const overrideAc = Number(res.ac_override || 0);
-              const computedAc = overrideAc > 0 ? overrideAc : (baseAc + shieldBonus);
+              const { value: computedAc, source: acSource } = deriveDashboardAC(ch, invItems);
               const initMod = dexMod + Number(res.initiative_bonus || 0);
               const speedFt = Number(res.speed_ft || 30);
               const hdMax = Number(ch.hit_dice_json?.d10_max ?? ch.hit_dice_json?.max ?? ch.level ?? 1);
